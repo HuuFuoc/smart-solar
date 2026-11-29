@@ -2,6 +2,7 @@ import { MutationCache, notifyManager, QueryClient, QueryClientProvider } from '
 import type { ReactNode } from 'react'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/context/AuthProvider'
+import { RealtimeProvider } from '@/context/RealtimeProvider'
 import { markOwnAction } from '@/hooks/useNavAlert'
 import { isApiError } from '@/services/api/errors'
 import { cx } from '@/utils/cx'
@@ -30,7 +31,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        {children}
+        <RealtimeProvider>{children}</RealtimeProvider>
         <Toaster
           // Đặt ở trên cùng để không đè nút của ActionBar
           position="top-right"

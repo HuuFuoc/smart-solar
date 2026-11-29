@@ -34,6 +34,12 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
         },
+        // Hub realtime nằm ngoài /api; ws: true để chuyển tiếp cả WebSocket
+        '/hubs': {
+          target: apiTarget,
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
   }
