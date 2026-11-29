@@ -7,10 +7,10 @@ import type { CashConfirmationRequest } from '@/types/req/staffPaymentsReq'
 import type { ContractPaymentView } from '@/types/res/staffPaymentsRes'
 
 // Luật hợp đồng lắp đặt phía nhân viên, bám ContractHandlers của backend (CreateAsync, UpdateTermsAsync, IssueAsync,
-// AttachOfficialDocumentAsync, PublishAsync, ReviewAsync, CreateAmendmentAsync) và PaymentService.ConfirmCashAsync. Từ backend
-// ad10455 mọi lệnh ghi hợp đồng và thanh toán là của quản lý / quản trị; kinh doanh chỉ đọc hợp đồng của yêu cầu mình phụ trách,
-// không đọc được thanh toán. Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/"
-// để chạy được bằng node --test
+// AttachOfficialDocumentAsync, PublishAsync, ReviewAsync, CreateAmendmentAsync) và PaymentService.ConfirmCashAsync. Lệnh ghi hợp
+// đồng là của quản lý / quản trị. Thu tiền mặt (backend 2a93cd2, PaymentDeskRoles): kinh doanh và quản trị ghi nhận, quản lý chỉ
+// đọc. Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/" để chạy được bằng
+// node --test
 
 /** Điều khoản dài hơn bị backend cắt (Trim 8000) */
 export const CONTRACT_TERMS_MAX = 8000
@@ -21,11 +21,17 @@ export const REJECTION_REASON_MAX = 2000
 /** Kỹ thuật viên đọc mọi hợp đồng (backend 7d27054); chỉ ghi được khoản trả và trang ký của hợp đồng 30/70 mình đã khảo sát */
 export type ContractViewer = 'sales' | 'technician' | 'manager' | 'admin'
 
-/** Soạn, phát hành, gắn PDF, gửi ký, duyệt bản ký, phụ lục, huỷ nháp, xác nhận tiền mặt: chỉ quản lý / quản trị */
+/** Soạn, phát hành, gắn PDF, gửi ký, duyệt bản ký, phụ lục, huỷ nháp: chỉ quản lý / quản trị */
 export const canWriteContract = (viewer: ContractViewer) => viewer === 'manager' || viewer === 'admin'
 
-/** Kinh doanh bị 403 ở GET /contracts/{id}/payments */
-export const canSeePayments = canWriteContract
+/** Bàn thu tiền, phiếu thu, GET /contracts/{id}/payments: kinh doanh, quản lý, quản trị (kỹ thuật viên 403) */
+export const canReadPaymentDesk = (viewer: ContractViewer) =>
+  viewer === 'sales' || viewer === 'manager' || viewer === 'admin'
+
+/** Xác nhận tiền mặt, duyệt / trả phiếu thu, tải ảnh phiếu thu: kinh doanh và quản trị; quản lý bị 403 */
+export const canWriteCash = (viewer: ContractViewer) => viewer === 'sales' || viewer === 'admin'
+
+export const canSeePayments = canReadPaymentDesk
 
 /** Bản bị phụ lục thay (SUPERSEDED) hoặc bản nháp đã huỷ (DISCARDED, backend từ 31/10) không còn ràng buộc */
 export const isLiveContract = (c: Pick<ContractView, 'status'>) => c.status !== 'SUPERSEDED' && c.status !== 'DISCARDED'
@@ -195,7 +201,7 @@ export const hasPaymentStage = (
 export const CASH_RECEIPT_MAX = 100
 export const CASH_NOTE_MAX = 500
 
-/** Khách đã chọn tiền mặt và chưa có ai xác nhận: quản lý / quản trị ghi nhận được */
+/** Khách đã chọn tiền mặt và chưa có ai xác nhận: kinh doanh / quản trị ghi nhận được */
 export function awaitingCashConfirmation(
   view: Pick<ContractPaymentView, 'paymentState' | 'current'> | null | undefined,
 ) {
@@ -207,7 +213,7 @@ export function awaitingCashConfirmation(
 export const canConfirmCash = (
   view: Pick<ContractPaymentView, 'paymentState' | 'current'> | null | undefined,
   viewer: ContractViewer,
-) => canWriteContract(viewer) && awaitingCashConfirmation(view)
+) => canWriteCash(viewer) && awaitingCashConfirmation(view)
 
 export type CashForm = { amount: number | null; receiptReference: string; evidenceFileId: string | null; note: string }
 

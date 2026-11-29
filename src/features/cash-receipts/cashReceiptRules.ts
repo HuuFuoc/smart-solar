@@ -2,7 +2,7 @@ import type { Tone } from '@/components/common/ui/badge'
 import type { CashReceiptView, InstallmentPaymentView, StaffCashReceiptView } from '@/types/res/paymentPlanRes'
 
 // Luật phiếu thu tiền mặt của kỹ thuật viên (backend 147c66e + f176ef9, Modules.Payments.PaymentService, InstallmentPaymentHandlers).
-// Gửi phiếu thu không phải đã trả: khoản vẫn DUE tới khi quản lý / quản trị xác nhận. Chỉ để bật / tắt nút và báo trước khi gửi,
+// Gửi phiếu thu không phải đã trả: khoản vẫn DUE tới khi kinh doanh / quản trị xác nhận. Chỉ để bật / tắt nút và báo trước khi gửi,
 // backend vẫn kiểm lại. Không import giá trị qua "@/" để chạy được bằng node --test
 
 const MB = 1024 * 1024
@@ -31,7 +31,7 @@ export const EVIDENCE_TYPES: Record<string, readonly string[]> = {
 }
 
 export const CASH_RECEIPT_STATUSES: Record<string, { label: string; tone: Tone }> = {
-  SUBMITTED: { label: 'Chờ quản lý xác nhận', tone: 'warn' },
+  SUBMITTED: { label: 'Chờ kinh doanh xác nhận', tone: 'warn' },
   ACCEPTED: { label: 'Đã xác nhận', tone: 'ok' },
   REJECTED: { label: 'Yêu cầu bổ sung', tone: 'danger' },
   WITHDRAWN: { label: 'Đã đóng', tone: 'neutral' },

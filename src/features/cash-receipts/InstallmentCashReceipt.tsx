@@ -9,7 +9,7 @@ import type { InstallmentActor } from '@/services/installmentService'
 import type { InstallmentPaymentView } from '@/types/res/paymentPlanRes'
 
 // Chỗ gắn phiếu thu vào khối thanh toán một khoản (InstallmentPaymentBlock): kỹ thuật viên đã khảo sát chụp / gửi phiếu; nhân viên
-// thấy phiếu đã gửi, quản lý / quản trị mở trang xét duyệt. Khách không thấy gì (receiptPanelFor trả null)
+// thấy phiếu đã gửi, kinh doanh / quản trị mở trang xét duyệt. Khách không thấy gì (receiptPanelFor trả null)
 
 function StaffCashReceiptNote({ view, canReview }: { view: InstallmentPaymentView; canReview: boolean }) {
   const { pathname } = useLocation()
@@ -48,7 +48,7 @@ export function InstallmentCashReceipt({
 }: {
   actor: InstallmentActor
   view: InstallmentPaymentView
-  /** Quản lý / quản trị: có nút mở trang xét duyệt */
+  /** Kinh doanh / quản trị: có nút mở trang xét duyệt */
   canReview?: boolean
 }) {
   const panel = receiptPanelFor(actor, view)

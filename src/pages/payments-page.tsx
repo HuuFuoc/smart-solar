@@ -22,6 +22,7 @@ import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
 import { receiptDetailPath } from '@/features/cash-receipts/cashReceiptRoutes'
 import { CashConfirmDialog } from '@/features/contracts/CashConfirmDialog'
+import { canWriteCash } from '@/features/contracts/contractRules'
 import { unappliedReasonText } from '@/features/payments/paymentDeskDisplay'
 import { formatMoment, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
 import { useCashReceiptQueueQuery } from '@/hooks/useCashReceipts'
@@ -35,19 +36,20 @@ import { ROUTES, withId } from '@/routes/paths'
 import type { StaffPaymentAttemptView } from '@/types/res/staffPaymentsRes'
 import { formatMoney } from '@/utils/format'
 
-// Bàn thu tiền (quản lý và quản trị dùng chung): mặc định là các lần khách chọn trả tiền mặt đang chờ thu. Xác nhận đã thu
-// theo từng lần thanh toán (hợp đồng, gói, báo giá sửa chữa); số tiền phải đúng bằng số cần thu. Tab "Tiền chưa áp" là sổ chỉ đọc các khoản tiền đã nhận mà không áp vào
-// khoản nào: không duyệt hay hoàn tiền trên web. Mọi danh sách phân trang ở backend. Lần trả tiền mặt có phiếu thu đang chờ thì
-// mở trang xét duyệt phiếu thu, không xác nhận trực tiếp (backend trả 409)
+// Bàn thu tiền (kinh doanh, quản lý, quản trị dùng chung): mặc định là các lần khách chọn trả tiền mặt đang chờ thu. Kinh doanh
+// và quản trị xác nhận đã thu theo từng lần thanh toán (hợp đồng, gói, báo giá sửa chữa); quản lý chỉ xem (backend 403). Số tiền
+// phải đúng bằng số cần thu. Tab "Tiền chưa áp" là sổ chỉ đọc các khoản tiền đã nhận mà không áp vào khoản nào, chỉ quản lý /
+// quản trị (kinh doanh 403): không duyệt hay hoàn tiền trên web. Mọi danh sách phân trang ở backend. Lần trả tiền mặt có phiếu
+// thu đang chờ thì mở trang phiếu thu, không xác nhận trực tiếp (backend trả 409)
 
 const PAGE_SIZE = 20
 
 type Tab = '' | 'tien-chua-ap'
 const TAB_VALUES: Tab[] = ['', 'tien-chua-ap']
 
-type Viewer = 'manager' | 'admin'
-const CONTRACT_PATTERN = { manager: ROUTES.manage.contract, admin: ROUTES.admin.contract }
-const CONTRACTS = { manager: ROUTES.manage.contracts, admin: ROUTES.admin.contracts }
+type Viewer = 'sales' | 'manager' | 'admin'
+const CONTRACT_PATTERN = { sales: ROUTES.ops.contract, manager: ROUTES.manage.contract, admin: ROUTES.admin.contract }
+const CONTRACTS = { sales: ROUTES.ops.contracts, manager: ROUTES.manage.contracts, admin: ROUTES.admin.contracts }
 
 /** Lần thanh toán một khoản của hợp đồng 30/70: số tiền là của khoản đó, không phải cả hợp đồng */
 const isInstallment = (row: StaffPaymentAttemptView) => row.lines.some((l) => l.itemType === 'CONTRACT_INSTALLMENT')
@@ -91,6 +93,7 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
     pageSize: PAGE_SIZE,
   })
   const confirm = useConfirmAttemptCashMutation()
+  const canWrite = canWriteCash(viewer)
   const [confirming, setConfirming] = useState<StaffPaymentAttemptView | null>(null)
   const reviewQueue = useCashReceiptQueueQuery(RECEIPTS_UNDER_REVIEW)
   const underReview = new Map((reviewQueue.data?.items ?? []).map((r) => [r.receipt.paymentAttemptId, r.receipt]))
@@ -210,14 +213,15 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                             {receipt ? (
                               <ButtonLink
                                 size="sm"
-                                icon="fact_check"
+                                icon={canWrite ? 'fact_check' : 'visibility'}
                                 variant="soft"
                                 to={receiptDetailPath(viewer, receipt.cashReceiptId)}
                               >
-                                Xét duyệt phiếu thu
+                                {canWrite ? 'Xét duyệt phiếu thu' : 'Xem phiếu thu'}
                               </ButtonLink>
                             ) : (
-                              cashPending && (
+                              cashPending &&
+                              canWrite && (
                                 <Button size="sm" icon="task_alt" variant="soft" onClick={() => setConfirming(row)}>
                                   Xác nhận đã thu
                                 </Button>
@@ -265,7 +269,7 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
         }
       </QueryBoundary>
 
-      {confirming && (
+      {confirming && canWrite && (
         <CashConfirmDialog
           target={{
             title: `Lần thanh toán #${confirming.attempt.orderCode} (${
@@ -279,7 +283,10 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
               : isInstallment(confirming)
                 ? 'Đã ghi nhận khách trả tiền mặt cho khoản này của hợp đồng 30/70.'
                 : 'Đã ghi nhận khách trả tiền mặt.',
-            confirm: (body) => confirm.mutateAsync({ attemptId: confirming.attempt.paymentAttemptId, body }),
+            confirm: (body) => {
+              if (!canWrite) return Promise.reject(new Error('Không có quyền xác nhận tiền mặt'))
+              return confirm.mutateAsync({ attemptId: confirming.attempt.paymentAttemptId, body })
+            },
           }}
           onClose={() => setConfirming(null)}
         />
@@ -382,28 +389,45 @@ function UnappliedTab() {
 
 function PaymentsPage({ viewer }: { viewer: Viewer }) {
   const [params, setParams] = useSearchParams()
-  const tab = TAB_VALUES.find((t) => t === params.get('muc')) ?? ''
+  // Kinh doanh không có sổ tiền chưa áp (403): ?muc=tien-chua-ap trên đường dẫn cũng về tab lần thanh toán, không gọi API đó
+  const unapplied = viewer !== 'sales'
+  const tab = unapplied ? (TAB_VALUES.find((t) => t === params.get('muc')) ?? '') : ''
   const pending = usePendingCashCount().data
+  const pendingText = pending ? `${pending} lần trả tiền mặt chờ xác nhận` : null
 
   return (
     <div>
       <PageHeader
         title="Thu tiền"
-        description={pending ? <span className="text-danger">{pending} lần trả tiền mặt chờ xác nhận</span> : undefined}
+        description={
+          pendingText ? (
+            canWriteCash(viewer) ? (
+              <span className="text-danger">{pendingText}</span>
+            ) : (
+              pendingText
+            )
+          ) : undefined
+        }
       />
-      <FilterChips
-        className="mb-4"
-        label="Mục"
-        chips={[
-          { value: '', label: 'Lần thanh toán' },
-          { value: 'tien-chua-ap', label: 'Tiền chưa áp' },
-        ]}
-        value={tab}
-        onChange={(next) => setParams(next ? { muc: next } : {}, { replace: true })}
-      />
+      {unapplied && (
+        <FilterChips
+          className="mb-4"
+          label="Mục"
+          chips={[
+            { value: '', label: 'Lần thanh toán' },
+            { value: 'tien-chua-ap', label: 'Tiền chưa áp' },
+          ]}
+          value={tab}
+          onChange={(next) => setParams(next ? { muc: next } : {}, { replace: true })}
+        />
+      )}
       {tab === 'tien-chua-ap' ? <UnappliedTab /> : <PaymentsTab viewer={viewer} />}
     </div>
   )
+}
+
+export function OpsPaymentsPage() {
+  return <PaymentsPage viewer="sales" />
 }
 
 export function ManagePaymentsPage() {

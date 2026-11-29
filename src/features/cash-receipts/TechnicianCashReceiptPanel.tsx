@@ -26,7 +26,7 @@ import type { InstallmentPaymentView } from '@/types/res/paymentPlanRes'
 
 // Phiếu thu tiền mặt trên khối thanh toán một khoản, phía kỹ thuật viên đã khảo sát (đang chờ tiền mặt):
 // - chưa gửi: nút "Chụp phiếu thu";
-// - đã gửi: "Đã gửi phiếu thu, chờ quản lý xác nhận", xem lại ảnh; khoản vẫn chưa trả, không bỏ chọn tiền mặt được;
+// - đã gửi: "Đã gửi phiếu thu, chờ kinh doanh xác nhận", xem lại ảnh; khoản vẫn chưa trả, không bỏ chọn tiền mặt được;
 // - bị yêu cầu bổ sung: lý do của quản lý và nút "Gửi lại phiếu thu".
 // Trạng thái luôn lấy từ backend (khối thanh toán hỏi lại 15 giây một lần khi phiếu đang chờ); đổi trạng thái trong phiên thì báo
 // một lần
@@ -69,9 +69,9 @@ export function TechnicianCashReceiptPanel({
       {step === 'capture' && (
         <>
           <p className="text-body text-fg-2">
-            Khách trả tiền mặt {formatVnd(view.amount)}. Nhận đủ tiền, ghi phiếu thu giấy rồi chụp gửi quản lý.
+            Khách trả tiền mặt {formatVnd(view.amount)}. Nhận đủ tiền, ghi phiếu thu giấy rồi chụp gửi kinh doanh.
           </p>
-          <Notice tone="info">Khoản thanh toán chỉ được ghi nhận sau khi quản lý xác nhận phiếu thu.</Notice>
+          <Notice tone="info">Khoản thanh toán chỉ được ghi nhận sau khi kinh doanh xác nhận phiếu thu.</Notice>
         </>
       )}
 
@@ -91,7 +91,7 @@ export function TechnicianCashReceiptPanel({
             errorText={readErrorText}
           />
           <p className="text-meta text-fg-2">
-            Khoản này chưa được ghi đã trả. Trạng thái tự cập nhật khi quản lý xác nhận.
+            Khoản này chưa được ghi đã trả. Trạng thái tự cập nhật khi kinh doanh xác nhận.
           </p>
         </div>
       )}

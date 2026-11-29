@@ -66,7 +66,7 @@ export const PAYMENT_METHODS: Record<string, string> = {
 
 /**
  * ContractPaymentStates: trạng thái thanh toán suy ra của hợp đồng. Khách chọn tiền mặt thì hợp đồng vẫn SIGNED; chỉ PAID là đã
- * nhận tiền. Nhãn theo người xem; đỏ cho nhân viên khi tiền mặt chờ xác nhận (việc của quản lý / quản trị)
+ * nhận tiền. Nhãn theo người xem; đỏ cho nhân viên khi tiền mặt chờ xác nhận (việc của kinh doanh / quản trị)
  */
 export const CONTRACT_PAYMENT_STATES: Record<string, { staff: string; customer: string; tone: Tone }> = {
   NOT_PAYABLE: { staff: 'Chưa tới bước thanh toán', customer: 'Chưa tới bước thanh toán', tone: 'neutral' },

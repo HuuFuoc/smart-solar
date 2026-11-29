@@ -58,6 +58,10 @@ export const ROUTES = {
     contracts: '/ops/contracts',
     /** Một phiên bản hợp đồng lắp đặt, chỉ xem */
     contract: '/ops/contracts/:id',
+    /** Bàn thu tiền và phiếu thu tiền mặt: dùng chung trang với quản lý / quản trị; kinh doanh xác nhận, duyệt */
+    payments: '/ops/payments',
+    cashReceipts: '/ops/cash-receipts',
+    cashReceipt: '/ops/cash-receipts/:id',
     /** Hồ sơ thu hồi khoản quá hạn của hợp đồng 30/70 */
     collections: '/ops/collections',
     collection: '/ops/collections/:id',
@@ -121,7 +125,7 @@ export const ROUTES = {
     dispatchRequest: '/manage/dispatch/:id',
     /** Hàng việc sau bán của kinh doanh: xem, lọc (quản lý dùng chung trang với quản trị) */
     salesTasks: '/manage/sales-tasks',
-    /** Bàn thu tiền: xác nhận tiền mặt theo lần thanh toán, sổ tiền chưa áp (chỉ đọc) */
+    /** Bàn thu tiền và sổ tiền chưa áp: quản lý chỉ xem, kinh doanh / quản trị xác nhận tiền mặt */
     payments: '/manage/payments',
     /** Phiếu thu tiền mặt kỹ thuật viên gửi: hàng chờ xác nhận, chi tiết theo mã phiếu (dùng chung trang với quản trị) */
     cashReceipts: '/manage/cash-receipts',

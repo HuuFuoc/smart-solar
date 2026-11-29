@@ -313,23 +313,29 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(t.canAccept, false)
   })
 
-  test('kinh doanh chỉ đọc hợp đồng; ghi công nợ được nhưng không quyết định pháp lý / đóng hồ sơ', () => {
+  test('kinh doanh xác nhận tiền mặt; còn lại vẫn chỉ đọc, ghi công nợ được nhưng không quyết định pháp lý / đóng hồ sơ', () => {
     const s = planPermissions('sales')
     assert.equal(s.installmentActor, 'staff')
     assert.equal(s.canOpenPayment, false)
-    assert.equal(s.canConfirmCash, false)
+    assert.equal(s.canConfirmCash, true)
     assert.equal(s.signatureWriter, null)
+    assert.equal(s.canPlanSchedule, false)
+    assert.equal(s.canManageSchedule, false)
+    assert.equal(s.canAccept, false)
     assert.equal(s.canRecordCollection, true)
     assert.equal(s.canDecideCollection, false)
   })
 
-  test('quản lý, quản trị xác nhận tiền mặt và hỗ trợ trang ký, không tự nghiệm thu thay khách', () => {
+  test('quản lý, quản trị hỗ trợ trang ký, lịch, công nợ, không tự nghiệm thu thay khách; chỉ quản trị xác nhận tiền mặt', () => {
     for (const role of ['manager', 'admin']) {
       const m = planPermissions(role)
-      assert.equal(m.canConfirmCash, true, role)
+      assert.equal(m.canConfirmCash, role === 'admin', role)
+      assert.equal(m.installmentActor, 'staff', role)
       assert.equal(m.signatureWriter, 'support', role)
+      assert.equal(m.canManageSchedule, true, role)
       assert.equal(m.canOpenPayment, false, role)
       assert.equal(m.canAccept, false, role)
+      assert.equal(m.canRecordCollection, true, role)
       assert.equal(m.canDecideCollection, true, role)
     }
   })

@@ -101,7 +101,7 @@ export const ENDPOINTS = {
     submissionUrl: (contractId: string, submissionId: string) =>
       `/customers/me/contracts/${encode(contractId)}/submissions/${encode(submissionId)}/url`,
   },
-  // Thanh toán 100% hợp đồng đã ký: PayOS hoặc tiền mặt (quản lý / quản trị xác nhận đã nhận)
+  // Thanh toán 100% hợp đồng đã ký: PayOS hoặc tiền mặt (kinh doanh / quản trị xác nhận đã nhận)
   customerPayments: {
     base: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/payments`,
     cash: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/payments/cash`,
@@ -182,7 +182,7 @@ export const ENDPOINTS = {
     byId: (quotationId: string) => `/quotations/${encode(quotationId)}`,
   },
   // Hợp đồng lắp đặt phía nhân viên (tag SalesContracts): kinh doanh chỉ đọc, quản lý / quản trị soạn, phát hành, gửi ký, duyệt
-  // bản ký. Thanh toán của hợp đồng (tag StaffPayments) chỉ quản lý / quản trị
+  // bản ký. Thanh toán của hợp đồng (tag StaffPayments): kinh doanh / quản lý / quản trị đọc, kinh doanh / quản trị xác nhận tiền mặt
   contracts: {
     fromQuotation: (quotationId: string) => `/quotations/${encode(quotationId)}/contracts`,
     bySurveyRequest: (surveyRequestId: string) => `/survey-requests/${encode(surveyRequestId)}/contracts`,
@@ -301,7 +301,7 @@ export const ENDPOINTS = {
     quotationPayment: (quotationId: string) => `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment`,
     quotationPaymentCancel: (quotationId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cancel`,
-    // Phiếu thu tiền mặt kỹ thuật viên chụp sau khi nhận tiền; quản lý duyệt mới thành đã trả
+    // Phiếu thu tiền mặt kỹ thuật viên chụp sau khi nhận tiền; kinh doanh / quản trị duyệt mới thành đã trả
     quotationCashReceipt: (quotationId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash-receipt`,
     quotationCashReceiptEvidenceUrl: (quotationId: string, receiptId: string) =>

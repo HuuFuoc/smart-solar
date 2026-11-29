@@ -78,6 +78,13 @@ export const PORTALS: Record<PortalKey, Portal> = {
         label: 'Hợp đồng',
         items: [
           { label: 'Hợp đồng', to: ROUTES.ops.contracts, icon: 'history_edu', alsoActiveOn: [ROUTES.ops.contract] },
+          { label: 'Thu tiền', to: ROUTES.ops.payments, icon: 'payments' },
+          {
+            label: 'Phiếu thu tiền mặt',
+            to: ROUTES.ops.cashReceipts,
+            icon: 'receipt_long',
+            alsoActiveOn: [ROUTES.ops.cashReceipt],
+          },
           {
             label: 'Thu hồi công nợ',
             to: ROUTES.ops.collections,

@@ -12,9 +12,9 @@ import { isApiError, messageForCode } from '@/services/api/errors'
 
 export { receiptStatusMeta }
 
-/** Nhãn cho kỹ thuật viên: "đã gửi, chờ quản lý" thay vì "chờ xác nhận" */
+/** Nhãn cho kỹ thuật viên: "đã gửi, chờ kinh doanh" thay vì "chờ xác nhận" */
 export function technicianStatusLabel(status: string | null | undefined) {
-  if (status === 'SUBMITTED') return 'Đã gửi phiếu thu, chờ quản lý xác nhận'
+  if (status === 'SUBMITTED') return 'Đã gửi phiếu thu, chờ kinh doanh xác nhận'
   if (status === 'ACCEPTED') return 'Quản lý đã xác nhận phiếu thu'
   if (status === 'REJECTED') return 'Quản lý yêu cầu bổ sung'
   return receiptStatusMeta(status).label
@@ -64,7 +64,7 @@ export function uploadErrorText(error: unknown) {
   if (error.code === 'FILE_TYPE_NOT_ALLOWED') return 'Chỉ nhận ảnh JPEG, PNG, WebP hoặc tệp PDF.'
   if (error.code === 'FILE_TOO_LARGE') return 'Tệp rỗng hoặc lớn hơn 15 MB. Chụp lại hoặc chọn tệp nhỏ hơn.'
   if (error.code === 'FILE_UPLOAD_NOT_ALLOWED')
-    return 'Tài khoản của bạn chưa được tải ảnh phiếu thu lên. Báo quản lý xác nhận tiền mặt trực tiếp.'
+    return 'Tài khoản của bạn chưa được tải ảnh phiếu thu lên. Báo kinh doanh xác nhận tiền mặt trực tiếp.'
   return `Chưa tải được ảnh phiếu thu lên: ${error.message}`
 }
 
@@ -93,7 +93,7 @@ export function reviewErrorText(error: unknown, failure: ReviewFailure = reviewF
     case 'support':
       return 'Số tiền trên phiếu thu khác số phải thu hiện tại nên không xác nhận được. Liên hệ bộ phận hỗ trợ.'
     case 'forbidden':
-      return 'Chỉ quản lý hoặc quản trị được xét duyệt phiếu thu.'
+      return 'Chỉ kinh doanh hoặc quản trị được xét duyệt phiếu thu.'
     default:
       return paymentPlanErrorMessage(error)
   }
@@ -103,7 +103,7 @@ export function reviewErrorText(error: unknown, failure: ReviewFailure = reviewF
 export function readErrorText(error: unknown) {
   if (isApiError(error)) {
     if (error.code === 'SCHEMA_NOT_READY' || error.code === 'FEATURE_PENDING_MIGRATION') return UNAVAILABLE
-    if (error.status === 403) return 'Chỉ quản lý hoặc quản trị xem được phiếu thu tiền mặt.'
+    if (error.status === 403) return 'Chỉ kinh doanh, quản lý hoặc quản trị xem được phiếu thu tiền mặt.'
     if (error.status === 404 && !error.code)
       return 'Hệ thống chưa có chức năng phiếu thu tiền mặt. Xác nhận tiền mặt ở mục Thu tiền.'
   }

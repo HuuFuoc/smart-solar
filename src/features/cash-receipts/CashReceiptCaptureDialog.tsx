@@ -116,7 +116,7 @@ export function CashReceiptCaptureDialog({
       const receipt = currentReceipt(fresh)
       // Lần gửi trước đã tới backend (vd. mất mạng lúc nhận trả lời): không gửi lần hai
       if (receipt?.status === 'SUBMITTED' && receipt.receiptNumber === receiptNumber.trim()) {
-        toast.success('Đã gửi phiếu thu. Chờ quản lý xác nhận.')
+        toast.success('Đã gửi phiếu thu. Chờ kinh doanh xác nhận.')
         onClose()
         return true
       }
@@ -169,7 +169,7 @@ export function CashReceiptCaptureDialog({
           },
         })
         toast.success(
-          rejected ? 'Đã gửi lại phiếu thu. Chờ quản lý xác nhận.' : 'Đã gửi phiếu thu. Chờ quản lý xác nhận.',
+          rejected ? 'Đã gửi lại phiếu thu. Chờ kinh doanh xác nhận.' : 'Đã gửi phiếu thu. Chờ kinh doanh xác nhận.',
         )
         onClose()
       } catch (e) {
@@ -226,7 +226,7 @@ export function CashReceiptCaptureDialog({
             ? `Thử lại sau ${countdown.secondsLeft} giây`
             : rejected
               ? 'Gửi lại phiếu thu'
-              : 'Gửi phiếu thu cho quản lý'
+              : 'Gửi phiếu thu cho kinh doanh'
 
   return (
     <ModalDialog
@@ -252,7 +252,7 @@ export function CashReceiptCaptureDialog({
             {rejected.reviewReason}
           </Notice>
         )}
-        <Notice tone="info">Khoản thanh toán chỉ được ghi nhận sau khi quản lý xác nhận phiếu thu.</Notice>
+        <Notice tone="info">Khoản thanh toán chỉ được ghi nhận sau khi kinh doanh xác nhận phiếu thu.</Notice>
 
         <section aria-labelledby="receipt-photo" className="space-y-3">
           <h3 id="receipt-photo" className="text-body font-medium text-fg">

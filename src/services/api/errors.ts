@@ -383,14 +383,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   PAYMENT_CASH_ITEM_NOT_PAYABLE:
     'Khoản này không còn thu được (báo giá đã hết hạn, bị từ chối hoặc đã thay bản mới). Chưa ghi nhận gì. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_DUPLICATE: 'Số phiếu thu này đã dùng cho một lần thanh toán khác. Kiểm tra lại số phiếu thu.',
-  // Phiếu thu tiền mặt kỹ thuật viên gửi (khoản 30/70 và báo giá hậu mãi), quản lý / quản trị xét duyệt (backend 9ae01e7)
+  // Phiếu thu tiền mặt kỹ thuật viên gửi (khoản 30/70 và báo giá hậu mãi), kinh doanh / quản trị xét duyệt (backend 2a93cd2)
   PAYMENT_CASH_RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu này.',
-  PAYMENT_CASH_RECEIPT_ALREADY_SUBMITTED: 'Đã có phiếu thu đang chờ quản lý duyệt cho lần thu này. Đã tải lại.',
+  PAYMENT_CASH_RECEIPT_ALREADY_SUBMITTED: 'Đã có phiếu thu đang chờ kinh doanh duyệt cho lần thu này. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_ATTEMPT_MISMATCH: 'Lần thu tiền mặt vừa thay đổi. Đã tải lại, kiểm tra rồi gửi lại.',
   PAYMENT_CASH_RECEIPT_CONTEXT_MISMATCH: 'Lần thu tiền mặt không khớp với khoản này. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_EVIDENCE_REUSED: 'Ảnh này đã là phiếu thu của lần thanh toán khác. Chụp lại phiếu thu.',
   PAYMENT_CASH_RECEIPT_UNDER_REVIEW:
-    'Phiếu thu tiền mặt của khoản này đang chờ quản lý duyệt nên chưa huỷ, đổi cách trả hay xác nhận trực tiếp được.',
+    'Phiếu thu tiền mặt của khoản này đang chờ kinh doanh duyệt nên chưa huỷ, đổi cách trả hay xác nhận trực tiếp được.',
   PAYMENT_CASH_RECEIPT_NOT_REVIEWABLE: 'Phiếu thu này đã được xác nhận hoặc đã yêu cầu bổ sung. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_STALE: 'Phiếu thu vừa thay đổi ở nơi khác. Đã tải lại, xem lại rồi quyết định.',
   // Lịch thi công đã thống nhất với khách

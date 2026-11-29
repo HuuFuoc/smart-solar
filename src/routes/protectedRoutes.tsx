@@ -87,10 +87,13 @@ const ManageInstallationProjectPage = page(
 )
 const ManageContractPage = page(() => import('@/pages/contract-page'), 'ManageContractPage')
 const ManageContractsPage = page(() => import('@/pages/contracts-page'), 'ManageContractsPage')
+const OpsPaymentsPage = page(() => import('@/pages/payments-page'), 'OpsPaymentsPage')
 const ManagePaymentsPage = page(() => import('@/pages/payments-page'), 'ManagePaymentsPage')
 const AdminPaymentsPage = page(() => import('@/pages/payments-page'), 'AdminPaymentsPage')
+const OpsCashReceiptsPage = page(() => import('@/pages/cash-receipts-page'), 'OpsCashReceiptsPage')
 const ManageCashReceiptsPage = page(() => import('@/pages/cash-receipts-page'), 'ManageCashReceiptsPage')
 const AdminCashReceiptsPage = page(() => import('@/pages/cash-receipts-page'), 'AdminCashReceiptsPage')
+const OpsCashReceiptPage = page(() => import('@/pages/cash-receipt-page'), 'OpsCashReceiptPage')
 const ManageCashReceiptPage = page(() => import('@/pages/cash-receipt-page'), 'ManageCashReceiptPage')
 const AdminCashReceiptPage = page(() => import('@/pages/cash-receipt-page'), 'AdminCashReceiptPage')
 const ManageInstallationSchedulesPage = page(
@@ -228,6 +231,9 @@ export const protectedRoutes: RouteObject[] = [
       { path: ops.survey, lazy: OpsSurveyRequestPage },
       { path: ops.contracts, lazy: OpsContractsPage },
       { path: ops.contract, lazy: OpsContractPage },
+      { path: ops.payments, lazy: OpsPaymentsPage },
+      { path: ops.cashReceipts, lazy: OpsCashReceiptsPage },
+      { path: ops.cashReceipt, lazy: OpsCashReceiptPage },
       { path: ops.collections, lazy: OpsCollectionsPage },
       { path: ops.collection, lazy: OpsCollectionPage },
       { path: ops.afterSales, lazy: OpsAfterSalesPage },

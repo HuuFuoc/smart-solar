@@ -59,7 +59,7 @@ export const PAYMENT_ATTEMPT_STATUSES: Record<string, { label: string; tone: Ton
   REFUND_REQUIRED: { label: 'Chờ Smart Solar hoàn tiền', tone: 'warn' },
 }
 
-/** Lần trả tiền mặt: chỉ thành đã trả khi quản lý / quản trị xác nhận đã thu */
+/** Lần trả tiền mặt: chỉ thành đã trả khi kinh doanh / quản trị xác nhận đã thu */
 export const CASH_ATTEMPT_STATUSES: Record<string, { label: string; tone: Tone }> = {
   PENDING: { label: 'Chờ xác nhận thu tiền', tone: 'info' },
   PAID: { label: 'Đã xác nhận thu tiền', tone: 'ok' },

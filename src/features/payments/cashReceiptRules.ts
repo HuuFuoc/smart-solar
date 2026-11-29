@@ -4,7 +4,7 @@ import type { CashReceiptView } from '@/types/res/cashReceiptsRes'
 import { VN_TIME_ZONE, formatMoment, todayVn, vnTimestamp } from '../scheduling/schedulingDisplay.ts'
 
 // Phiếu thu tiền mặt kỹ thuật viên gửi (backend 9ae01e7, PR #24). Gửi phiếu không phải đã trả: lần thanh toán vẫn PENDING tới khi
-// quản lý / quản trị duyệt; bị yêu cầu bổ sung thì gửi lại cho cùng lần thanh toán, khách không trả lần hai. Số tiền luôn lấy từ
+// kinh doanh / quản trị duyệt; bị yêu cầu bổ sung thì gửi lại cho cùng lần thanh toán, khách không trả lần hai. Số tiền luôn lấy từ
 // backend, không cho sửa
 
 export const RECEIPT_NUMBER_MAX = 100
@@ -18,8 +18,8 @@ type Meta = { label: string; tone: Tone }
 
 /** Kỹ thuật viên: đỏ là việc của mình (gửi lại phiếu) */
 const TECHNICIAN_STATUSES: Record<string, Meta> = {
-  SUBMITTED: { label: 'Chờ quản lý duyệt', tone: 'info' },
-  ACCEPTED: { label: 'Quản lý đã duyệt', tone: 'ok' },
+  SUBMITTED: { label: 'Chờ kinh doanh duyệt', tone: 'info' },
+  ACCEPTED: { label: 'Đã duyệt', tone: 'ok' },
   REJECTED: { label: 'Cần bổ sung phiếu', tone: 'danger' },
   WITHDRAWN: { label: 'Đã đóng', tone: 'neutral' },
 }

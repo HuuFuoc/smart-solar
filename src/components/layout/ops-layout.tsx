@@ -4,7 +4,9 @@ import { Count } from '@/components/common/ui/badge'
 import { AppShell } from '@/components/layout/app-shell'
 import { PORTALS } from '@/config/portals'
 import { useAuth } from '@/context/AuthProvider'
+import { usePendingCashReceiptCount } from '@/hooks/useCashReceipts'
 import { useNavAlert } from '@/hooks/useNavAlert'
+import { usePendingCashCount } from '@/hooks/usePaymentDesk'
 import { useMyTasksQuery, useOpenTasksQuery } from '@/hooks/useSalesAfterSales'
 import {
   useEscalatedAppointmentsQuery,
@@ -15,7 +17,7 @@ import { ROUTES } from '@/routes/paths'
 import type { SalesTaskView } from '@/types/res/salesAfterSalesRes'
 import type { MySurveyRequestItem } from '@/types/res/surveyRequestsRes'
 
-// Số đỏ trên menu: yêu cầu chưa ai nhận, lịch của mình cần phân công, việc sau bán chờ nhận,
+// Số đỏ trên menu: yêu cầu chưa ai nhận, lịch của mình cần phân công, việc sau bán chờ nhận, tiền mặt và phiếu thu chờ xác nhận,
 // và yêu cầu / việc của mình vừa đổi trạng thái mà chưa xem. Không có gì đỏ thì "Của tôi" hiện tổng số (xám)
 const surveyAlert = {
   key: (r: MySurveyRequestItem) => r.surveyRequestId,
@@ -34,6 +36,8 @@ export function OpsLayout({ children }: { children?: ReactNode }) {
   const escalated = useEscalatedAppointmentsQuery({ enabled }).data
   const openTasks = useOpenTasksQuery({ enabled }).data?.length ?? 0
   const myTasks = useMyTasksQuery({ enabled }).data
+  const pendingCash = usePendingCashCount({ enabled }).data
+  const pendingReceipts = usePendingCashReceiptCount({ enabled }).data
   const mineAlert = useNavAlert(ROUTES.ops.surveysMine, mine, {
     ...surveyAlert,
     todo: (r) =>
@@ -49,6 +53,8 @@ export function OpsLayout({ children }: { children?: ReactNode }) {
         [ROUTES.ops.surveys]: { value: pending, attention: true },
         [ROUTES.ops.surveysMine]: { value: mineTodo || mine?.length, attention: mineTodo > 0 },
         [ROUTES.ops.afterSales]: { value: openTasks + tasksAlert, attention: true },
+        [ROUTES.ops.payments]: { value: pendingCash, attention: true },
+        [ROUTES.ops.cashReceipts]: { value: pendingReceipts, attention: true },
       }}
       collapsedHint={
         pending ? (

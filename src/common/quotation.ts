@@ -29,7 +29,7 @@ export type OnSiteDecision = (typeof ON_SITE_DECISIONS)[keyof typeof ON_SITE_DEC
 /** Ghi chú của quyết định tại công trình: backend cắt ở 1000 ký tự */
 export const ON_SITE_NOTE_MAX = 1000
 
-/** Cách trả tại công trình: QR PayOS trên máy kỹ thuật viên, hoặc tiền mặt (quản lý / quản trị xác nhận đã thu) */
+/** Cách trả tại công trình: QR PayOS trên máy kỹ thuật viên, hoặc tiền mặt (kinh doanh / quản trị xác nhận đã thu) */
 export const ON_SITE_PAYMENT_METHODS = { online: 'ONLINE', cash: 'CASH' } as const
 
 /** QuotationPaymentStates, theo góc nhìn kỹ thuật viên. Đỏ là việc kỹ thuật viên phải làm ngay */
@@ -37,7 +37,7 @@ export const QUOTATION_PAYMENT_STATES: Record<string, { label: string; tone: Ton
   NOT_PAYABLE: { label: 'Chưa thanh toán được', tone: 'neutral' },
   AWAITING_PAYMENT: { label: 'Chờ mở thanh toán', tone: 'danger' },
   ONLINE_IN_PROGRESS: { label: 'Đang chờ khách quét QR', tone: 'info' },
-  AWAITING_CASH_CONFIRMATION: { label: 'Chờ quản lý xác nhận tiền mặt', tone: 'info' },
+  AWAITING_CASH_CONFIRMATION: { label: 'Chờ kinh doanh xác nhận tiền mặt', tone: 'info' },
   PAID: { label: 'Đã thanh toán, đã lập hợp đồng', tone: 'ok' },
   REVIEW_REQUIRED: { label: 'Tiền về nhưng cần quản lý xử lý', tone: 'warn' },
 }

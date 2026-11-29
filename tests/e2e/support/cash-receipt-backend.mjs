@@ -19,6 +19,7 @@ const jwt = (user) =>
 export const USERS = {
   tech: { id: 'u-tech-1', role: 'Technician', email: 'ktv.binh@e2e.local', name: 'KTV Bình' },
   otherTech: { id: 'u-tech-2', role: 'Technician', email: 'ktv.khac@e2e.local', name: 'KTV Khác' },
+  sales: { id: 'u-sales-1', role: 'Sales', email: 'kinhdoanh@e2e.local', name: 'Kinh doanh Lan' },
   manager: { id: 'u-manager-1', role: 'Manager', email: 'quanly@e2e.local', name: 'Quản lý Hà' },
   admin: { id: 'u-admin-1', role: 'Admin', email: 'admin@e2e.local', name: 'Quản trị Minh' },
   customer: { id: 'u-customer-1', role: 'Customer', email: 'khach@e2e.local', name: 'Nguyễn Văn An' },
@@ -394,12 +395,14 @@ export function startCashReceiptBackend() {
     const user = caller(req)
     if (!user) return fail(res, 401, 'AUTH_UNAUTHORIZED', 'Not signed in.')
     const role = user.role
-    const staffWriter = role === 'Manager' || role === 'Admin'
+    // PaymentDeskRoles (backend 2a93cd2): đọc Sales / Manager / Admin, ghi tiền mặt Sales / Admin
+    const deskReader = role === 'Sales' || role === 'Manager' || role === 'Admin'
+    const cashWriter = role === 'Sales' || role === 'Admin'
 
-    // ---- Tệp (FilePolicies: PAYMENT_EVIDENCE cho Manager, Admin, Technician)
+    // ---- Tệp (FilePolicies: PAYMENT_EVIDENCE cho Sales, Admin, Technician)
     if (path === '/files/presigned-upload' && req.method === 'POST') {
       if (json.purpose !== 'PAYMENT_EVIDENCE') return fail(res, 400, 'FILE_INVALID_PURPOSE', 'purpose')
-      if (!['Manager', 'Admin', 'Technician'].includes(role)) return fail(res, 403, 'FILE_UPLOAD_NOT_ALLOWED', 'role')
+      if (!['Sales', 'Admin', 'Technician'].includes(role)) return fail(res, 403, 'FILE_UPLOAD_NOT_ALLOWED', 'role')
       if (!EVIDENCE_TYPES.includes(json.contentType)) return fail(res, 400, 'FILE_TYPE_NOT_ALLOWED', 'type')
       if (!(json.sizeBytes > 0) || json.sizeBytes > 15 * MB) return fail(res, 400, 'FILE_TOO_LARGE', 'size')
       const objectKey = `payment-evidence/${user.id}/${randomUUID()}${json.fileName.slice(json.fileName.lastIndexOf('.'))}`
@@ -572,9 +575,10 @@ export function startCashReceiptBackend() {
       return fail(res, 404, 'MOCK_NOT_FOUND', 'route')
     }
 
-    // ---- Quản lý / quản trị
+    // ---- Bàn thu tiền (đường cũ /manager/... giữ tên, quyền theo vai trò)
     if (path.startsWith('/manager/payments')) {
-      if (!staffWriter) return fail(res, 403, 'FORBIDDEN', 'Manager or Admin only.')
+      if (!deskReader) return fail(res, 403, 'FORBIDDEN', 'Sales, Manager or Admin only.')
+      if (req.method !== 'GET' && !cashWriter) return fail(res, 403, 'FORBIDDEN', 'Sales or Admin only.')
       if (path === '/manager/payments/cash-receipts' && req.method === 'GET') {
         const status = url.searchParams.get('status')
         const page = Number(url.searchParams.get('page') ?? 1)

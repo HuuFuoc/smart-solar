@@ -10,6 +10,7 @@ import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { CashReceiptStatusBadge } from '@/features/cash-receipts/CashReceiptStatusBadge'
 import { readErrorText } from '@/features/cash-receipts/cashReceiptDisplay'
 import { receiptDetailPath, type ReceiptPortal } from '@/features/cash-receipts/cashReceiptRoutes'
+import { canWriteCash } from '@/features/contracts/contractRules'
 import {
   readQueueFilter,
   RECEIPT_QUEUE_FILTERS,
@@ -21,9 +22,9 @@ import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useCashReceiptQueueQuery, usePendingCashReceiptCount } from '@/hooks/useCashReceipts'
 import { isFeatureUnavailable, pendingMigrationsOf } from '@/services/api/errors'
 
-// Phiếu thu tiền mặt kỹ thuật viên gửi (quản lý và quản trị dùng chung): mặc định là phiếu chờ xác nhận, mới nhất trước. Lọc và
-// phân trang ở backend, giữ trên đường dẫn để quay lại từ trang chi tiết vẫn đúng bộ lọc, đúng trang. Hàng chờ tự tải lại khi trang
-// đang mở; có phiếu mới thì báo một lần
+// Phiếu thu tiền mặt kỹ thuật viên gửi (kinh doanh, quản lý, quản trị dùng chung; quản lý chỉ xem): mặc định là phiếu chờ xác
+// nhận, mới nhất trước. Lọc và phân trang ở backend, giữ trên đường dẫn để quay lại từ trang chi tiết vẫn đúng bộ lọc, đúng trang.
+// Hàng chờ tự tải lại khi trang đang mở; có phiếu mới thì báo một lần cho người duyệt
 
 const PAGE_SIZE = 20
 
@@ -43,17 +44,18 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
   const page = pageOf(params.get('trang'))
   const query = useCashReceiptQueueQuery({ status: filter === 'ALL' ? null : filter, page, pageSize: PAGE_SIZE })
   const pending = usePendingCashReceiptCount().data
+  const canWrite = canWriteCash(portal)
   const lastPending = useRef<number | undefined>(undefined)
 
   // Số phiếu chờ tăng trong lúc đang mở trang: báo một lần (lần đọc đầu không báo, lần hỏi lại không đổi số thì không báo)
   useEffect(() => {
     const before = lastPending.current
     lastPending.current = pending
-    if (before !== undefined && pending !== undefined && pending > before)
+    if (canWrite && before !== undefined && pending !== undefined && pending > before)
       toast.info(
         pending - before > 1 ? `Có ${pending - before} phiếu thu mới chờ xác nhận.` : 'Có phiếu thu mới chờ xác nhận.',
       )
-  }, [pending])
+  }, [pending, canWrite])
 
   const setFilter = (next: ReceiptQueueFilter) =>
     setParams(
@@ -73,7 +75,7 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
     })
 
   const chips = RECEIPT_QUEUE_FILTERS.map((f) =>
-    f.value === 'SUBMITTED' ? { ...f, count: pending, attention: true } : { ...f },
+    f.value === 'SUBMITTED' ? { ...f, count: pending, attention: canWrite } : { ...f },
   )
   const data = query.data
 
@@ -120,7 +122,7 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
               <tbody>
                 {data.items.map((row) => {
                   const r = row.receipt
-                  const reviewable = r.status === 'SUBMITTED'
+                  const reviewable = canWrite && r.status === 'SUBMITTED'
                   return (
                     <Tr key={r.cashReceiptId}>
                       <Td label="Số phiếu thu" className="tnum font-medium whitespace-nowrap text-fg">
@@ -178,6 +180,10 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
       </div>
     </>
   )
+}
+
+export function OpsCashReceiptsPage() {
+  return <CashReceiptsPage portal="sales" />
 }
 
 export function ManageCashReceiptsPage() {

@@ -58,8 +58,8 @@ export type PlanViewerRole = 'customer' | 'sales' | 'technician' | 'manager' | '
 /**
  * Việc mỗi vai trò làm được trên một hợp đồng 30/70. Mọi kỹ thuật viên đọc được mọi hợp đồng, nhưng chỉ người đã khảo sát công
  * trình (`assigned`) mới thu tiền, tải trang ký, hẹn ngày: backend trả 404 cho người khác trên đường của kỹ thuật viên, nên người
- * khác đọc bằng đường chỉ đọc của nhân viên. Kinh doanh chỉ đọc; chỉ quản lý / quản trị xác nhận tiền mặt; khách trả trong ứng
- * dụng, không tải trang ký
+ * khác đọc bằng đường chỉ đọc của nhân viên. Chỉ kinh doanh / quản trị xác nhận tiền mặt (quản lý chỉ đọc); các việc khác của
+ * kinh doanh vẫn chỉ đọc; khách trả trong ứng dụng, không tải trang ký
  */
 export function planPermissions(role: PlanViewerRole, { assigned = true }: { assigned?: boolean } = {}) {
   const staffWriter = role === 'manager' || role === 'admin'
@@ -69,7 +69,7 @@ export function planPermissions(role: PlanViewerRole, { assigned = true }: { ass
     installmentActor: role === 'customer' ? 'customer' : fieldTechnician ? 'technician' : 'staff',
     /** Mở / huỷ thanh toán một khoản */
     canOpenPayment: role === 'customer' || fieldTechnician,
-    canConfirmCash: staffWriter,
+    canConfirmCash: role === 'sales' || role === 'admin',
     /** Tải / thay / chốt trang hợp đồng giấy */
     signatureWriter: fieldTechnician ? 'technician' : staffWriter ? 'support' : null,
     /** Ghi lịch thi công đã thống nhất với khách */

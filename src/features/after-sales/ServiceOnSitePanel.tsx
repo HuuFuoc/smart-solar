@@ -49,7 +49,7 @@ function serviceError(error: unknown) {
     if (error.code === 'PAYMENT_CHECKOUT_IN_PROGRESS')
       return 'Đang có mã QR chờ khách quét. Huỷ mã QR trước nếu khách trả tiền mặt.'
     if (error.code === 'PAYMENT_CASH_RECEIPT_UNDER_REVIEW')
-      return 'Phiếu thu đang chờ quản lý duyệt nên chưa đổi được. Trang đã tải lại.'
+      return 'Phiếu thu đang chờ kinh doanh duyệt nên chưa đổi được. Trang đã tải lại.'
   }
   return errorMessage(error)
 }

@@ -32,10 +32,10 @@ import type { ContractView } from '@/types/res/customerContractsRes'
 import type { ContractPaymentView } from '@/types/res/staffPaymentsRes'
 import { formatMoney } from '@/utils/format'
 
-// Trạng thái thanh toán của hợp đồng phía quản lý / quản trị (GET /contracts/{id}/payments; kinh doanh bị 403 nên trang của
-// kinh doanh không vẽ khối này). Hợp đồng lập từ báo giá đã trả tiền tại công trình: tiền đã xác minh trước khi có hợp đồng,
+// Trạng thái thanh toán của hợp đồng phía nhân viên (GET /contracts/{id}/payments: kinh doanh, quản lý, quản trị; kỹ thuật viên
+// bị 403 nên trang của kỹ thuật viên không vẽ khối này). Hợp đồng lập từ báo giá đã trả tiền tại công trình: tiền đã xác minh trước khi có hợp đồng,
 // trạng thái hợp đồng và trạng thái thanh toán hiện riêng, không thu lại. Hợp đồng cũ: PayOS hệ thống tự xác nhận; tiền mặt khách
-// chọn trên cổng khách hàng, quản lý / quản trị ghi nhận kèm phiếu thu. Lần thanh toán cần xử lý tay (số tiền lệch, trả hai lần) tô đỏ
+// chọn trên cổng khách hàng, kinh doanh / quản trị ghi nhận kèm phiếu thu (quản lý chỉ xem). Lần thanh toán cần xử lý tay (số tiền lệch, trả hai lần) tô đỏ
 
 export function ContractPaymentPanel({
   contract,
@@ -158,8 +158,8 @@ function PaymentBody({
       )}
       {paid ? (
         <Notice tone="ok" title={`Đã thanh toán đủ lúc ${formatMoment(view.current?.paidAt ?? contract.paidAt)}`}>
-          {paidCash ? 'Tiền mặt đã được ghi nhận. ' : ''}Lịch thi công kỹ thuật viên đã hẹn được hệ thống tự xác nhận;
-          hợp đồng chưa có lịch thì tạo dự án ở mục Thi công.
+          {paidCash ? 'Tiền mặt đã được ghi nhận. ' : ''}Lịch thi công kỹ thuật viên đã hẹn được hệ thống tự xác nhận
+          {installationsPath ? '; hợp đồng chưa có lịch thì tạo dự án ở mục Thi công.' : '.'}
           {installationsPath && (
             <span className="mt-3 flex">
               <ButtonLink to={installationsPath} size="sm" variant="info" icon="construction">
@@ -265,7 +265,7 @@ function PaymentBody({
           </ol>
         </details>
       )}
-      {confirming && (
+      {confirming && cashToConfirm && (
         <CashConfirmDialog
           target={{
             title: contractTitle(contract),

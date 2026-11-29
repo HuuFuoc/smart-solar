@@ -1,6 +1,7 @@
 // E2E phiếu thu tiền mặt của kỹ thuật viên (luồng 2, khoản 30/70) trên trình duyệt thật (Chromium, Vite dev) với BACKEND GIẢ LẬP
 // (tests/e2e/support/cash-receipt-backend.mjs, mô phỏng luật của backend main 9ae01e7). Không cần tài khoản hay mạng. Kiểm:
-// kỹ thuật viên chọn tiền mặt, chụp, tải, gửi phiếu; khoản vẫn chưa trả; quản lý xác nhận / yêu cầu bổ sung; kỹ thuật viên thấy
+// kỹ thuật viên chọn tiền mặt, chụp, tải, gửi phiếu; khoản vẫn chưa trả; kinh doanh xác nhận / yêu cầu bổ sung, quản lý chỉ
+// xem; kỹ thuật viên thấy
 // kết quả không cần tải lại trang; khoản 70%; lỗi tải lên, số phiếu trùng, ảnh của người khác, hai người xét cùng lúc, revision
 // cũ, link ảnh hết hạn, SCHEMA_NOT_READY; quyền của kỹ thuật viên khác / khách; khách không thấy phiếu thu.
 // Đây là test với API GIẢ LẬP: không thay cho kiểm với backend thật, camera thật và S3 thật.
@@ -101,7 +102,7 @@ async function chooseCash(page, buttonName = 'Khách trả tiền mặt') {
   await page.getByRole('button', { name: 'Chụp phiếu thu' }).waitFor()
 }
 
-async function captureAndSend(page, { number, file, submit = 'Gửi phiếu thu cho quản lý' }) {
+async function captureAndSend(page, { number, file, submit = 'Gửi phiếu thu cho kinh doanh' }) {
   const d = dialog(page)
   if (file) await d.locator('input[type=file][capture]').setInputFiles(file)
   if (number !== undefined) await d.getByLabel('Số phiếu thu').fill(number)
@@ -111,8 +112,9 @@ async function captureAndSend(page, { number, file, submit = 'Gửi phiếu thu 
 const skip = process.env.E2E_SKIP_MOCK ? 'E2E_SKIP_MOCK' : false
 
 describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 }, () => {
-  /** Phiên dùng xuyên suốt: kỹ thuật viên trên điện thoại, quản lý và quản trị trên máy tính */
+  /** Phiên dùng xuyên suốt: kỹ thuật viên trên điện thoại, kinh doanh, quản lý và quản trị trên máy tính */
   let tech
+  let sales
   let manager
   let admin
 
@@ -128,12 +130,13 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
     baseUrl = server.resolvedUrls.local[0].replace(/\/$/, '')
     browser = await chromium.launch({ channel: 'chromium' })
     tech = await session(USERS.tech, { mobile: true })
+    sales = await session(USERS.sales)
     manager = await session(USERS.manager)
     admin = await session(USERS.admin)
   })
 
   after(async () => {
-    for (const s of [tech, manager, admin]) await s?.close()
+    for (const s of [tech, sales, manager, admin]) await s?.close()
     await browser?.close()
     await server?.close()
     await mock?.close()
@@ -147,7 +150,7 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
       count((r) => r.method === 'POST' && r.path === `/technician/contracts/${CONTRACT}/installments/1/payment`),
       1,
     )
-    await page.getByText('Khoản thanh toán chỉ được ghi nhận sau khi quản lý xác nhận phiếu thu.').waitFor()
+    await page.getByText('Khoản thanh toán chỉ được ghi nhận sau khi kinh doanh xác nhận phiếu thu.').waitFor()
     assert.equal(mock.contract.installments[0].status, 'DUE')
     await shot(page, '01-tech-capture-button-mobile')
   })
@@ -159,7 +162,7 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
     await d.getByText('Số tiền đã thu').waitFor()
     await d.getByText('5.550.000').first().waitFor()
     const before = mock.requests.length
-    await d.getByRole('button', { name: 'Gửi phiếu thu cho quản lý' }).click()
+    await d.getByRole('button', { name: 'Gửi phiếu thu cho kinh doanh' }).click()
     await d.getByText('Ghi số in trên phiếu thu.').waitFor()
     await d.getByText('Chụp hoặc chọn ảnh phiếu thu.').waitFor()
     await d.locator('input[type=file]:not([capture])').setInputFiles({
@@ -189,8 +192,8 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
       )
       // Preview còn, bấm gửi lại là tải lại ảnh đã chọn
       await dialog(page).getByRole('img', { name: 'Ảnh phiếu thu vừa chụp' }).waitFor()
-      await dialog(page).getByRole('button', { name: 'Gửi phiếu thu cho quản lý' }).click()
-      await page.getByText('Đã gửi phiếu thu, chờ quản lý xác nhận').waitFor()
+      await dialog(page).getByRole('button', { name: 'Gửi phiếu thu cho kinh doanh' }).click()
+      await page.getByText('Đã gửi phiếu thu, chờ kinh doanh xác nhận').waitFor()
       assert.equal(mock.storagePuts.length, 2)
       assert.ok(
         mock.storagePuts.every((p) => p.authorization === null),
@@ -233,19 +236,21 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
   )
 
   test(
-    '11. quản lý không xác nhận trực tiếp được khi phiếu đang chờ: trang hợp đồng và bàn thu tiền dẫn tới xét duyệt',
+    '11. kinh doanh không xác nhận trực tiếp được khi phiếu đang chờ: trang hợp đồng và bàn thu tiền dẫn tới xét duyệt',
     TIMEOUT,
     async () => {
-      const { page } = manager
-      await page.goto(`${baseUrl}/manage/contracts/${CONTRACT}`, { timeout: 120_000 })
-      await page.getByRole('link', { name: 'Xét duyệt phiếu thu' }).waitFor()
+      const { page } = sales
+      await page.goto(`${baseUrl}/ops/contracts/${CONTRACT}`, { timeout: 120_000 })
+      const link = page.getByRole('link', { name: 'Xét duyệt phiếu thu' })
+      await link.waitFor()
+      assert.match(await link.getAttribute('href'), /^\/ops\/cash-receipts\//)
       assert.equal(await page.getByRole('button', { name: 'Xác nhận đã thu' }).count(), 0)
-      await page.goto(`${baseUrl}/manage/payments`)
+      await page.goto(`${baseUrl}/ops/payments`)
       await page.getByText('Kỹ thuật viên đã gửi phiếu thu PT-000123').waitFor()
       await page.getByRole('link', { name: 'Xét duyệt phiếu thu' }).waitFor()
       assert.equal(await page.getByRole('button', { name: 'Xác nhận đã thu' }).count(), 0)
       const attemptId = mock.receipts[0].paymentAttemptId
-      const direct = await api(USERS.manager, 'POST', `/manager/payments/${attemptId}/cash/confirm`, {
+      const direct = await api(USERS.sales, 'POST', `/manager/payments/${attemptId}/cash/confirm`, {
         amount: 5_550_000,
         receiptReference: 'PT-X',
         evidenceFileId: mock.receipts[0].evidenceFileId,
@@ -254,41 +259,83 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
     },
   )
 
-  test('4. quản lý xem hàng chờ, mở chi tiết (ảnh của kỹ thuật viên, không tải lại), xác nhận', TIMEOUT, async () => {
-    const { page } = manager
-    await page.goto(`${baseUrl}/manage/cash-receipts`)
-    const row = page.getByRole('row').filter({ hasText: 'PT-000123' })
-    await row.waitFor()
-    for (const text of ['HD-E2E-0001', 'Đợt 1 (30%)', 'Nguyễn Văn An', 'KTV Bình', '5.550.000'])
-      await row.getByText(text).first().waitFor()
-    await shot(page, '04-manager-queue')
-    await row.getByRole('link', { name: /Xét duyệt/ }).click()
-    const image = page.getByRole('img', { name: 'Ảnh phiếu thu PT-000123' }).first()
-    await image.waitFor()
-    await page.waitForFunction(() => {
-      const img = document.querySelector('img[alt="Ảnh phiếu thu PT-000123"]')
-      return img && img.complete && img.naturalWidth > 0
-    })
-    await shot(page, '05-manager-detail')
-    const presignedBefore = count((r) => r.path === '/files/presigned-upload')
-    await page.getByRole('button', { name: 'Xác nhận phiếu thu' }).click()
-    const d = dialog(page)
-    await d.getByText('5.550.000').first().waitFor()
-    await d.getByText('HD-E2E-0001').waitFor()
-    await shot(page, '06-manager-accept-dialog')
-    await d.getByRole('button', { name: 'Xác nhận phiếu thu' }).click()
-    await page.getByText(/Đã xác nhận phiếu thu PT-000123\. Đợt 1 \(30%\) đã được ghi đã trả\./).waitFor()
-    await page.getByText(/Đã xác nhận phiếu thu lúc/).waitFor()
-    assert.equal(
-      count((r) => r.path === '/files/presigned-upload'),
-      presignedBefore,
-      'quản lý không tải ảnh lên lại',
-    )
-    assert.equal(mock.receipts[0].status, 'ACCEPTED')
-    assert.equal(mock.contract.installments[0].status, 'PAID')
-    await page.getByRole('link', { name: 'Phiếu thu tiền mặt' }).first().click()
-    await page.getByText('Không có phiếu thu nào chờ xác nhận').waitFor()
-  })
+  test(
+    '11b. quản lý chỉ xem: thấy ảnh phiếu thu, không có nút xác nhận / bổ sung, lệnh ghi bị 403',
+    TIMEOUT,
+    async () => {
+      const { page, seen } = manager
+      const receipt = mock.receipts[0]
+      await page.goto(`${baseUrl}/manage/payments`, { timeout: 120_000 })
+      await page.getByRole('link', { name: 'Xem phiếu thu' }).waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Xác nhận đã thu' }).count(), 0)
+      await page.goto(`${baseUrl}/manage/cash-receipts/${receipt.cashReceiptId}`)
+      await page.waitForFunction(() => {
+        const img = document.querySelector('img[alt="Ảnh phiếu thu PT-000123"]')
+        return img && img.complete && img.naturalWidth > 0
+      })
+      assert.equal(await page.getByRole('button', { name: 'Xác nhận phiếu thu' }).count(), 0)
+      assert.equal(await page.getByRole('button', { name: 'Yêu cầu bổ sung' }).count(), 0)
+      // Giao diện của quản lý không gửi lệnh ghi tiền mặt nào
+      assert.ok(!seen.some((r) => r.method === 'POST' && /\/manager\/payments|presigned-upload/.test(r.path)))
+      const accept = await api(
+        USERS.manager,
+        'POST',
+        `/manager/payments/cash-receipts/${receipt.cashReceiptId}/accept`,
+        {
+          revision: receipt.revision,
+        },
+      )
+      assert.equal(accept.status, 403)
+      const upload = await api(USERS.manager, 'POST', '/files/presigned-upload', {
+        purpose: 'PAYMENT_EVIDENCE',
+        fileName: 'phieu.png',
+        contentType: 'image/png',
+        sizeBytes: 100,
+      })
+      assert.equal(upload.body.error.code, 'FILE_UPLOAD_NOT_ALLOWED')
+      assert.equal(receipt.status, 'SUBMITTED')
+    },
+  )
+
+  test(
+    '4. kinh doanh xem hàng chờ, mở chi tiết (ảnh của kỹ thuật viên, không tải lại), xác nhận',
+    TIMEOUT,
+    async () => {
+      const { page } = sales
+      await page.goto(`${baseUrl}/ops/cash-receipts`)
+      const row = page.getByRole('row').filter({ hasText: 'PT-000123' })
+      await row.waitFor()
+      for (const text of ['HD-E2E-0001', 'Đợt 1 (30%)', 'Nguyễn Văn An', 'KTV Bình', '5.550.000'])
+        await row.getByText(text).first().waitFor()
+      await shot(page, '04-sales-queue')
+      await row.getByRole('link', { name: /Xét duyệt/ }).click()
+      const image = page.getByRole('img', { name: 'Ảnh phiếu thu PT-000123' }).first()
+      await image.waitFor()
+      await page.waitForFunction(() => {
+        const img = document.querySelector('img[alt="Ảnh phiếu thu PT-000123"]')
+        return img && img.complete && img.naturalWidth > 0
+      })
+      await shot(page, '05-sales-detail')
+      const presignedBefore = count((r) => r.path === '/files/presigned-upload')
+      await page.getByRole('button', { name: 'Xác nhận phiếu thu' }).click()
+      const d = dialog(page)
+      await d.getByText('5.550.000').first().waitFor()
+      await d.getByText('HD-E2E-0001').waitFor()
+      await shot(page, '06-sales-accept-dialog')
+      await d.getByRole('button', { name: 'Xác nhận phiếu thu' }).click()
+      await page.getByText(/Đã xác nhận phiếu thu PT-000123\. Đợt 1 \(30%\) đã được ghi đã trả\./).waitFor()
+      await page.getByText(/Đã xác nhận phiếu thu lúc/).waitFor()
+      assert.equal(
+        count((r) => r.path === '/files/presigned-upload'),
+        presignedBefore,
+        'kinh doanh không tải ảnh lên lại',
+      )
+      assert.equal(mock.receipts[0].status, 'ACCEPTED')
+      assert.equal(mock.contract.installments[0].status, 'PAID')
+      await page.getByRole('link', { name: 'Phiếu thu tiền mặt' }).first().click()
+      await page.getByText('Không có phiếu thu nào chờ xác nhận').waitFor()
+    },
+  )
 
   test('5. kỹ thuật viên thấy khoản 30% đã trả mà không tải lại trang', TIMEOUT, async () => {
     const { page } = tech
@@ -335,7 +382,7 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
         presigned + 1,
       )
       await captureAndSend(page, { number: 'PT-000124' })
-      await page.getByText('Đã gửi phiếu thu, chờ quản lý xác nhận').waitFor()
+      await page.getByText('Đã gửi phiếu thu, chờ kinh doanh xác nhận').waitFor()
       assert.equal(
         count((r) => r.path === '/files/presigned-upload'),
         presigned + 1,
@@ -367,9 +414,9 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
     }
   })
 
-  test('7. quản lý yêu cầu bổ sung: lý do bắt buộc', TIMEOUT, async () => {
-    const { page } = manager
-    await page.goto(`${baseUrl}/manage/cash-receipts`)
+  test('7. kinh doanh yêu cầu bổ sung: lý do bắt buộc', TIMEOUT, async () => {
+    const { page } = sales
+    await page.goto(`${baseUrl}/ops/cash-receipts`)
     await page
       .getByRole('row')
       .filter({ hasText: 'PT-000124' })
@@ -384,7 +431,7 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
       0,
     )
     await d.getByLabel('Lý do').fill('Ảnh mờ, vui lòng chụp lại số phiếu thu')
-    await shot(page, '09-manager-reject-dialog')
+    await shot(page, '09-sales-reject-dialog')
     await d.getByRole('button', { name: 'Gửi yêu cầu bổ sung' }).click()
     await page.getByText('Đã yêu cầu kỹ thuật viên bổ sung phiếu thu PT-000124.').waitFor()
     await page.getByText(/Đã yêu cầu bổ sung lúc/).waitFor()
@@ -419,7 +466,7 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
       assert.equal(await d.getByRole('img', { name: 'Ảnh phiếu thu vừa chụp' }).count(), 0)
       await page.unroute('**/payment/cash-receipt')
       await captureAndSend(page, { file: photo('lai-2.png', [10, 90, 200]), submit: 'Gửi lại phiếu thu' })
-      await page.getByText('Đã gửi phiếu thu, chờ quản lý xác nhận').waitFor()
+      await page.getByText('Đã gửi phiếu thu, chờ kinh doanh xác nhận').waitFor()
       assert.equal(mock.receipts.length, 3)
       assert.equal(mock.receipts[2].status, 'SUBMITTED')
       await page.getByText('Các lần gửi phiếu thu (2)').waitFor()
@@ -462,7 +509,7 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
   })
 
   test(
-    '9+14+15. hai người xét cùng lúc: revision cũ thì tải lại; người sau không ghi đè; quản lý xác nhận phiếu gửi lại',
+    '9+14+15. hai người xét cùng lúc: revision cũ thì tải lại; người sau không ghi đè; kinh doanh xác nhận phiếu gửi lại',
     TIMEOUT,
     async () => {
       const receiptId = mock.receipts[2].cashReceiptId
@@ -470,8 +517,8 @@ describe('phiếu thu tiền mặt (API giả lập)', { skip, concurrency: 1 },
       await admin.page.getByRole('button', { name: 'Xác nhận phiếu thu' }).click()
       await dialog(admin.page).getByText('Xác nhận phiếu thu?').waitFor()
 
-      const { page } = manager
-      await page.goto(`${baseUrl}/manage/cash-receipts/${receiptId}`)
+      const { page } = sales
+      await page.goto(`${baseUrl}/ops/cash-receipts/${receiptId}`)
       // Lần đầu backend báo revision cũ: hộp đóng, trang tải lại, không ghi gì
       let stale = true
       await page.route('**/cash-receipts/*/accept', (route) => {

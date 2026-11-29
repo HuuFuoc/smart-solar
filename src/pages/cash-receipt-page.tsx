@@ -21,6 +21,7 @@ import { CashReceiptStatusBadge } from '@/features/cash-receipts/CashReceiptStat
 import { readErrorText } from '@/features/cash-receipts/cashReceiptDisplay'
 import { receiptContractPath, receiptQueuePath, type ReceiptPortal } from '@/features/cash-receipts/cashReceiptRoutes'
 import { canReview, receiptContextLabel } from '@/features/cash-receipts/cashReceiptRules'
+import { canWriteCash } from '@/features/contracts/contractRules'
 import { formatVnd } from '@/features/payment-plan/paymentPlanDisplay'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -29,7 +30,7 @@ import { isApiError, isFeatureUnavailable, pendingMigrationsOf } from '@/service
 import * as service from '@/services/cashReceiptService'
 import { formatMoney } from '@/utils/format'
 
-// Xét duyệt một phiếu thu tiền mặt (quản lý và quản trị dùng chung): ảnh phiếu thu kỹ thuật viên đã gửi đặt trước tiên để đối
+// Xét duyệt một phiếu thu tiền mặt (kinh doanh và quản trị duyệt; quản lý chỉ xem ảnh, lịch sử): ảnh phiếu thu kỹ thuật viên đã gửi đặt trước tiên để đối
 // chiếu, cạnh đó là hợp đồng, khoản, số tiền, người thu, các mốc giờ; dưới là các dòng của lần thanh toán và mọi lần gửi phiếu của
 // cùng lần thanh toán. Xác nhận / yêu cầu bổ sung gửi kèm revision của phiếu; phiếu đổi ở nơi khác thì tải lại và xem lại
 
@@ -86,7 +87,7 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
 
   const row = data.current
   const r = row.receipt
-  const reviewable = canReview(row)
+  const reviewable = canWriteCash(portal) && canReview(row)
   const payment = paymentStatusMeta(row.paymentStatus, 'CASH')
   const history = [...data.history].sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))
   const lines = data.lines ?? []
@@ -143,7 +144,7 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
         )}
         {unapplied && (
           <Notice tone="warn" title="Tiền đã ghi nhận nhưng chưa áp vào khoản">
-            Xem ở mục Thu tiền, tab Tiền chưa áp.
+            {portal === 'sales' ? 'Quản lý theo dõi khoản này.' : 'Xem ở mục Thu tiền, tab Tiền chưa áp.'}
           </Notice>
         )}
 
@@ -220,6 +221,10 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
       {dialog === 'reject' && reviewable && <RejectReceiptDialog row={row} onClose={closeDialog} />}
     </>
   )
+}
+
+export function OpsCashReceiptPage() {
+  return <CashReceiptPage portal="sales" />
 }
 
 export function ManageCashReceiptPage() {
