@@ -8,6 +8,7 @@ import {
   formatVndFull,
 } from '@/components/common/charts/chartTheme'
 import { KpiLabel } from '@/components/common/charts/KpiLabel'
+import { Icon } from '@/components/common/stitch-ui/Icon'
 import { Stat, StatRow } from '@/components/common/ui/stat'
 import { CUSTOMER_INSTALLATION_LABELS, INSTALLATION_STATUS_LABELS } from '@/common/installation'
 import { earliest, installmentSplit, isLiveContract } from '@/features/dashboard/dashboardStats'
@@ -186,7 +187,7 @@ export function CustomerPaymentOverview({
                         color: state === 'upcoming' ? 'var(--fg-3)' : i >= 2 ? 'var(--on-accent)' : 'var(--fg)',
                       }}
                     >
-                      {state === 'done' ? '✓' : i + 1}
+                      {state === 'done' ? <Icon name="check" className="text-[16px]" /> : i + 1}
                     </span>
                     <span
                       className={

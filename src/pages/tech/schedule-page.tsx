@@ -47,10 +47,10 @@ const MODE_PARAM = 'che-do'
 const DATE_PARAM = 'ngay'
 const isDate = (v: string | null): v is string => v != null && /^\d{4}-\d{2}-\d{2}$/.test(v)
 
-const KINDS: { kind: WorkKind; label: string; unit: string; dot: string }[] = [
-  { kind: 'survey', label: 'Khảo sát', unit: 'địa điểm', dot: 'bg-info' },
-  { kind: 'installation', label: 'Lắp đặt', unit: 'hệ thống', dot: 'bg-ok' },
-  { kind: 'service', label: 'Bảo hành & Sửa chữa', unit: 'buổi hẹn', dot: 'bg-warn' },
+const KINDS: { kind: WorkKind; label: string; unit: string; text: string }[] = [
+  { kind: 'survey', label: 'Khảo sát', unit: 'địa điểm', text: 'text-info' },
+  { kind: 'installation', label: 'Lắp đặt', unit: 'hệ thống', text: 'text-ok' },
+  { kind: 'service', label: 'Bảo hành & Sửa chữa', unit: 'buổi hẹn', text: 'text-warn' },
 ]
 
 function monthName(date: string) {
@@ -136,13 +136,10 @@ function useWorkItems() {
   }
 }
 
-function StatTile({ label, count, unit, dot }: { label: string; count: number; unit: string; dot?: string }) {
+function StatTile({ label, count, unit }: { label: string; count: number; unit: string }) {
   return (
     <div className="sv-card sv-compact">
-      <p className="flex items-center gap-2 text-body text-fg-2">
-        {dot && <span className={`size-2 rounded-full ${dot}`} aria-hidden />}
-        {label}
-      </p>
+      <p className="flex items-center gap-2 text-body text-fg-2">{label}</p>
       <p className="mt-1 flex items-baseline gap-2">
         <span className="tnum text-figure font-bold text-fg">{count}</span>
         <span className="text-body text-fg-2">{unit}</span>
@@ -295,7 +292,6 @@ export function TechSchedulePage() {
               label={k.label}
               count={inPeriod.filter((i) => i.kind === k.kind).length}
               unit={k.unit}
-              dot={k.dot}
             />
           ))}
         </div>
@@ -325,8 +321,7 @@ export function TechSchedulePage() {
           />
           <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-meta text-fg-2">
             {KINDS.map((k) => (
-              <span key={k.kind} className="flex items-center gap-2">
-                <span className={`size-2 rounded-full ${k.dot}`} aria-hidden />
+              <span key={k.kind} className={k.text}>
                 {k.label}
               </span>
             ))}

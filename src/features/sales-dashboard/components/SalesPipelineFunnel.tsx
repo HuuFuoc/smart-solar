@@ -23,22 +23,19 @@ export function SalesPipelineFunnel({ total, pending, scheduled, completed }: Sa
         {/* Legend trực quan thu gọn */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
           <div className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-warn" aria-hidden />
-            <span className="text-fg-2">Chờ kỹ thuật viên:</span>
+            <span className="text-warn">Chờ kỹ thuật viên:</span>
             <span className="tnum font-medium text-fg">
               {pending} <span className="text-fg-3">({pendingPct}%)</span>
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-info" aria-hidden />
-            <span className="text-fg-2">Đã có lịch:</span>
+            <span className="text-info">Đã có lịch:</span>
             <span className="tnum font-medium text-fg">
               {scheduled} <span className="text-fg-3">({scheduledPct}%)</span>
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="size-2 shrink-0 rounded-full bg-ok" aria-hidden />
-            <span className="text-fg-2">Khảo sát xong:</span>
+            <span className="text-ok">Khảo sát xong:</span>
             <span className="tnum font-medium text-fg">
               {completed} <span className="text-fg-3">({completedPct}%)</span>
             </span>

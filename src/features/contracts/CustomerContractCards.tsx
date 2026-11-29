@@ -17,19 +17,17 @@ export function ContractCard({ children, className }: { children: ReactNode; cla
   return <div className={cx('ct-card', className)}>{children}</div>
 }
 
-/** Tiêu đề khối IN HOA, có icon hoặc chấm trạng thái, kẻ ngăn bên dưới nếu `rule` */
+/** Tiêu đề khối IN HOA, có icon, kẻ ngăn bên dưới nếu `rule` */
 export function CardHeading({
   id,
   icon,
   iconClass = 'text-accent-fg',
-  dot,
   rule,
   children,
 }: {
   id?: string
   icon?: string
   iconClass?: string
-  dot?: Tone
   rule?: boolean
   children: ReactNode
 }) {
@@ -43,7 +41,6 @@ export function CardHeading({
     >
       {icon && <Icon name={icon} className={cx('text-[20px]', iconClass)} />}
       {children}
-      {dot && <span className="ct-dot" data-tone={dot} aria-hidden />}
     </h2>
   )
 }
@@ -82,14 +79,11 @@ export function CalloutCard({
   )
 }
 
-/** Khối Tình hình kiểu thẻ: các bước căn giữa nối bằng đường, tiêu đề IN HOA có chấm trạng thái. Việc tiếp theo nằm ở CalloutCard */
+/** Khối Tình hình kiểu thẻ: các bước căn giữa nối bằng đường, tiêu đề IN HOA. Việc tiếp theo nằm ở CalloutCard */
 export function StepsCard({ steps, title = 'Tình hình thực hiện' }: { steps: TrackerStep[]; title?: string }) {
-  const allDone = steps.length > 0 && steps.every((s) => s.state === 'done')
   return (
     <section aria-label={title}>
-      <CardHeading dot={allDone ? 'ok' : steps.some((s) => s.state === 'current') ? 'info' : undefined}>
-        {title}
-      </CardHeading>
+      <CardHeading>{title}</CardHeading>
       <ol
         className="mt-6 grid gap-4 sm:gap-0"
         style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
@@ -204,7 +198,6 @@ export function ContractTracker({
         <div className={cx('rounded-control px-4 py-3', WELL_TONES[tone])}>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <p className="flex min-w-0 items-center gap-2 text-meta text-fg-2">
-              <span className="ct-dot" data-tone={tone} aria-hidden />
               Trạng thái hiện hành:
               <span className={cx('font-semibold', tone === 'ok' ? 'text-accent-fg' : 'text-fg')}>{next.title}</span>
             </p>

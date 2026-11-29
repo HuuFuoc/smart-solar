@@ -48,15 +48,16 @@ export function OnSiteSurveyAmendments({ survey }: { survey: OnSiteSurveyView })
                         <span className="tnum">
                           {entry.old === entry.new
                             ? `đổi sản phẩm hoặc số lượng (${entry.new} dòng)`
-                            : `${entry.old} dòng → ${entry.new} dòng`}
+                            : `${entry.old} dòng thành ${entry.new} dòng`}
                         </span>
                       ) : entry.kind === 'obstacles' ? (
                         <>
-                          {obstaclesText(entry.old)} → {obstaclesText(entry.new)}
+                          {obstaclesText(entry.old)} thành {obstaclesText(entry.new)}
                         </>
                       ) : (
                         <span className="tnum">
-                          {amendmentValueText(entry.field, entry.old)} → {amendmentValueText(entry.field, entry.new)}
+                          {amendmentValueText(entry.field, entry.old)} thành{' '}
+                          {amendmentValueText(entry.field, entry.new)}
                         </span>
                       )}
                     </li>

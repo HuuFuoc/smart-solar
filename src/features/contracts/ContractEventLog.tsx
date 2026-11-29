@@ -11,7 +11,9 @@ export function ContractEventLog({ events }: { events: ContractEventView[] }) {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .map((e) => {
       const moved =
-        e.fromStatus && e.toStatus ? `${contractStatusLabel(e.fromStatus)} → ${contractStatusLabel(e.toStatus)}.` : null
+        e.fromStatus && e.toStatus
+          ? `${contractStatusLabel(e.fromStatus)} thành ${contractStatusLabel(e.toStatus)}.`
+          : null
       const reason = e.toStatus === 'SIGNATURE_REJECTED' && e.detail ? `Lý do: ${e.detail}` : null
       return {
         time: formatMoment(e.createdAt),

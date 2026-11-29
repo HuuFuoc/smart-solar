@@ -18,12 +18,10 @@ export function StackedBar({ parts }: { parts: StackedPart[] }) {
       <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-6 gap-y-1 text-body">
         {parts.map((p) => (
           <div key={p.key} className="flex items-baseline gap-2">
-            <span
-              aria-hidden
-              className="mt-1.5 size-2 shrink-0 self-start rounded-full"
-              style={{ backgroundColor: p.color }}
-            />
-            <dt className="min-w-0 text-fg-2">{p.label}</dt>
+            {/* Tên tô màu của đoạn thay cho chấm màu; pha về màu chữ để đủ tương phản ở cả nền sáng và tối */}
+            <dt className="min-w-0" style={{ color: `color-mix(in oklab, ${p.color} 70%, var(--fg))` }}>
+              {p.label}
+            </dt>
             <dd className="tnum ml-auto shrink-0 font-semibold text-fg">
               {p.value} <span className="font-normal text-fg-3">({p.percent}%)</span>
             </dd>

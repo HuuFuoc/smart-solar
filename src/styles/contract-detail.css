@@ -168,31 +168,6 @@
   color: var(--danger);
 }
 
-/* Chấm trạng thái trước nhãn */
-.ct-dot {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--fg-3);
-}
-.ct-dot[data-tone='ok'] {
-  background: var(--ok);
-}
-.ct-dot[data-tone='accent'] {
-  background: var(--accent);
-}
-.ct-dot[data-tone='info'] {
-  background: var(--info);
-}
-.ct-dot[data-tone='warn'] {
-  background: var(--warn);
-}
-.ct-dot[data-tone='danger'] {
-  background: var(--danger);
-}
-
 /* Thông báo trong trang có viền cùng màu */
 .ct-page [data-notice] {
   border: 1px solid var(--line);

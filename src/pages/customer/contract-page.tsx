@@ -73,10 +73,7 @@ function contractUpdatedAt(c: ContractView) {
 function HeaderMeta({ tone, label, contract: c }: { tone: Tone; label: string; contract: ContractView }) {
   return (
     <>
-      <Badge tone={tone}>
-        <span className="ct-dot" data-tone={tone} aria-hidden />
-        {label}
-      </Badge>
+      <Badge tone={tone}>{label}</Badge>
       <Badge tone="neutral">
         <span className="tnum">{versionLabel(c)}</span>
       </Badge>
@@ -171,7 +168,7 @@ function InfoRow({ k, v, stack }: { k: string; v: ReactNode; stack?: boolean }) 
   )
 }
 
-function ContractAside({ contract: c, tone }: { contract: ContractView; tone: Tone }) {
+function ContractAside({ contract: c }: { contract: ContractView }) {
   // Công trình của hợp đồng (nghiệm thu, tiến độ thi công); danh sách đã được khung khách hàng tải cho số trên menu
   const project = useMyInstallationsQuery().data?.find((p) => p.contractId === c.contractId)
   const handedOver = project ? handedOverProjects([project]).length > 0 : false
@@ -184,7 +181,6 @@ function ContractAside({ contract: c, tone }: { contract: ContractView; tone: To
           <h2 id="contract-info-title" className="ct-eyebrow text-fg">
             Thông tin hợp đồng
           </h2>
-          <span className="ct-dot" data-tone={tone} aria-hidden />
         </header>
         <dl className="mt-4 divide-y divide-line text-meta">
           <InfoRow
@@ -325,7 +321,7 @@ export function CustomerContractPage() {
                     <ContentPanel contract={c} />
                   </ContractCard>
                 </div>
-                <ContractAside contract={c} tone={tone} />
+                <ContractAside contract={c} />
               </div>
             </div>
           )
@@ -396,7 +392,7 @@ export function CustomerContractPage() {
                   </ContractCard>
                 )}
               </div>
-              <ContractAside contract={c} tone={tone} />
+              <ContractAside contract={c} />
             </div>
           </div>
         )

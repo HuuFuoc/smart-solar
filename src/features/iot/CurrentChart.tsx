@@ -152,7 +152,16 @@ export function CurrentChart({
               stroke={LINE}
               strokeWidth={2}
               connectNulls={false}
-              dot={inside.length <= 40 ? { r: 3, fill: LINE, strokeWidth: 0 } : false}
+              // Số đo đứng một mình giữa hai chỗ ngắt không có đường nối nên vẫn vẽ một điểm, còn lại chỉ có đường
+              dot={(d: { index: number; cx?: number; cy?: number }) =>
+                line[d.index]?.currentAmps != null &&
+                line[d.index - 1]?.currentAmps == null &&
+                line[d.index + 1]?.currentAmps == null ? (
+                  <circle key={d.index} cx={d.cx} cy={d.cy} r={3} fill={LINE} />
+                ) : (
+                  <g key={d.index} />
+                )
+              }
               activeDot={{ r: 5, fill: LINE, stroke: 'var(--surface)', strokeWidth: 2 }}
               isAnimationActive={false}
             />

@@ -208,7 +208,6 @@ function DirectoryRow({ item, detail }: { item: ContractDirectoryItem; detail: s
     <Tr>
       <Td label="Hợp đồng">
         <div className="flex items-start gap-2">
-          <span className="ct-dot mt-[7px] max-lg:hidden" data-tone={status.tone} aria-hidden />
           <div className="min-w-0">
             <Link
               className={
@@ -236,10 +235,7 @@ function DirectoryRow({ item, detail }: { item: ContractDirectoryItem; detail: s
         )}
       </Td>
       <Td label="Tình hình & tiến độ">
-        <Badge tone={status.tone}>
-          <span className="ct-dot size-1.5!" data-tone={status.tone} aria-hidden />
-          {status.label}
-        </Badge>
+        <Badge tone={status.tone}>{status.label}</Badge>
         <p className="mt-1 text-meta text-fg-2">{plan ? 'Trả 30/70' : 'Trả 100% (cách cũ)'}</p>
       </Td>
       <Td label="Giá trị hợp đồng" className="tnum">

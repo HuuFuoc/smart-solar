@@ -134,7 +134,7 @@ export function SchedulingAuditTable() {
                 </button>
               </th>
               <th className="px-4 py-3">Cài đặt được thay đổi</th>
-              <th className="px-4 py-3">Giá trị (Cũ → Mới)</th>
+              <th className="px-4 py-3">Giá trị</th>
               <th className="px-4 py-3">Đơn vị</th>
               <th className="px-4 py-3">Lý do điều chỉnh (Reason)</th>
             </tr>
@@ -164,7 +164,7 @@ export function SchedulingAuditTable() {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="text-err line-through">{r.oldValue}</span>
-                    <span className="mx-2 text-fg-3">→</span>
+                    <span className="mx-2 text-fg-3">thành</span>
                     <span className="font-semibold text-ok">{r.newValue}</span>
                   </td>
                   <td className="px-4 py-3">
