@@ -1,6 +1,42 @@
 /* Sinh tự động từ docs/api/swagger.json bằng `npm run gen:api`, KHÔNG sửa tay. */
 import type { PaymentAttemptView } from '@/types/res/customerPaymentsRes'
 
+export type CashReceiptView = {
+  /** Format: uuid */
+  cashReceiptId?: string
+  /** Format: uuid */
+  paymentAttemptId?: string
+  /** Format: uuid */
+  contractId?: string | null
+  /** Format: uuid */
+  contractInstallmentId?: string | null
+  /** Format: double */
+  amount?: number
+  receiptNumber?: string | null
+  /** Format: uuid */
+  collectedByUserId?: string
+  /** Format: date-time */
+  collectedAt?: string
+  /** Format: uuid */
+  evidenceFileId?: string
+  note?: string | null
+  status?: string | null
+  /** Format: date-time */
+  submittedAt?: string
+  /** Format: uuid */
+  reviewedByUserId?: string | null
+  /** Format: date-time */
+  reviewedAt?: string | null
+  reviewReason?: string | null
+  /** Format: int32 */
+  revision?: number
+  kind?: string | null
+  /** Format: uuid */
+  serviceQuotationId?: string | null
+  /** Format: uuid */
+  serviceRequestId?: string | null
+}
+
 export type ContractDirectoryItem = {
   /** Format: uuid */
   contractId?: string
@@ -94,6 +130,8 @@ export type InstallmentPaymentView = {
   /** Format: double */
   servicePackagesTotal?: number | null
   allocation?: InstallmentAllocation
+  currentCashReceipt?: CashReceiptView
+  cashReceipts?: CashReceiptView[] | null
 }
 
 export type SignatureSetView = {

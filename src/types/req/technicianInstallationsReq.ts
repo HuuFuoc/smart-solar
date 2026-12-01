@@ -41,8 +41,43 @@ export type EvidenceRequest = {
   caption?: string | null
 }
 
+export type InstallationAssetCorrectionRequest = {
+  /** Format: int32 */
+  revision?: number | null
+  assetType?: string | null
+  /** Format: uuid */
+  productId?: string | null
+  manufacturer?: string | null
+  model?: string | null
+  serialNumber?: string | null
+  positionCode?: string | null
+  /** Format: int32 */
+  quantity?: number | null
+  /** Format: int32 */
+  warrantyMonths?: number | null
+  reason?: string | null
+}
+
 export type InstallationEvidenceRequest = {
   /** Format: uuid */
   fileId?: string
   caption?: string | null
+}
+
+export type MaterialCorrectionRequest = {
+  /** Format: int32 */
+  revision?: number | null
+  /** Format: double */
+  quantity?: number | null
+  reason?: string | null
+}
+
+export type MaterialUsageRequest = {
+  /** Format: int32 */
+  revision?: number | null
+  /** Format: uuid */
+  productId?: string | null
+  /** Format: double */
+  quantity?: number | null
+  note?: string | null
 }
