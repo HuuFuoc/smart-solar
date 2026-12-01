@@ -5,7 +5,7 @@ import type {
   ReturnToReworkRequest,
   SubstitutionApprovalRequest,
 } from '@/types/req/managerInstallationsReq'
-import type { EnergyMonitoringView } from '@/types/res/customerInstallationsRes'
+import type { ContractedEquipmentView, EnergyMonitoringView } from '@/types/res/customerInstallationsRes'
 import type {
   HandoverView,
   InstallationCandidateView,
@@ -32,6 +32,11 @@ export function listReadyContracts() {
 /** Swagger không khai body nên không gửi gì; mỗi hợp đồng chỉ có một dự án */
 export function createProjectFromContract(contractId: string) {
   return post<InstallationStaffView>(api.createFromContract(contractId))
+}
+
+/** Hợp đồng so với thiết bị đã lắp và vật tư đã dùng, chỉ đọc */
+export function getContractedEquipment(projectId: string) {
+  return get<ContractedEquipmentView>(api.contractedEquipment(projectId))
 }
 
 /** Không truyền `status` thì lấy mọi trạng thái */

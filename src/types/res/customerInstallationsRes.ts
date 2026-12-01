@@ -85,6 +85,94 @@ export type EquipmentComparisonView = {
   customerApproval: InstallationApprovalStep | null
 }
 
+/** EQUIPMENT: tấm pin, inverter, pin lưu trữ, đồng hồ (ghi thành thiết bị). MATERIAL: cáp, đầu nối, khung... (ghi số đã dùng) */
+export type TrackingKind = 'EQUIPMENT' | 'MATERIAL' | (string & {})
+
+/** Một sản phẩm của báo giá đã ký, so với số đã lắp (thiết bị) hoặc số đã dùng (vật tư). Số lượng có tới 3 số lẻ */
+export type ContractedEquipmentItemView = {
+  lineNumbers: number[]
+  productId: string
+  sku: string | null
+  name: string
+  brand: string | null
+  model: string | null
+  productType: string
+  assetType: string
+  unit: string
+  contractedQuantity: number
+  installedQuantity: number
+  remainingQuantity: number
+  excessQuantity: number
+  warrantyMonths: number | null
+  inCatalog: boolean
+  registrable: boolean
+  /** PRODUCT_NOT_IN_CATALOG, FRACTIONAL_QUANTITY hoặc RECORDED_AS_MATERIAL; null khi ghi được thành thiết bị */
+  registrationLimitation: string | null
+  /** Chỉ tấm pin, inverter: lệch thì cần quản lý duyệt trước báo cáo hoàn thành */
+  approvalRelevant: boolean
+  trackingKind: TrackingKind
+  /** Vật tư: 0 là đã ghi không dùng, null là chưa ghi */
+  actualQuantity: number | null
+  quantityDifference: number | null
+  /** Bản ghi vật tư để sửa / bỏ; null với thiết bị và vật tư chưa ghi */
+  materialUsageId: string | null
+  actualRecordedAt: string | null
+}
+
+/** Thiết bị đã lắp không có trong hợp đồng, gộp theo sản phẩm */
+export type UncontractedAssetView = {
+  productId: string | null
+  assetType: string
+  manufacturer: string
+  model: string
+  installedQuantity: number
+  assetIds: string[]
+}
+
+/** Vật tư phát sinh ngoài hợp đồng đã ghi */
+export type UncontractedMaterialView = {
+  materialUsageId: string
+  productId: string
+  sku: string | null
+  name: string
+  productType: string
+  unit: string
+  actualQuantity: number
+  recordedAt: string
+  updatedAt: string
+}
+
+/** Dòng báo giá không phải thiết bị hay vật tư: dịch vụ (SERVICE) hoặc dòng gõ tay (NO_CATALOG_PRODUCT) */
+export type ExcludedQuotationLineView = {
+  lineNumber: number
+  name: string
+  unit: string
+  quantity: number
+  reason: string
+}
+
+/**
+ * GET .../contracted-equipment (kỹ thuật viên phụ trách, hoặc quản lý / quản trị chỉ đọc) và kết quả của lệnh ghi vật tư.
+ * `modifyBlockedReason` là mã lỗi một lệnh ghi sẽ nhận lúc này (FORBIDDEN với quản lý / quản trị)
+ */
+export type ContractedEquipmentView = {
+  projectId: string
+  contractId: string
+  contractNumber: string
+  quotationId: string
+  quotationVersion: number
+  quoteNumber: string
+  projectStatus: InstallationStatus
+  revision: number
+  canModifyAssets: boolean
+  modifyBlockedReason: string | null
+  items: ContractedEquipmentItemView[]
+  uncontracted: UncontractedAssetView[]
+  excludedLines: ExcludedQuotationLineView[]
+  comparison: EquipmentComparisonView
+  uncontractedMaterials?: UncontractedMaterialView[] | null
+}
+
 /** GET /api/customers/me/installation-projects(/{projectId}) và kết quả của POST .../acceptance */
 export type InstallationCustomerView = {
   projectId: string

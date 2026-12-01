@@ -272,6 +272,15 @@ export const ENDPOINTS = {
     evidenceUrl: (projectId: string, evidenceId: string) =>
       `/technicians/me/installation-projects/${encode(projectId)}/evidence/${encode(evidenceId)}/url`,
     assets: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/assets`,
+    // Sửa / xoá một dòng thiết bị ghi nhầm (PUT thân lệnh đầy đủ, DELETE ?revision=&reason=)
+    asset: (projectId: string, assetId: string) =>
+      `/technicians/me/installation-projects/${encode(projectId)}/assets/${encode(assetId)}`,
+    // Hợp đồng so với thực tế: thiết bị đã lắp và vật tư đã dùng
+    contractedEquipment: (projectId: string) =>
+      `/technicians/me/installation-projects/${encode(projectId)}/contracted-equipment`,
+    materials: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/materials`,
+    material: (projectId: string, materialUsageId: string) =>
+      `/technicians/me/installation-projects/${encode(projectId)}/materials/${encode(materialUsageId)}`,
     completionReport: (projectId: string) =>
       `/technicians/me/installation-projects/${encode(projectId)}/completion-report`,
   },
@@ -315,6 +324,7 @@ export const ENDPOINTS = {
     projects: '/installation-projects',
     byId: (projectId: string) => `/installation-projects/${encode(projectId)}`,
     candidates: (projectId: string) => `/installation-projects/${encode(projectId)}/technician-candidates`,
+    contractedEquipment: (projectId: string) => `/installation-projects/${encode(projectId)}/contracted-equipment`,
     assignment: (projectId: string) => `/installation-projects/${encode(projectId)}/assignment`,
     checklistItem: (projectId: string, itemId: string) =>
       `/installation-projects/${encode(projectId)}/checklist/${encode(itemId)}`,

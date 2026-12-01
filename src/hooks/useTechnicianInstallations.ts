@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as technicianInstallationService from '@/services/technicianInstallationService'
 import type { ApiError } from '@/services/api/errors'
-import type { AssetRequest } from '@/types/req/technicianInstallationsReq'
-import type { InstallationEvidenceFileView } from '@/types/res/customerInstallationsRes'
+import type {
+  AssetRequest,
+  InstallationAssetCorrectionRequest,
+  MaterialCorrectionRequest,
+  MaterialUsageRequest,
+} from '@/types/req/technicianInstallationsReq'
+import type { ContractedEquipmentView, InstallationEvidenceFileView } from '@/types/res/customerInstallationsRes'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
 
 export const technicianInstallationKeys = {
@@ -10,6 +15,7 @@ export const technicianInstallationKeys = {
   list: () => [...technicianInstallationKeys.all, 'list'] as const,
   detail: (id: string) => [...technicianInstallationKeys.all, 'detail', id] as const,
   evidence: (id: string) => [...technicianInstallationKeys.all, 'evidence', id] as const,
+  contracted: (id: string) => [...technicianInstallationKeys.all, 'contracted', id] as const,
 }
 
 /** Việc quản lý mới giao hiện ra không cần tải lại trang */
@@ -83,10 +89,61 @@ export function useAddEvidenceMutation() {
   )
 }
 
+export function useContractedEquipmentQuery(id: string, { enabled = true }: Options = {}) {
+  return useQuery<ContractedEquipmentView, ApiError>({
+    queryKey: technicianInstallationKeys.contracted(id),
+    queryFn: () => technicianInstallationService.getContractedEquipment(id),
+    enabled,
+  })
+}
+
+/** `key`: Idempotency-Key của lần bấm Lưu này, gửi lại đúng key khi thử lại để không ghi trùng */
 export function useRegisterAssetsMutation() {
-  return useInstallationMutation(({ id, assets }: { id: string; assets: AssetRequest[] }) =>
-    technicianInstallationService.registerInstallationAssets(id, { assets }),
+  return useInstallationMutation(({ id, assets, key }: { id: string; assets: AssetRequest[]; key: string }) =>
+    technicianInstallationService.registerInstallationAssets(id, { assets }, key),
   )
+}
+
+export function useCorrectAssetMutation() {
+  return useInstallationMutation(
+    ({ id, assetId, body }: { id: string; assetId: string; body: InstallationAssetCorrectionRequest }) =>
+      technicianInstallationService.correctInstallationAsset(id, assetId, body),
+  )
+}
+
+export function useRemoveAssetMutation() {
+  return useInstallationMutation(
+    ({ id, assetId, revision, reason }: { id: string; assetId: string; revision: number; reason: string }) =>
+      technicianInstallationService.removeInstallationAsset(id, assetId, revision, reason),
+  )
+}
+
+type MaterialAction =
+  | { kind: 'record'; id: string; body: MaterialUsageRequest }
+  | { kind: 'correct'; id: string; materialUsageId: string; body: MaterialCorrectionRequest }
+  | { kind: 'remove'; id: string; materialUsageId: string; revision: number; reason: string }
+
+function runMaterialAction(a: MaterialAction) {
+  if (a.kind === 'record') return technicianInstallationService.recordMaterial(a.id, a.body)
+  if (a.kind === 'correct') return technicianInstallationService.correctMaterial(a.id, a.materialUsageId, a.body)
+  return technicianInstallationService.removeMaterial(a.id, a.materialUsageId, a.revision, a.reason)
+}
+
+// Lệnh vật tư trả về bảng hợp đồng / thực tế: ghi thẳng vào cache, chi tiết công trình đổi revision nên tải lại.
+// Lỗi thì tải lại cả hai để người dùng thấy bản mới nhất rồi tự quyết
+export function useMaterialMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<ContractedEquipmentView, ApiError, MaterialAction>({
+    mutationFn: runMaterialAction,
+    onSuccess: (view, { id }) => {
+      queryClient.setQueryData(technicianInstallationKeys.contracted(id), view)
+      void queryClient.invalidateQueries({ queryKey: technicianInstallationKeys.detail(id) })
+    },
+    onError: (_e, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: technicianInstallationKeys.contracted(id) })
+      void queryClient.invalidateQueries({ queryKey: technicianInstallationKeys.detail(id) })
+    },
+  })
 }
 
 export function useReportCompletionMutation() {

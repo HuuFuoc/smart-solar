@@ -4,14 +4,18 @@ import type {
   CompletionReportRequest,
   DeclineAssignmentRequest,
   EvidenceRequest,
+  InstallationAssetCorrectionRequest,
+  MaterialCorrectionRequest,
+  MaterialUsageRequest,
 } from '@/types/req/technicianInstallationsReq'
 import type {
+  ContractedEquipmentView,
   EvidenceDisposition,
   InstallationEvidenceFileView,
   InstallationEvidenceUrlView,
 } from '@/types/res/customerInstallationsRes'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
-import { get, post } from '@/services/api/client'
+import { del, get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
 // Công trình lắp đặt của kỹ thuật viên phụ trách. Mọi thao tác trả về view mới của công trình
@@ -59,9 +63,43 @@ export function getInstallationEvidenceUrl(projectId: string, evidenceId: string
   return get<InstallationEvidenceUrlView>(api.evidenceUrl(projectId, evidenceId), { params: { disposition } })
 }
 
-/** 1 đến 500 thiết bị một lần. Serial trùng (cùng hãng) thì 409 INSTALLATION_DUPLICATE_SERIAL */
-export function registerInstallationAssets(projectId: string, body: AssetsRequest) {
-  return post<InstallationTechnicianView>(api.assets(projectId), body)
+/**
+ * 1 đến 500 thiết bị một lần. Serial trùng (cùng hãng) thì 409 INSTALLATION_DUPLICATE_SERIAL. `idempotencyKey`: một khoá cho
+ * một lần bấm Lưu, gửi lại đúng khoá + thân lệnh khi lỗi mạng thì backend không ghi trùng
+ */
+export function registerInstallationAssets(projectId: string, body: AssetsRequest, idempotencyKey: string) {
+  return post<InstallationTechnicianView>(api.assets(projectId), body, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+}
+
+/** Sửa một dòng thiết bị ghi nhầm: gửi đủ giá trị mới, không gửi bảo hành (theo danh mục) */
+export function correctInstallationAsset(projectId: string, assetId: string, body: InstallationAssetCorrectionRequest) {
+  return put<InstallationTechnicianView>(api.asset(projectId, assetId), body)
+}
+
+/** Xoá dòng ghi nhầm; dòng đã có lịch sử sau bán thì 409 INSTALLATION_ASSET_PROTECTED */
+export function removeInstallationAsset(projectId: string, assetId: string, revision: number, reason: string) {
+  return del<InstallationTechnicianView>(api.asset(projectId, assetId), { params: { revision, reason } })
+}
+
+/** Hợp đồng so với thiết bị đã lắp và vật tư đã dùng; tải không ghi gì */
+export function getContractedEquipment(projectId: string) {
+  return get<ContractedEquipmentView>(api.contractedEquipment(projectId))
+}
+
+/** Ghi lần đầu số vật tư đã dùng (mỗi vật tư một bản ghi); ghi lần hai thì 409 INSTALLATION_MATERIAL_ALREADY_RECORDED */
+export function recordMaterial(projectId: string, body: MaterialUsageRequest) {
+  return post<ContractedEquipmentView>(api.materials(projectId), body)
+}
+
+export function correctMaterial(projectId: string, materialUsageId: string, body: MaterialCorrectionRequest) {
+  return put<ContractedEquipmentView>(api.material(projectId, materialUsageId), body)
+}
+
+/** Bỏ bản ghi: vật tư về lại "chưa ghi" */
+export function removeMaterial(projectId: string, materialUsageId: string, revision: number, reason: string) {
+  return del<ContractedEquipmentView>(api.material(projectId, materialUsageId), { params: { revision, reason } })
 }
 
 /** IN_PROGRESS / REWORK_REQUIRED → PENDING_CUSTOMER_ACCEPTANCE. Cần ảnh của lượt hiện tại, tấm pin và inverter */

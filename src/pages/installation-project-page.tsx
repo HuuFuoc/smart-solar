@@ -29,6 +29,7 @@ import {
   siteMapUrl,
 } from '@/features/installation-projects/projectDisplay'
 import { customerAcceptanceBlockers } from '@/features/installation-projects/acceptanceRules'
+import { StaffContractedEquipment } from '@/features/installations/ContractedEquipment'
 import { EnergyEstimatePanel } from '@/features/installations/EnergyEstimatePanel'
 import { StaffIotPanel } from '@/features/iot/StaffIotPanel'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -315,6 +316,9 @@ function InstallationProjectPage() {
                 <SitePanel project={p} />
                 <div id="equipment" className="sv-card scroll-mt-6">
                   <EquipmentPanel project={p} canApprove={isManager} />
+                </div>
+                <div className="sv-card">
+                  <StaffContractedEquipment projectId={p.projectId} />
                 </div>
                 <div id="completion" className="sv-card scroll-mt-6">
                   <CompletionPanel project={p} />

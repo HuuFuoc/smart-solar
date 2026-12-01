@@ -18,6 +18,7 @@ import {
   type AssetRow,
   type AssetRowErrors,
 } from '@/features/installations/assetForm'
+import { keyForAttempt } from '@/features/installations/materialRules'
 import { useProductsQuery } from '@/hooks/useProducts'
 import { useRegisterAssetsMutation } from '@/hooks/useTechnicianInstallations'
 import { errorMessage, isApiError } from '@/services/api/errors'
@@ -28,8 +29,9 @@ import { cx } from '@/utils/cx'
 const COLUMNS = 'xl:grid-cols-[2rem_9rem_minmax(0,1.6fr)_6.5rem_7.5rem_2.5rem]'
 const HEADERS = ['', 'Loại', 'Sản phẩm có sẵn', 'Số lượng', 'Bảo hành (tháng)', '']
 
-// Ghi thiết bị đã lắp: mỗi dòng một sản phẩm danh mục và số lượng, không ghi số serial hay vị trí lắp. Thiết bị đã lưu không
-// sửa hay xoá được nên báo lỗi trước khi gửi
+// Ghi thiết bị đã lắp: mỗi dòng một sản phẩm danh mục và số lượng, không ghi số serial hay vị trí lắp. Ghi nhầm thì sửa / xoá ở
+// khối "Hợp đồng và thực tế". Mỗi lần bấm Lưu có một Idempotency-Key; lỗi mạng mà bấm lại với cùng các dòng thì dùng lại khoá đó
+// nên backend không ghi trùng lô
 export function AssetEntry({
   projectId,
   equipment,
@@ -55,6 +57,7 @@ export function AssetEntry({
   // Lỗi backend chỉ đúng với các dòng lúc gửi: sửa dòng nào là bỏ
   const [rejected, setRejected] = useState<AssetRowErrors[] | null>(null)
   const focusKey = useRef<number | null>(null)
+  const attempt = useRef<{ key: string; body: string } | null>(null)
   const errors = rejected ?? (checked ? validateAssetRows(rows) : rows.map(() => ({})))
   const total = assetCount(rows)
 
@@ -86,11 +89,14 @@ export function AssetEntry({
     setChecked(true)
     const found = validateAssetRows(rows)
     if (hasErrors(found)) return focusFirstError(found)
+    const assets = toAssetRequests(rows)
+    attempt.current = keyForAttempt(attempt.current, JSON.stringify(assets), () => crypto.randomUUID())
     try {
-      await register.mutateAsync({ id: projectId, assets: toAssetRequests(rows) })
+      await register.mutateAsync({ id: projectId, assets, key: attempt.current.key })
       toast.success(`Đã lưu ${total.toLocaleString('vi-VN')} thiết bị.`)
       onClose()
     } catch (e) {
+      if (isApiError(e) && e.code === 'INSTALLATION_IDEMPOTENCY_KEY_REUSED') attempt.current = null
       const byRow = isApiError(e) ? serverRowErrors(e.fieldErrors, rows) : null
       if (byRow) {
         setRejected(byRow)
@@ -114,9 +120,9 @@ export function AssetEntry({
         void submit()
       }}
     >
-      <Notice tone="warn">
-        Thiết bị đã lưu không sửa hay xoá được trên hệ thống. Mỗi dòng chọn đúng sản phẩm trong danh mục và số lượng đã
-        lắp; kiểm tra lại trước khi lưu.
+      <Notice tone="info">
+        Mỗi dòng chọn đúng sản phẩm trong danh mục và số lượng đã lắp. Ghi nhầm thì sửa hoặc xoá ở bảng Hợp đồng và thực
+        tế.
       </Notice>
       {contractedMissing.length > 0 && (
         <Notice tone="info">

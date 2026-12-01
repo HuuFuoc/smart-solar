@@ -3,7 +3,7 @@ import * as installationService from '@/services/managerInstallationService'
 import { technicianAdminKeys } from '@/hooks/useTechnicianAdmin'
 import type { ApiError } from '@/services/api/errors'
 import type { AssignInstallationTechnicianRequest, ChecklistRequest } from '@/types/req/managerInstallationsReq'
-import type { EnergyMonitoringView } from '@/types/res/customerInstallationsRes'
+import type { ContractedEquipmentView, EnergyMonitoringView } from '@/types/res/customerInstallationsRes'
 import type {
   HandoverView,
   InstallationCandidateView,
@@ -30,6 +30,7 @@ export const managerInstallationKeys = {
     [...managerInstallationKeys.all, 'evidence-url', id, evidenceId] as const,
   handover: (id: string) => [...managerInstallationKeys.all, 'handover', id] as const,
   energy: (id: string) => [...managerInstallationKeys.all, 'energy', id] as const,
+  contracted: (id: string) => [...managerInstallationKeys.all, 'contracted', id] as const,
 }
 
 const QUEUE_REFRESH_MS = 60_000
@@ -60,6 +61,15 @@ export function useInstallationProjectQuery(id: string | undefined) {
     queryKey: managerInstallationKeys.detail(id ?? ''),
     queryFn: () => installationService.getProject(id!),
     enabled: Boolean(id),
+  })
+}
+
+/** Hợp đồng so với thực tế, chỉ đọc. Kỹ thuật viên ghi không có tín hiệu realtime nên tải lại theo chu kỳ */
+export function useStaffContractedEquipmentQuery(id: string) {
+  return useQuery<ContractedEquipmentView, ApiError>({
+    queryKey: managerInstallationKeys.contracted(id),
+    queryFn: () => installationService.getContractedEquipment(id),
+    refetchInterval: QUEUE_REFRESH_MS,
   })
 }
 

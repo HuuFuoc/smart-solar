@@ -12,6 +12,7 @@ import { usePageCrumb } from '@/components/layout/page-crumb'
 import { AssetEntry } from '@/features/installations/AssetEntry'
 import { AssignmentResponse } from '@/features/installations/AssignmentResponse'
 import { CompletionReportForm } from '@/features/installations/CompletionReportForm'
+import { TechContractedEquipment } from '@/features/installations/ContractedEquipment'
 import { EvidenceGallery } from '@/features/installations/EvidenceGallery'
 import { EquipmentDifferences } from '@/features/installations/EquipmentDifferences'
 import { EvidenceUpload } from '@/features/installations/EvidenceUpload'
@@ -289,6 +290,12 @@ function InstallationDetail({ view, now }: { view: InstallationTechnicianView; n
                   )}
                 </PanelBody>
               </Panel>
+            </div>
+          )}
+
+          {withWork && (
+            <div className="sv-card">
+              <TechContractedEquipment view={view} />
             </div>
           )}
 

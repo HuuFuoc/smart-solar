@@ -181,6 +181,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_SUBSTITUTION_APPROVAL_REQUIRED:
     'Thiết bị đã lắp khác với hợp đồng. Quản lý cần duyệt thay đổi thiết bị (ghi lý do) trước khi báo cáo hoặc nghiệm thu.',
   INSTALLATION_NO_SUBSTITUTION: 'Thiết bị đã lắp khớp với hợp đồng nên không cần duyệt thay đổi.',
+  INSTALLATION_ASSET_NOT_FOUND: 'Dòng thiết bị này không còn (có thể đã xoá). Đã tải lại.',
+  INSTALLATION_ASSET_UNCHANGED: 'Thông tin không đổi so với lúc ghi.',
+  INSTALLATION_ASSET_PROTECTED: 'Thiết bị này đã có bảo hành hoặc lịch sử sau bán nên không sửa, xoá được.',
+  INSTALLATION_REWORK_SCHEDULE_REQUIRED: 'Chờ quản lý xếp lịch sửa lại rồi mới sửa được.',
+  INSTALLATION_IDEMPOTENCY_KEY_REUSED: 'Lần lưu này trùng với một lần lưu khác. Bấm Lưu lại một lần nữa.',
+  INSTALLATION_IDEMPOTENCY_KEY_VALIDATION_FAILED: 'Không lưu được thiết bị. Tải lại trang rồi thử lại.',
+  INSTALLATION_MATERIAL_QUANTITY_VALIDATION_FAILED: 'Số lượng vật tư chưa hợp lệ: từ 0 đến 1.000.000, tối đa 3 số lẻ.',
+  INSTALLATION_MATERIAL_PRODUCT_VALIDATION_FAILED:
+    'Sản phẩm này không ghi như vật tư được (dịch vụ, hoặc thiết bị cần ghi ở mục Thiết bị đã lắp).',
+  INSTALLATION_MATERIAL_ALREADY_RECORDED: 'Vật tư này đã có số ghi trước đó. Ghi lý do để sửa số.',
+  INSTALLATION_MATERIAL_UNCHANGED: 'Số lượng không đổi so với lúc ghi.',
+  INSTALLATION_MATERIAL_NOT_FOUND: 'Bản ghi vật tư này không còn (có thể đã bỏ). Đã tải lại.',
   RAG_DOCUMENT_AUDIENCE_UNCHANGED: 'Tài liệu đã ở đúng đối tượng này.',
   INSTALLATION_PREREQUISITE_MANDATORY: 'Hạng mục bắt buộc trước thi công không thể bỏ qua.',
   INSTALLATION_PREREQUISITE_EXEMPTION_NOT_AUTHORIZED: 'Chưa có quy định cho phép miễn hạng mục bắt buộc này.',
