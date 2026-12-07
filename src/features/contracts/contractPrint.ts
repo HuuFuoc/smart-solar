@@ -162,7 +162,8 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
     .map((l, i) => {
       const sub = [
         l.sku ? `Mã hàng <span class="nowrap">${esc(l.sku)}</span>` : null,
-        l.description ? esc(l.description) : null,
+        // Giỏ báo giá của KTV ghi loại sản phẩm (SOLAR_PANEL, CABLE) vào description: mã thì bỏ, chỉ in mô tả là chữ
+        l.description && !/^[A-Z][A-Z0-9_]*$/.test(l.description) ? esc(l.description) : null,
       ]
         .filter(Boolean)
         .map((x) => `<div class="sub">${x}</div>`)
@@ -425,6 +426,7 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
   body { margin: 0; font-family: 'Times New Roman', Times, serif; font-size: 13pt; line-height: 1.35; color: #000; background: #fff; }
   @media screen { body { max-width: 165mm; margin: 0 auto; padding: 16px; } }
   p { margin: 0 0 4pt; text-align: justify; }
+  .terms p { text-align: left; }
   b { font-weight: bold; }
   .motto { text-align: center; font-weight: bold; }
   .motto .slogan { display: inline-block; padding-bottom: 2pt; border-bottom: 0.75pt solid #000; }

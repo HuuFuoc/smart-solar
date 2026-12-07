@@ -332,4 +332,26 @@ describe('Bản in hợp đồng', () => {
     assert.doesNotMatch(html, /Tổng chi phí gói dịch vụ đi kèm/)
     assert.doesNotMatch(html, /Tổng chi phí lắp đặt/)
   })
+
+  test('Dòng hàng: mã loại sản phẩm trong description không in ra, mô tả bằng chữ vẫn in', () => {
+    const base = contract()
+    const line = {
+      lineNumber: 1,
+      name: 'Tấm pin',
+      unit: 'tấm',
+      quantity: 10,
+      unitPrice: 4_000_000,
+      lineTotal: 40_000_000,
+    }
+    const withLines = (descriptions) => ({
+      ...base,
+      pricingSnapshot: {
+        ...base.pricingSnapshot,
+        lines: descriptions.map((description) => ({ ...line, description })),
+      },
+    })
+    const coded = contractPrintHtml({ contract: withLines(['SOLAR_PANEL', 'INSTALLATION_LABOR', 'MATERIAL']) })
+    assert.doesNotMatch(coded, /SOLAR_PANEL|INSTALLATION_LABOR|MATERIAL/)
+    assert.match(contractPrintHtml({ contract: withLines(['60 tấm, 42 kWp']) }), /60 tấm, 42 kWp/)
+  })
 })
