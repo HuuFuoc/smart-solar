@@ -6,7 +6,7 @@ import { ActivityList, KeyValueList, Notice, type ActivityItem } from '@/compone
 import { PageHeader } from '@/components/common/ui/page-header'
 import { Panel, PanelAside, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
-import { EmptyState, Skeleton } from '@/components/common/ui/states'
+import { EmptyState, ErrorState, Skeleton } from '@/components/common/ui/states'
 import { usePageCrumb } from '@/components/layout/page-crumb'
 import { CustomerDispatchPanel, DispatchOutcomeNotice } from '@/features/dispatch/CustomerDispatchPanel'
 import { DispatchRequestForm } from '@/features/dispatch/DispatchRequestForm'
@@ -31,6 +31,7 @@ import { useMyRequestQuery } from '@/hooks/useBooking'
 import { useMyContractsQuery } from '@/hooks/useCustomerContracts'
 import { useMyDispatchQuery } from '@/hooks/useDispatch'
 import { ROUTES } from '@/routes/paths'
+import { errorMessage } from '@/services/api/errors'
 import type { CustomerSurveyRequestDetailView, CustomerSurveyRequestView } from '@/types/res/customerSurveyRequestsRes'
 
 /* Một câu nói khách đang ở đâu và việc tiếp theo là của ai */
@@ -229,6 +230,13 @@ export function CustomerRequestPage() {
                 ) : canBook(r) ? (
                   dispatch.isPending || (assignedNow && query.isFetching) ? (
                     <Skeleton className="h-64" />
+                  ) : dispatch.isError ? (
+                    // Chưa biết có đang nhờ xếp kỹ thuật viên không thì không mở đặt lịch, tránh đặt chồng
+                    <ErrorState
+                      title="Không tải được tình hình xếp kỹ thuật viên."
+                      message={errorMessage(dispatch.error)}
+                      onRetry={() => void dispatch.refetch()}
+                    />
                   ) : d && dispatchActive ? (
                     <CustomerDispatchPanel dispatch={d} />
                   ) : dispatchForm ? (

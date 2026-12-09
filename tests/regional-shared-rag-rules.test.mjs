@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { isMissingDispatch } from '../src/features/dispatch/dispatchRules.ts'
 import { insufficientReasonText, nextAttempt } from '../src/features/chat/chatRules.ts'
 import {
   KNOWLEDGE_SHARE_CONFIRMATION,
@@ -136,5 +137,18 @@ describe('chatbot: lý do thiếu nguồn', () => {
     assert.equal(again.body.clientMessageId, 'id-1')
     const other = nextAttempt('Câu khác', null, first.attempt, () => 'id-3')
     assert.equal(other.body.clientMessageId, 'id-3')
+  })
+})
+
+describe('điều phối: 404 nào là "chưa có"', () => {
+  test('chỉ 404 DISPATCH_REQUEST_NOT_FOUND là chưa nhờ xếp kỹ thuật viên; 404 khác và lỗi khác không bị nuốt', () => {
+    assert.equal(isMissingDispatch({ status: 404, code: 'DISPATCH_REQUEST_NOT_FOUND' }), true)
+    assert.equal(isMissingDispatch({ status: 404, code: null }), false)
+    assert.equal(isMissingDispatch({ status: 404, code: 'SURVEY_REQUEST_NOT_FOUND' }), false)
+    assert.equal(isMissingDispatch({ status: 404, code: 'DISPATCH_PROPOSAL_NOT_FOUND' }), false)
+    for (const status of [401, 403, 409, 422, 429, 500, 503])
+      assert.equal(isMissingDispatch({ status, code: 'DISPATCH_REQUEST_NOT_FOUND' }), false)
+    assert.equal(isMissingDispatch(new TypeError('Failed to fetch')), false)
+    assert.equal(isMissingDispatch(null), false)
   })
 })

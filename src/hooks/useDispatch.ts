@@ -26,6 +26,9 @@ export const dispatchKeys = {
 
 /** Đề xuất có hạn trả lời nên tải lại mỗi phút */
 const REFRESH_MS = 60_000
+/** Chỉ tự tải lại khi đang chờ nhân viên hoặc chờ khách trả lời; chưa có hay đã xong thì thao tác của khách mới làm mới */
+const refetchWhileActive = (query: { state: { data?: CustomerDispatchView | null } }) =>
+  isActiveDispatch(query.state.data?.status) ? REFRESH_MS : false
 /** Danh sách gọi API này cho từng yêu cầu, mà backend chỉ cho 20 lượt mỗi phút chung với giờ trống: đổi trang không gọi lại */
 const LIST_STALE_MS = 5 * 60_000
 
@@ -34,7 +37,7 @@ export function useMyDispatchQuery(surveyRequestId: string | undefined, { enable
     queryKey: dispatchKeys.mine(surveyRequestId ?? ''),
     queryFn: () => dispatchService.getMyDispatchRequest(surveyRequestId!),
     enabled: Boolean(surveyRequestId) && enabled,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: refetchWhileActive,
   })
 }
 
@@ -57,9 +60,10 @@ export function useMyDispatchesQuery(
     queries: (requests ?? []).filter(canBook).map((r) => ({
       queryKey: dispatchKeys.mine(r.surveyRequestId),
       queryFn: () => dispatchService.getMyDispatchRequest(r.surveyRequestId),
-      refetchInterval: (query: { state: { data?: CustomerDispatchView | null } }) =>
-        isActiveDispatch(query.state.data?.status) ? REFRESH_MS : false,
+      refetchInterval: refetchWhileActive,
       staleTime: LIST_STALE_MS,
+      // Mỗi yêu cầu một lượt gọi: lỗi 5xx mà thử lại thì nhân lên theo số yêu cầu; lần mở trang sau sẽ hỏi lại
+      retry: false,
       enabled,
     })),
     combine: byRequest,

@@ -8,6 +8,7 @@ import type {
   PreferredWindowView,
 } from '@/types/res/dispatchRes'
 import { get, post } from '@/services/api/client'
+import { isMissingDispatch } from '@/features/dispatch/dispatchRules'
 import { isApiError } from '@/services/api/errors'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
@@ -25,12 +26,15 @@ export function createDispatchRequest(
   return post<CustomerDispatchView>(customer.base(surveyRequestId), body)
 }
 
-/** Yêu cầu mới nhất của khách cho yêu cầu khảo sát; chưa từng gửi thì null */
+/**
+ * Yêu cầu mới nhất của khách cho yêu cầu khảo sát; chưa từng gửi thì null. Chỉ gọi cho yêu cầu lấy từ danh sách / chi tiết
+ * của chính khách: backend dùng cùng mã 404 để che yêu cầu của người khác
+ */
 export async function getMyDispatchRequest(surveyRequestId: string) {
   try {
     return await get<CustomerDispatchView>(customer.base(surveyRequestId))
   } catch (e) {
-    if (isApiError(e) && e.status === 404) return null
+    if (isApiError(e) && isMissingDispatch(e)) return null
     throw e
   }
 }
