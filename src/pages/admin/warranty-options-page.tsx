@@ -8,6 +8,7 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { Checkbox, Field, Input, WithUnit } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { Segmented } from '@/components/common/ui/segmented'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { EmptyState, ErrorState, Skeleton, UnavailableState } from '@/components/common/ui/states'
@@ -273,78 +274,82 @@ export function AdminWarrantyOptionsPage() {
             description='Bấm "Thêm thời hạn" để tạo thời hạn đầu tiên.'
           />
         ) : (
-          <Table stack>
-            <thead>
-              <tr>
-                <Th>Thời hạn</Th>
-                <Th>Trạng thái</Th>
-                <Th className="text-right">
-                  <span className="sr-only">Thao tác</span>
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((o) => {
-                const busy = busyId === o.optionId
-                const label = formatDurationMonths(o.months)
-                return (
-                  <Tr key={o.optionId}>
-                    <Td label="Thời hạn">
-                      <span className="tnum font-medium text-fg">{label}</span>
-                      {o.months >= 12 && o.months % 12 === 0 && (
-                        <span className="tnum ml-2 text-meta text-fg-3">{o.months} tháng</span>
-                      )}
-                    </Td>
-                    <Td label="Trạng thái">
-                      <span className="inline-flex flex-wrap gap-2">
-                        <Badge tone={o.isActive ? 'ok' : 'neutral'}>{o.isActive ? 'Đang dùng' : 'Đã tắt'}</Badge>
-                        {o.isDefault && <Badge tone="accent">Mặc định</Badge>}
-                      </span>
-                    </Td>
-                    <Td label="Thao tác" className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        {o.isActive && !o.isDefault && (
-                          <Button
-                            size="sm"
-                            variant="soft"
-                            icon="star"
-                            aria-label={`Đặt ${label} làm mặc định`}
-                            disabled={busy}
-                            onClick={() => void apply({ option: o, change: 'default' })}
-                          >
-                            Đặt làm mặc định
-                          </Button>
-                        )}
-                        {o.isActive ? (
-                          <Button
-                            size="sm"
-                            variant="warn"
-                            icon="pause_circle"
-                            aria-label={`Tắt ${label}`}
-                            disabled={busy}
-                            onClick={() => turnOff(o)}
-                          >
-                            {busy ? 'Đang lưu…' : 'Tắt'}
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="soft"
-                            icon="play_circle"
-                            aria-label={`Bật ${label}`}
-                            disabled={busy}
-                            onClick={() => void apply({ option: o, change: 'on' })}
-                          >
-                            {busy ? 'Đang lưu…' : 'Bật lại'}
-                          </Button>
-                        )}
-                      </div>
-                    </Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </Table>
+          <PagedList key={kind} items={items} noun="thời hạn">
+            {(pageRows) => (
+              <Table stack>
+                <thead>
+                  <tr>
+                    <Th>Thời hạn</Th>
+                    <Th>Trạng thái</Th>
+                    <Th className="text-right">
+                      <span className="sr-only">Thao tác</span>
+                    </Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((o) => {
+                    const busy = busyId === o.optionId
+                    const label = formatDurationMonths(o.months)
+                    return (
+                      <Tr key={o.optionId}>
+                        <Td label="Thời hạn">
+                          <span className="tnum font-medium text-fg">{label}</span>
+                          {o.months >= 12 && o.months % 12 === 0 && (
+                            <span className="tnum ml-2 text-meta text-fg-3">{o.months} tháng</span>
+                          )}
+                        </Td>
+                        <Td label="Trạng thái">
+                          <span className="inline-flex flex-wrap gap-2">
+                            <Badge tone={o.isActive ? 'ok' : 'neutral'}>{o.isActive ? 'Đang dùng' : 'Đã tắt'}</Badge>
+                            {o.isDefault && <Badge tone="accent">Mặc định</Badge>}
+                          </span>
+                        </Td>
+                        <Td label="Thao tác" className="text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            {o.isActive && !o.isDefault && (
+                              <Button
+                                size="sm"
+                                variant="soft"
+                                icon="star"
+                                aria-label={`Đặt ${label} làm mặc định`}
+                                disabled={busy}
+                                onClick={() => void apply({ option: o, change: 'default' })}
+                              >
+                                Đặt làm mặc định
+                              </Button>
+                            )}
+                            {o.isActive ? (
+                              <Button
+                                size="sm"
+                                variant="warn"
+                                icon="pause_circle"
+                                aria-label={`Tắt ${label}`}
+                                disabled={busy}
+                                onClick={() => turnOff(o)}
+                              >
+                                {busy ? 'Đang lưu…' : 'Tắt'}
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="soft"
+                                icon="play_circle"
+                                aria-label={`Bật ${label}`}
+                                disabled={busy}
+                                onClick={() => void apply({ option: o, change: 'on' })}
+                              >
+                                {busy ? 'Đang lưu…' : 'Bật lại'}
+                              </Button>
+                            )}
+                          </div>
+                        </Td>
+                      </Tr>
+                    )
+                  })}
+                </tbody>
+              </Table>
+            )}
+          </PagedList>
         )}
       </section>
 

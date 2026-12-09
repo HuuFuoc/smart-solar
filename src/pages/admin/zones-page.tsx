@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { EmptyState, ErrorState, Skeleton } from '@/components/common/ui/states'
 import { useAuth } from '@/context/AuthProvider'
@@ -92,49 +93,53 @@ export function AdminZonesPage() {
             description={canEdit ? 'Bấm "Thêm khu vực" để lập khu đầu tiên, rồi gán phường, xã cho khu.' : undefined}
           />
         ) : (
-          <Table stack>
-            <thead>
-              <tr>
-                <Th>Khu vực</Th>
-                <Th>Trạng thái</Th>
-                <Th className="text-right">Phường, xã</Th>
-                <Th className="text-right">Kỹ thuật viên</Th>
-                <Th>Quản lý phụ trách</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((z) => {
-                const state = zoneStateMeta(z)
-                return (
-                  <Tr key={z.zoneId} className="relative cursor-pointer">
-                    <Td label="Khu vực">
-                      <Link
-                        to={withId(ROUTES.admin.zone, z.zoneId)}
-                        className="font-medium text-fg after:absolute after:inset-0 hover:text-accent-fg hover:underline"
-                      >
-                        {z.name}
-                      </Link>
-                      <p className="font-mono text-meta text-fg-3">{z.code}</p>
-                    </Td>
-                    <Td label="Trạng thái">
-                      <span className="inline-flex flex-wrap gap-2">
-                        <Badge tone={state.tone}>{state.label}</Badge>
-                        {noTechnician.has(z.zoneId) && <Badge tone="warn">Chưa có kỹ thuật viên nhận lịch</Badge>}
-                      </span>
-                    </Td>
-                    <Td label="Phường, xã" className="tnum text-right">
-                      {z.communeCount}
-                    </Td>
-                    <Td label="Kỹ thuật viên" className="tnum text-right">
-                      {z.schedulableMemberCount} / {z.memberCount}
-                      <p className="text-meta text-fg-3">nhận lịch được / thuộc khu</p>
-                    </Td>
-                    <Td label="Quản lý phụ trách">{managerName(z.responsibleManagerUserId)}</Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </Table>
+          <PagedList items={items} noun="khu vực">
+            {(pageRows) => (
+              <Table stack>
+                <thead>
+                  <tr>
+                    <Th>Khu vực</Th>
+                    <Th>Trạng thái</Th>
+                    <Th className="text-right">Phường, xã</Th>
+                    <Th className="text-right">Kỹ thuật viên</Th>
+                    <Th>Quản lý phụ trách</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((z) => {
+                    const state = zoneStateMeta(z)
+                    return (
+                      <Tr key={z.zoneId} className="relative cursor-pointer">
+                        <Td label="Khu vực">
+                          <Link
+                            to={withId(ROUTES.admin.zone, z.zoneId)}
+                            className="font-medium text-fg after:absolute after:inset-0 hover:text-accent-fg hover:underline"
+                          >
+                            {z.name}
+                          </Link>
+                          <p className="font-mono text-meta text-fg-3">{z.code}</p>
+                        </Td>
+                        <Td label="Trạng thái">
+                          <span className="inline-flex flex-wrap gap-2">
+                            <Badge tone={state.tone}>{state.label}</Badge>
+                            {noTechnician.has(z.zoneId) && <Badge tone="warn">Chưa có kỹ thuật viên nhận lịch</Badge>}
+                          </span>
+                        </Td>
+                        <Td label="Phường, xã" className="tnum text-right">
+                          {z.communeCount}
+                        </Td>
+                        <Td label="Kỹ thuật viên" className="tnum text-right">
+                          {z.schedulableMemberCount} / {z.memberCount}
+                          <p className="text-meta text-fg-3">nhận lịch được / thuộc khu</p>
+                        </Td>
+                        <Td label="Quản lý phụ trách">{managerName(z.responsibleManagerUserId)}</Td>
+                      </Tr>
+                    )
+                  })}
+                </tbody>
+              </Table>
+            )}
+          </PagedList>
         )}
       </section>
 

@@ -8,6 +8,7 @@ import { DateField, SearchInput, Select } from '@/components/common/ui/field'
 import { FilterMore } from '@/components/common/ui/filter-bar'
 import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { Segmented } from '@/components/common/ui/segmented'
 import { EmptyState, Skeleton } from '@/components/common/ui/states'
@@ -415,18 +416,22 @@ export function TechInstallationsPage() {
               <EmptyState title={EMPTY[tab]} />
             )
           return (
-            <div className="space-y-6">
-              {groupByDay(rows).map(([day, items]) => (
-                <section key={day} className="space-y-3">
-                  <DayGroupHeading day={day} today={today} count={items.length} unit="công trình" />
-                  <div className="space-y-3">
-                    {items.map((item) => (
-                      <InstallationCard key={item.projectId} view={item} tab={tab} />
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
+            <PagedList key={`${tab}-${search}-${date}-${slot}-${stage}`} items={rows} noun="công trình" keepScroll>
+              {(pageRows) => (
+                <div className="space-y-6">
+                  {groupByDay(pageRows).map(([day, items]) => (
+                    <section key={day} className="space-y-3">
+                      <DayGroupHeading day={day} today={today} count={items.length} unit="công trình" />
+                      <div className="space-y-3">
+                        {items.map((item) => (
+                          <InstallationCard key={item.projectId} view={item} tab={tab} />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </PagedList>
           )
         }}
       </QueryBoundary>
