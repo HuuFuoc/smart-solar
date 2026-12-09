@@ -5,6 +5,7 @@ import { formatCoordinates, mapsUrl } from '@/features/pre-surveys/preSurveyDisp
 import {
   CLIMATE_DISCLAIMER,
   MONTH_NAMES,
+  REGIONAL_CLIMATE_DISCLAIMER,
   assumptionText,
   formatFixed1,
   formatKwh,
@@ -13,11 +14,14 @@ import {
   installationSourceLabel,
   limitationText,
   providerFailureText,
+  regionReasonText,
+  regionalCoverageText,
 } from '@/features/pre-surveys/simulationDisplay'
-import type { ClimateContext, InstallationValue, SimulationDetail } from '@/types/res/simulationsRes'
+import type { ClimateContext, InstallationValue, RegionalEstimate, SimulationDetail } from '@/types/res/simulationsRes'
 
 // Ba mục gập ở cuối kết quả mô phỏng, cho người cần xem chi tiết:
-// khoảng cách lắp đặt đã dùng, khí hậu tại địa điểm, giả định và giới hạn của mô phỏng.
+// khoảng cách lắp đặt đã dùng, khí hậu (tại địa điểm hoặc trung bình khu vực), giả định và giới hạn của mô phỏng.
+// Toạ độ trong đây luôn là toạ độ công trình; tâm khu vực của backend chỉ để minh hoạ nên không hiện.
 
 type Location = { latitude: number; longitude: number }
 
@@ -96,8 +100,11 @@ function InstallationDetails({ detail }: { detail: SimulationDetail }) {
 /** Câu giải thích khi chưa có số liệu khí hậu */
 function climateMissingText(detail: SimulationDetail) {
   const { climate, surface } = detail
+  const region = regionReasonText(climate.reason)
+  if (region) return region
   const noLocation = surface.latitude == null && surface.longitude == null
-  if (climate.reason === 'LOCATION_MISSING' || noLocation) return 'Địa điểm chưa có toạ độ nên chưa có số liệu khí hậu.'
+  if (!climate.regional && (climate.reason === 'LOCATION_MISSING' || noLocation))
+    return 'Địa điểm chưa có toạ độ nên chưa có số liệu khí hậu.'
   const failure = providerFailureText(climate.failure)
   if (failure) return `Chưa lấy được số liệu khí hậu từ NASA POWER: ${failure}.`
   return 'Chưa lấy được số liệu khí hậu từ NASA POWER.'
@@ -105,13 +112,14 @@ function climateMissingText(detail: SimulationDetail) {
 
 function ClimateDetails({ detail, location }: { detail: SimulationDetail; location: Location | null }) {
   const climateContext = detail.climate.status === 'SUCCEEDED' ? detail.climate.context : null
+  const regional = detail.climate.regional ?? null
   return (
-    <More title="Khí hậu tại địa điểm">
+    <More title={regional ? 'Khí hậu khu vực TP.HCM' : 'Khí hậu tại địa điểm'}>
       {location && (
         <p className="text-body text-fg-2">
-          Tại toạ độ{' '}
-          <span className="tnum font-medium text-fg">{formatCoordinates(location.latitude, location.longitude)}</span>{' '}
-          của địa điểm.{' '}
+          {regional ? 'Toạ độ công trình' : 'Tại toạ độ'}{' '}
+          <span className="tnum font-medium text-fg">{formatCoordinates(location.latitude, location.longitude)}</span>
+          {regional ? '; số liệu khí hậu là trung bình cả khu vực, không riêng điểm này. ' : ' của địa điểm. '}
           <a
             className="tap ui-link font-medium"
             href={mapsUrl(location.latitude, location.longitude)}
@@ -124,7 +132,7 @@ function ClimateDetails({ detail, location }: { detail: SimulationDetail; locati
         </p>
       )}
       {climateContext ? (
-        <ClimateNumbers context={climateContext} />
+        <ClimateNumbers context={climateContext} regional={regional} />
       ) : (
         <p className="text-body text-fg-2">{climateMissingText(detail)}</p>
       )}
@@ -132,7 +140,7 @@ function ClimateDetails({ detail, location }: { detail: SimulationDetail; locati
   )
 }
 
-function ClimateNumbers({ context }: { context: ClimateContext }) {
+function ClimateNumbers({ context, regional }: { context: ClimateContext; regional: RegionalEstimate | null }) {
   const { metadata } = context
   return (
     <>
@@ -176,11 +184,23 @@ function ClimateNumbers({ context }: { context: ClimateContext }) {
           </tbody>
         </table>
       </div>
-      <p className="text-meta text-fg-3">
-        NASA POWER, trung bình các năm {metadata.startYear} đến {metadata.endYear} tại toạ độ{' '}
-        {formatCoordinates(metadata.requestedLatitude, metadata.requestedLongitude)} (làm tròn 0.01°).{' '}
-        {CLIMATE_DISCLAIMER}
-      </p>
+      {regional ? (
+        <p className="text-meta text-fg-3">
+          NASA POWER, trung bình các năm {metadata.startYear} đến {metadata.endYear}, có trọng số diện tích trên{' '}
+          {regionalCoverageText(regional)} của {regional.regionName}. {REGIONAL_CLIMATE_DISCLAIMER}
+        </p>
+      ) : (
+        <p className="text-meta text-fg-3">
+          NASA POWER, trung bình các năm {metadata.startYear} đến {metadata.endYear}
+          {metadata.requestedLatitude != null && metadata.requestedLongitude != null && (
+            <>
+              {' '}
+              tại toạ độ {formatCoordinates(metadata.requestedLatitude, metadata.requestedLongitude)} (làm tròn 0.01°)
+            </>
+          )}
+          . {CLIMATE_DISCLAIMER}
+        </p>
+      )}
     </>
   )
 }
@@ -193,8 +213,11 @@ function AssumptionDetails({ detail }: { detail: SimulationDetail }) {
   )
   const provider = primary?.provider
   const systemLoss = provider ? `${formatOne(provider.systemLossPercent)}%` : 'mặc định'
-  let source = 'số liệu bức xạ PVGIS'
-  if (provider?.yearMin && provider.yearMax) source += ` các năm ${provider.yearMin} đến ${provider.yearMax}`
+  const regional = energy.regional ?? null
+  let source = regional ? 'số liệu bức xạ PVGIS trung bình khu vực' : 'số liệu bức xạ PVGIS'
+  const yearMin = regional ? regional.providerYearMin : provider?.yearMin
+  const yearMax = regional ? regional.providerYearMax : provider?.yearMax
+  if (yearMin && yearMax) source += ` các năm ${yearMin} đến ${yearMax}`
 
   return (
     <More title="Giả định và giới hạn của mô phỏng">
@@ -209,6 +232,14 @@ function AssumptionDetails({ detail }: { detail: SimulationDetail }) {
       <p className="text-meta text-fg-3">
         Thuật toán {detail.algorithmVersion}. Tổn hao hệ thống {systemLoss}; {source}.
       </p>
+      {regional && (
+        <p className="text-meta text-fg-3">
+          Khu vực {regional.regionName}: {regionalCoverageText(regional)}, ô lưới {formatOne(regional.cellKm)} km, ranh
+          giới của {regional.boundary.publisher} ({regional.boundary.featurePcode}), bộ số liệu{' '}
+          {regional.sourceDatasetVersion}. Đây là số Smart Solar tự tổng hợp, không phải số chính thức của PVGIS hay
+          NASA POWER.
+        </p>
+      )}
     </More>
   )
 }

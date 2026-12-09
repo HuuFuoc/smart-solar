@@ -42,6 +42,7 @@ const HCM_BOXES = [
   { latMin: 8.5, latMax: 8.9, lonMin: 106.4, lonMax: 106.8 },
 ]
 
+/** Kiểm tra gần đúng bằng khung chữ nhật, chỉ để nhắc; backend mới quyết định địa điểm có thuộc TP.HCM không */
 export function isInHcm(latitude: number, longitude: number) {
   return HCM_BOXES.some((box) => {
     const latitudeInside = latitude >= box.latMin && latitude <= box.latMax

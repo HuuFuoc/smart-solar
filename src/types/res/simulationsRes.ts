@@ -200,6 +200,61 @@ export type EnergyInfo = {
   scenarios: EnergyScenario[]
   assumptions: string[]
   disclaimer: string
+  estimateBasis?: SimulationEstimateBasis | null
+  regional?: RegionalEstimate | null
+}
+
+/**
+ * HCMC_2025_REGIONAL_AREA_WEIGHTED: trung bình có trọng số diện tích của cả TP.HCM sau sáp nhập (không tách theo tỉnh cũ).
+ * SITE_POINT_PVGIS_LEGACY: kết quả cũ tính tại toạ độ công trình, giữ nguyên số
+ */
+export type SimulationEstimateBasis = 'HCMC_2025_REGIONAL_AREA_WEIGHTED' | 'SITE_POINT_PVGIS_LEGACY' | (string & {})
+
+/** Mô hình vùng TP.HCM 2025 (RegionalEstimateDocument). Số tự tổng hợp từ các điểm mẫu, không phải số chính thức của PVGIS / NASA */
+export type RegionalEstimate = {
+  estimateBasis: string
+  /** Hiển thị đúng chữ này */
+  label: string
+  regionCode: string
+  regionName: string
+  algorithmVersion: string
+  datasetKey: string
+  sourceDatasetVersion: string
+  manifestSha256: string
+  samplesSha256: string
+  weightMethod: string
+  cellKm: number
+  sampleCount: number
+  succeededSampleCount: number
+  /** 0..1 */
+  coveredWeightFraction: number
+  /** COMPLETE | DEGRADED */
+  quality: string
+  missingLocationIds: string[]
+  /** 1 cho sản lượng, null cho khí hậu */
+  referenceKwp: number | null
+  providerDatabases: string[]
+  providerYearMin: number | null
+  providerYearMax: number | null
+  providerRetrievedFrom: string | null
+  providerRetrievedTo: string | null
+  computedAt: string
+  /** PROVINCE_CODE | SITE_COORDINATES */
+  membershipBasis: string
+  /** Tâm vùng chỉ để minh hoạ, KHÔNG phải vị trí công trình */
+  referencePoint: { latitude: number; longitude: number; displayOnly: boolean; method: string }
+  boundary: {
+    publisher: string
+    datasetPage: string
+    downloadUrl: string
+    fileSha256: string
+    featurePcode: string
+    validOn: string | null
+    license: string
+    crs: string
+  }
+  formula: string
+  limitations: string[]
 }
 
 export type ClimateMonth = {
@@ -224,8 +279,9 @@ export type ClimateContext = {
     endYear: number
     community: string
     sources: string[]
-    requestedLatitude: number
-    requestedLongitude: number
+    /** null với khí hậu theo vùng */
+    requestedLatitude: number | null
+    requestedLongitude: number | null
     parameterUnits: Record<string, string>
     retrievedAt: string
   }
@@ -238,6 +294,8 @@ export type ClimateInfo = {
   failure: ProviderFailure | null
   context: ClimateContext | null
   disclaimer: string
+  estimateBasis?: SimulationEstimateBasis | null
+  regional?: RegionalEstimate | null
 }
 
 /**
@@ -256,6 +314,8 @@ export type ShadingInfo = {
   /** `index` trùng layout.details.placements[].index; tỉ lệ 0..1 theo bức xạ cả năm */
   panels: { index: number; annualDirectShadedFraction: number }[]
   limitations: string[]
+  /** LOCAL_SHADING_LOSS_FRACTION_ON_REGIONAL_BASELINE: tỉ lệ che tại mái áp một lần lên sản lượng vùng */
+  correctionBasis?: string | null
 }
 
 export type SimulationWarning = { code: string; message: string }
@@ -291,6 +351,7 @@ export type SimulationDetail = {
   expiresAt: string | null
   /** CACHE (bộ nhớ tạm) | SNAPSHOT (bản lưu đầy đủ của mô phỏng đã chọn) */
   source: string
+  estimateBasis?: SimulationEstimateBasis | null
 }
 
 /** Một lần chạy còn trong bộ nhớ tạm, hết hạn thì tự biến khỏi danh sách */
@@ -311,6 +372,7 @@ export type SimulationListItem = {
   annualEnergyKwh: number | null
   createdAt: string
   expiresAt: string
+  estimateBasis?: SimulationEstimateBasis | null
 }
 
 /**
@@ -342,6 +404,7 @@ export type SelectedSimulation = {
   snapshotStatus: string
   /** Luôn là SUMMARY */
   source: string
+  estimateBasis?: SimulationEstimateBasis | null
 }
 
 /** GET /api/pre-surveys/{id}/simulations */
