@@ -1,5 +1,5 @@
 // Viết tay vì swagger của tag Chat chỉ khai "200 OK". Theo Modules/KnowledgeBase/ChatService.cs và Advisor/SolarAdvisor.cs của
-// backend `main` (ad10455)
+// backend `main` (0ff75df)
 
 /** Một đoạn tài liệu đã công bố được dùng để trả lời. Không có link tải: tài liệu chỉ quản trị đọc được */
 export type CitationView = {
@@ -25,7 +25,19 @@ export type ChatMessageView = {
   status: string
   createdAt: string
   citations: CitationView[]
+  /** Câu trả lời cũ bị tạm ẩn: `content` là câu thay thế của backend, không có nguồn */
+  withheld?: boolean
 }
+
+/** Lý do câu trả lời không có tài liệu hỗ trợ (grounded = false), mã lạ để nguyên */
+export type InsufficientReason =
+  | 'NO_PUBLISHED_DOCUMENTS'
+  | 'NO_INDEXED_CHUNKS'
+  | 'BELOW_MIN_SCORE'
+  | 'MODEL_INSUFFICIENT'
+  | 'CITATIONS_REVOKED'
+  | 'UNSPECIFIED'
+  | (string & {})
 
 /**
  * POST /api/chat/messages. `grounded` = câu trả lời có tài liệu đã công bố hỗ trợ (answer.status COMPLETED); false thì
@@ -39,6 +51,8 @@ export type ChatAnswerView = {
   notice: string
   /** Có khi câu hỏi là câu hỏi cấu hình (diện tích, ngân sách, điện tiêu thụ) và được trợ lý cấu hình trả lời, không qua tài liệu */
   advisor?: SolarAdvisorView | null
+  /** Chỉ có khi grounded = false và không qua trợ lý cấu hình */
+  insufficientReason?: InsufficientReason | null
 }
 
 /** READY: đã tính được cấu hình; NEEDS_INPUT: thiếu số liệu (xem `missingInputs`); BLOCKED: thiếu dữ liệu để trả lời an toàn */

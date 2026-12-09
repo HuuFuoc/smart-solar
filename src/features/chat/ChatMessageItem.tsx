@@ -13,16 +13,19 @@ export function ChatMessageItem({
   message,
   notice,
   advisor,
+  reason,
   documentHref,
 }: {
   message: ChatMessageView
   notice?: string
+  /** `insufficientReason` nhận lúc gửi; xem lại lịch sử thì không có */
+  reason?: string
   /** Kết quả trợ lý cấu hình, chỉ có với câu trả lời nhận trong lần dùng trang này */
   advisor?: SolarAdvisorView
   documentHref?: (documentId: string) => string
 }) {
   const isUser = message.role === CHAT_ROLES.USER
-  const state = isUser ? null : answerStateMeta(message)
+  const state = isUser ? null : answerStateMeta(message, reason)
 
   return (
     <li className={cx('flex', isUser ? 'justify-end' : 'justify-start')}>
@@ -49,7 +52,8 @@ export function ChatMessageItem({
           </div>
         )}
 
-        {!isUser && message.citations.length > 0 && (
+        {/* Câu bị tạm ẩn không hiện nguồn, kể cả khi lỡ còn trong dữ liệu */}
+        {!isUser && !message.withheld && message.citations?.length > 0 && (
           <Citations citations={message.citations} documentHref={documentHref} />
         )}
 

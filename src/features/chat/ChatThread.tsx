@@ -12,6 +12,7 @@ export function ChatThread({
   detail,
   notices,
   advisors,
+  reasons,
   documentHref,
   pendingQuestion,
   onOpenNew,
@@ -22,6 +23,7 @@ export function ChatThread({
   detail: ReturnType<typeof useChatSessionQuery>
   notices: Record<string, string>
   advisors: Record<string, SolarAdvisorView>
+  reasons: Record<string, string>
   documentHref?: (documentId: string) => string
   pendingQuestion: string | null
   onOpenNew: () => void
@@ -72,6 +74,7 @@ export function ChatThread({
             message={m}
             notice={notices[m.messageId]}
             advisor={advisors[m.messageId]}
+            reason={reasons[m.messageId]}
             documentHref={documentHref}
           />
         ))}

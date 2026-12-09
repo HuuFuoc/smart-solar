@@ -7,7 +7,7 @@ import { chatMessageProblem, type ChatLimitState } from '@/features/chat/chatRul
 import { cx } from '@/utils/cx'
 
 // Ô hỏi ở đáy khung trợ lý. Enter gửi, Shift + Enter xuống dòng (bỏ qua khi bộ gõ đang ghép chữ).
-// Đang gửi thì khoá ô và nút, nội dung vẫn giữ: chỉ xoá khi backend đã trả lời; lỗi thì giữ để gửi lại.
+// Gửi thì câu chuyển lên cuộc trò chuyện và ô trống; đang gửi thì khoá ô và nút; lỗi thì câu trở lại ô để gửi lại.
 
 export function ChatComposer({
   value,
