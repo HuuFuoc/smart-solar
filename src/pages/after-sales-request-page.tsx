@@ -12,6 +12,8 @@ import { usePageCrumb } from '@/components/layout/page-crumb'
 import { AssetCorrectionPanel } from '@/features/after-sales/AssetCorrectionPanel'
 import { ClaimDecisionPanel } from '@/features/after-sales/ClaimDecisionPanel'
 import { CancellationDecisionForm, CoverageForm, DisputeReviewForm } from '@/features/after-sales/ManagerDecisionForms'
+import { ManagerPickupPanel } from '@/features/after-sales/ManagerPickupPanel'
+import { destinationLabel, managerPickupTodo } from '@/features/after-sales/pickupRules'
 import { DuplicateOfNotice, RequestClosePanel } from '@/features/after-sales/RequestClosePanel'
 import { canDecideClaim } from '@/features/after-sales/managerAfterSalesRules'
 import { WarrantyActivationPanel } from '@/features/after-sales/WarrantyActivationPanel'
@@ -55,6 +57,24 @@ function nextStep(r: ServiceRequestView): TrackerNext {
       body: r.cancellationReason ?? undefined,
       action: { label: 'Xét yêu cầu huỷ', icon: 'gavel', target: 'cancellation' },
     }
+  // Thiết bị mang đi sửa: thay thế bị chặn thì làm trước; còn ở nơi sửa thì chưa xếp buổi lắp lại
+  const pickups = (r.equipmentPickups ?? []).filter((p) => p.status !== 'CANCELLED')
+  const todo = managerPickupTodo(pickups)
+  if (todo === 'replacement')
+    return {
+      tone: 'danger',
+      title: 'Ghi thiết bị thay thế',
+      body: 'Thiết bị không sửa được. Nhập thiết bị hãng thay khi có.',
+      action: { label: 'Duyệt thiết bị thay thế', icon: 'published_with_changes', target: 'pickups' },
+    }
+  if (todo === 'outcome')
+    return {
+      tone: 'info',
+      title: 'Thiết bị đang ở nơi sửa',
+      body: [...new Set(pickups.map((p) => `${destinationLabel(p.destinationType)} ${p.destinationName}`))].join(', '),
+      action: { label: 'Ghi kết quả sửa', icon: 'build', target: 'pickups' },
+    }
+  if (todo === 'acknowledge') return { tone: 'info', title: 'Chờ khách xác nhận phiếu nhận thiết bị' }
   if (purpose && !visit) {
     const declined = r.visits.at(-1)?.status === 'DECLINED'
     return {
@@ -239,6 +259,9 @@ function AfterSalesRequestPage({
                   </Panel>
                 </div>
               )}
+              <div className="sv-card empty:hidden">
+                <ManagerPickupPanel request={r} />
+              </div>
               {open && (
                 <div className="sv-card">
                   <SchedulePanel request={r} zoneId={project.data?.zone?.zoneId ?? null} />

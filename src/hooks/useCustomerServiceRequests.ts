@@ -9,6 +9,7 @@ import type {
   PreferredTimeRequest,
   ReconsiderationRequest,
 } from '@/types/req/customerAfterSalesReq'
+import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type {
   NotificationView,
   PaymentAttemptView,
@@ -207,6 +208,14 @@ export function useReportFaultFromMaintenanceMutation() {
   return useMutation<ServiceRequestView, ApiError, { requestId: string; description: string | null }>({
     mutationFn: ({ requestId, description }) =>
       afterSalesService.reportFaultFromMaintenance(requestId, { description }),
+    onSettled: refresh,
+  })
+}
+
+export function useAcknowledgePickupMutation() {
+  const refresh = useRefreshRequests()
+  return useMutation<PickupReceiptView, ApiError, { receiptId: string; note: string | null }>({
+    mutationFn: ({ receiptId, note }) => afterSalesService.acknowledgePickup(receiptId, note),
     onSettled: refresh,
   })
 }

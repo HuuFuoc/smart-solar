@@ -16,6 +16,14 @@ import type {
   StopWorkRequest,
 } from '@/types/req/managerAfterSalesReq'
 import type { WarrantyActivationBody } from '@/services/managerAfterSalesService'
+import { uploadFile } from '@/services/fileService'
+import {
+  failedBody,
+  replacementBody,
+  type FailedDraft,
+  type ReplacementDraft,
+} from '@/features/after-sales/pickupRules'
+import type { EquipmentRecordView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type { InstalledAssetView, ServiceRequestSummary, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { BundledPackageView, SalesAssigneeView } from '@/types/res/managerAfterSalesRes'
 import type { PagedResult } from '@/types/res/paymentPlanRes'
@@ -28,6 +36,7 @@ export const managerAfterSalesKeys = {
   requests: () => [...managerAfterSalesKeys.all, 'requests'] as const,
   request: (requestId: string) => [...managerAfterSalesKeys.requests(), requestId] as const,
   tasks: (status?: string) => [...managerAfterSalesKeys.all, 'tasks', status ?? 'all'] as const,
+  equipment: (requestId: string) => [...managerAfterSalesKeys.all, 'equipment', requestId] as const,
   salesAssignees: () => [...managerAfterSalesKeys.all, 'sales-assignees'] as const,
   bundledPackages: () => [...managerAfterSalesKeys.all, 'bundled-packages'] as const,
   bundledPage: (q: BundledPackageQuery) => [...managerAfterSalesKeys.bundledPackages(), q] as const,
@@ -138,8 +147,11 @@ export function useAssignTaskMutation() {
 }
 
 export function useRecordWarrantyActivationMutation() {
+  const queryClient = useQueryClient()
   return useMutation<InstalledAssetView, ApiError, { assetId: string; body: WarrantyActivationBody }>({
     mutationFn: ({ assetId, body }) => managerService.recordWarrantyActivation(assetId, body),
+    // Ô "Bảo hành của hãng" ở form chi phí đọc hạn từ danh sách thiết bị của yêu cầu
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...managerAfterSalesKeys.all, 'equipment'] }),
   })
 }
 
@@ -159,5 +171,69 @@ export function useReconcileBundledPackageMutation() {
   return useMutation<BundledPackageView, ApiError, string>({
     mutationFn: managerService.reconcileBundledPackage,
     onSettled: () => queryClient.invalidateQueries({ queryKey: managerAfterSalesKeys.bundledPackages() }),
+  })
+}
+
+/** Thiết bị của công trình kèm hạn bảo hành của hãng (để xét bảo hành của hãng) */
+export function useRequestEquipmentQuery(requestId: string | undefined) {
+  return useQuery<EquipmentRecordView[], ApiError>({
+    queryKey: managerAfterSalesKeys.equipment(requestId ?? ''),
+    queryFn: () => managerService.listRequestEquipment(requestId!),
+    enabled: Boolean(requestId),
+  })
+}
+
+/** Ghi trên phiếu nhận thiết bị; xong (kể cả lỗi) thì tải lại yêu cầu, vì phiếu nằm trong chi tiết yêu cầu */
+function usePickupWrite<V>(write: (variables: V) => Promise<PickupReceiptView>) {
+  const queryClient = useQueryClient()
+  return useMutation<PickupReceiptView, ApiError, V>({
+    mutationFn: write,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: managerAfterSalesKeys.all }),
+  })
+}
+
+export function useUpdatePickupTrackingMutation() {
+  return usePickupWrite(
+    ({
+      receiptId,
+      reference,
+      expectedReturnAt,
+      revision,
+    }: {
+      receiptId: string
+      reference: string
+      expectedReturnAt: string | null
+      revision: number
+    }) =>
+      managerService.updatePickupTracking(receiptId, {
+        manufacturerReference: reference.trim() || null,
+        expectedReturnAt,
+        expectedRevision: revision,
+      }),
+  )
+}
+
+export function useRecordRepairedMutation() {
+  return usePickupWrite(
+    ({ pickupItemId, receivedBackAt, note }: { pickupItemId: string; receivedBackAt: string | null; note: string }) =>
+      managerService.recordPickupOutcome(pickupItemId, {
+        repairOutcome: 'REPAIRED',
+        receivedBackAt,
+        note: note.trim() || null,
+      }),
+  )
+}
+
+export function useRecordNotRepairedMutation() {
+  return usePickupWrite(async ({ pickupItemId, draft }: { pickupItemId: string; draft: FailedDraft }) => {
+    const evidence = await uploadFile(draft.evidence!, 'SERVICE_EVIDENCE')
+    return managerService.recordPickupOutcome(pickupItemId, failedBody(draft, evidence.fileId))
+  })
+}
+
+export function useApproveReplacementMutation() {
+  return usePickupWrite(async ({ pickupItemId, draft }: { pickupItemId: string; draft: ReplacementDraft }) => {
+    const evidence = await uploadFile(draft.evidence!, 'SERVICE_EVIDENCE')
+    return managerService.approvePickupReplacement(pickupItemId, replacementBody(draft, evidence.fileId))
   })
 }

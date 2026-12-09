@@ -81,3 +81,21 @@ export type MaterialUsageRequest = {
   quantity?: number | null
   note?: string | null
 }
+
+export type SerialBatchRequest = {
+  assetType?: string | null
+  /** Format: uuid */
+  productId?: string | null
+  manufacturer?: string | null
+  model?: string | null
+  serialNumbers?: string[] | null
+  range?: SerialRangeRequest
+  positionCode?: string | null
+}
+
+export type SerialRangeRequest = {
+  prefix?: string | null
+  start?: string | null
+  end?: string | null
+  suffix?: string | null
+}

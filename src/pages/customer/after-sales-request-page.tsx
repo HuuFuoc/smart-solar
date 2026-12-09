@@ -11,6 +11,8 @@ import { ProgressTracker, type TrackerNext } from '@/components/common/ui/progre
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { usePageCrumb } from '@/components/layout/page-crumb'
 import { CustomerQuotationPanel } from '@/features/after-sales/CustomerQuotationPanel'
+import { CustomerPickupPanel } from '@/features/after-sales/CustomerPickupPanel'
+import { hasEquipmentAway } from '@/features/after-sales/pickupRules'
 import { claimReasonText } from '@/features/after-sales/servicePackageDisplay'
 import { isDecidedOnSite } from '@/features/after-sales/customerServiceRules'
 import {
@@ -83,6 +85,14 @@ function nextStep(r: ServiceRequestView): TrackerNext {
   if (r.status === 'CLOSED_DUPLICATE') return { tone: 'neutral', title: 'Đã gộp vào một yêu cầu khác của bạn' }
   if (r.cancellationRequestedAt)
     return { tone: 'info', title: 'Quản lý đang xét yêu cầu huỷ của bạn', body: r.cancellationReason ?? undefined }
+  const pickups = r.equipmentPickups ?? []
+  if (pickups.some((p) => p.status === 'PENDING_ACKNOWLEDGEMENT'))
+    return {
+      tone: 'danger',
+      title: 'Bạn cần xác nhận phiếu nhận thiết bị',
+      body: 'Kỹ thuật viên mang thiết bị đi sửa. Kiểm serial, tình trạng rồi xác nhận.',
+      action: { label: 'Xem phiếu', icon: 'local_shipping', target: 'pickups' },
+    }
   if (visitAwaitingCustomer(r))
     return {
       tone: 'danger',
@@ -148,7 +158,14 @@ function nextStep(r: ServiceRequestView): TrackerNext {
     case 'AWAITING_QUOTATION':
       return { tone: 'info', title: 'Smart Solar đang lập báo giá' }
     case 'READY_FOR_WORK':
-      return { tone: 'info', title: 'Smart Solar đang xếp lịch làm' }
+      return hasEquipmentAway(r)
+        ? {
+            tone: 'info',
+            title: 'Thiết bị đang được sửa',
+            body: 'Thiết bị về thì Smart Solar hẹn lịch lắp lại.',
+            action: { label: 'Xem thiết bị', icon: 'local_shipping', target: 'pickups' },
+          }
+        : { tone: 'info', title: 'Smart Solar đang xếp lịch làm' }
     case 'DISPUTED':
       return { tone: 'info', title: 'Quản lý đang xem ý kiến của bạn về kết quả' }
     case 'REWORK_REQUIRED':
@@ -417,6 +434,7 @@ export function CustomerAfterSalesRequestPage() {
             <div className="space-y-6">
               <ProgressTracker steps={requestTrackerSteps(r)} next={next} />
               <ConfirmVisitPanel request={r} />
+              <CustomerPickupPanel receipts={r.equipmentPickups ?? []} />
               {quotation && <CustomerQuotationPanel quotation={quotation} />}
               {r.status === 'PENDING_CUSTOMER_ACCEPTANCE' && (
                 <AcceptancePanel request={r} onReject={() => setDialog('reject-work')} />

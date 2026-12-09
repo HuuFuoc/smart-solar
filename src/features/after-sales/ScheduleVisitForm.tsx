@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/common/ui/button'
 import { FormActions } from '@/components/common/ui/form-actions'
-import { DateField, Field, Input, Select, TimeSelect } from '@/components/common/ui/field'
+import { Checkbox, DateField, Field, Input, Select, TimeSelect } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { openVisit, visitPurposeLabel } from '@/features/after-sales/serviceDisplay'
 import { addDays, formatTime, todayVn, vnDate, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
@@ -19,6 +19,7 @@ import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 // Giờ chọn được cả ngày: giờ làm của từng kỹ thuật viên khác nhau và backend kiểm tra. "Kiểm tra ai rảnh" hỏi technician-candidates
 // của dự án thi công (cùng bộ kiểm tra lịch khảo sát, lịch lắp đặt, giờ làm, ngày nghỉ với lệnh xếp buổi); chỉ gọi khi bấm vì
 // backend giới hạn 15 lần / phút. Lịch khảo sát đang chờ người nhận vẫn có thể chặn khi gửi, backend báo lại
+// Hẹn ngoài giờ làm (đêm, cuối tuần) cần ghi lý do; backend chỉ bỏ luật giờ làm, các luật khác vẫn giữ
 
 const REASON_MAX = 500
 
@@ -34,9 +35,11 @@ function intervalIssue(date: string, from: string, to: string) {
 }
 
 /** Lỗi trùng lịch có mã lý do trong `details.reason`, dịch được thì dùng câu đó */
-function scheduleError(error: unknown) {
+function scheduleError(error: unknown, afterHours: boolean) {
   if (isApiError(error) && error.details && typeof error.details === 'object' && 'reason' in error.details) {
     const reason = (error.details as { reason?: unknown }).reason
+    if (reason === 'OUTSIDE_WORKING_HOURS' && !afterHours)
+      return 'Khung này ngoài giờ làm của kỹ thuật viên. Đã thống nhất với kỹ thuật viên thì chọn Hẹn ngoài giờ làm và ghi lý do.'
     if (typeof reason === 'string') return messageForCode(reason) ?? error.message
   }
   // Lỗi kiểm tra duy nhất của lệnh xếp buổi là khung giờ (giờ đã qua lúc tới server)
@@ -68,6 +71,7 @@ export function ScheduleVisitForm({
   const [from, setFrom] = useState(start ? formatTime(start) : '08:00')
   const [to, setTo] = useState(moving ? formatTime(moving.endsAt) : '10:00')
   const [reason, setReason] = useState('')
+  const [afterHours, setAfterHours] = useState(false)
   const [issue, setIssue] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [checked, setChecked] = useState<{ startsAt: string; endsAt: string } | null>(null)
@@ -88,7 +92,7 @@ export function ScheduleVisitForm({
     .sort((a, b) => Number(inZone(b, zoneId)) - Number(inZone(a, zoneId)) || a.fullName.localeCompare(b.fullName))
   const picked = list.find((t) => t.technicianUserId === technicianId)
   const outside = Boolean(picked && zoneId && !inZone(picked, zoneId))
-  const reasonRequired = Boolean(moving) || outside
+  const reasonRequired = Boolean(moving) || outside || afterHours
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -97,7 +101,13 @@ export function ScheduleVisitForm({
     const problem = intervalIssue(date, from, to)
     if (problem) return setIssue(problem)
     if (reasonRequired && !reason.trim())
-      return setIssue(moving ? 'Ghi lý do đổi lịch.' : 'Ghi lý do giao cho kỹ thuật viên ngoài khu vực.')
+      return setIssue(
+        moving
+          ? 'Ghi lý do đổi lịch.'
+          : outside
+            ? 'Ghi lý do giao cho kỹ thuật viên ngoài khu vực.'
+            : 'Ghi lý do hẹn ngoài giờ làm.',
+      )
     setIssue(null)
     try {
       await schedule.mutateAsync({
@@ -109,13 +119,15 @@ export function ScheduleVisitForm({
           reason: reason.trim() || null,
           expectedRevision: request.revision,
           crossZoneAuthorized: outside,
+          afterHoursAuthorized: afterHours,
         },
       })
       toast.success(moving ? 'Đã đổi lịch hẹn.' : 'Đã xếp lịch. Chờ kỹ thuật viên nhận việc.')
       setReason('')
+      setAfterHours(false)
       onDone?.()
     } catch (err) {
-      setError(scheduleError(err))
+      setError(scheduleError(err, afterHours))
     }
   }
 
@@ -177,6 +189,11 @@ export function ScheduleVisitForm({
           Kỹ thuật viên này không thuộc khu vực của công trình. Ghi lý do để giao ngoài khu vực.
         </Notice>
       )}
+      <Checkbox
+        label="Hẹn ngoài giờ làm của kỹ thuật viên"
+        checked={afterHours}
+        onChange={(e) => setAfterHours(e.target.checked)}
+      />
       <Field
         label="Lý do"
         htmlFor="visit-reason"

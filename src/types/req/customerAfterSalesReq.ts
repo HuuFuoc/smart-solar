@@ -37,6 +37,10 @@ export type OneTimeMaintenanceRequest = {
   inspectionRequired?: boolean | null
 }
 
+export type PickupAcknowledgementRequest = {
+  note?: string | null
+}
+
 export type PreferredTimeRequest = {
   /** Format: date-time */
   preferredStartsAt?: string

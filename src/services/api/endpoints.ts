@@ -148,6 +148,9 @@ export const ENDPOINTS = {
     notifications: '/customers/me/after-sales/notifications',
     notificationRead: (notificationId: string) =>
       `/customers/me/after-sales/notifications/${encode(notificationId)}/read`,
+    // Phiếu nhận thiết bị mang đi sửa: khách xác nhận đã giao thiết bị
+    acknowledgePickup: (receiptId: string) =>
+      `/customers/me/after-sales/pickup-receipts/${encode(receiptId)}/acknowledge`,
   },
 
   // Kinh doanh
@@ -315,6 +318,15 @@ export const ENDPOINTS = {
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash-receipt`,
     quotationCashReceiptEvidenceUrl: (quotationId: string, receiptId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash-receipts/${encode(receiptId)}/evidence/url`,
+    // Mang thiết bị đi sửa, trả và lắp lại, tách một thiết bị khỏi lô, so serial trên thiết bị với công trình
+    pickupReceipts: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-receipts`,
+    cancelPickup: (visitId: string, receiptId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-receipts/${encode(receiptId)}/cancel`,
+    returnPickupItem: (visitId: string, pickupItemId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-items/${encode(pickupItemId)}/return`,
+    deviceIdentifications: (visitId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/device-identifications`,
+    serialChecks: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/serial-checks`,
   },
 
   // Thi công, phía quản lý và quản trị
@@ -371,7 +383,14 @@ export const ENDPOINTS = {
     bundledPackages: '/manager/after-sales/bundled-packages',
     reconcileBundledPackage: (commitmentId: string) =>
       `/manager/after-sales/bundled-packages/${encode(commitmentId)}/reconcile`,
+    // Thiết bị mang đi sửa: số theo dõi, kết quả sửa, duyệt thiết bị thay thế
+    pickupTracking: (receiptId: string) => `/manager/after-sales/pickup-receipts/${encode(receiptId)}/tracking`,
+    pickupOutcome: (pickupItemId: string) => `/manager/after-sales/pickup-items/${encode(pickupItemId)}/outcome`,
+    pickupReplacement: (pickupItemId: string) =>
+      `/manager/after-sales/pickup-items/${encode(pickupItemId)}/replacement`,
   },
+  /** Tra cứu thiết bị đã lắp (kỹ thuật viên, kinh doanh, quản lý, quản trị; chỉ đọc, phân trang, cần ít nhất một điều kiện) */
+  staffEquipment: '/staff/equipment',
   // Bàn thu tiền: mọi lần thanh toán (lọc cách trả, trạng thái, ngày), xác nhận tiền mặt theo lần thanh toán
   managerPayments: {
     base: '/manager/payments',
