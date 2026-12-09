@@ -457,7 +457,7 @@ export const ENDPOINTS = {
     retryJob: (documentId: string, jobId: string) =>
       `/admin/knowledge-documents/${encode(documentId)}/jobs/${encode(jobId)}/retry`,
     archive: (documentId: string) => `/admin/knowledge-documents/${encode(documentId)}/archive`,
-    audience: (documentId: string) => `/admin/knowledge-documents/${encode(documentId)}/audience`,
+    sharedVisibilityReview: '/admin/knowledge-documents/shared-visibility-review',
   },
   adminSystemSettings: {
     scheduling: '/admin/system-settings/scheduling',

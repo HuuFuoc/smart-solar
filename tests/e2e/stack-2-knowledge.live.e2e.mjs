@@ -59,7 +59,11 @@ describe('2. Kho tri thức, RAG, trợ lý', { skip }, () => {
     const page = await as('ADMIN', `/admin/knowledge-base/${state.kbDocId}`)
     let t = mark()
     await page.getByRole('button', { name: 'Công bố', exact: true }).first().click()
-    await page.getByRole('dialog', { name: 'Xác nhận' }).getByRole('button', { name: 'Công bố' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Công bố' })
+    // Chưa tick xác nhận chia sẻ thì nút Công bố khoá, không có lệnh nào được gửi
+    assert.equal(await confirm.getByRole('button', { name: 'Công bố' }).isDisabled(), true)
+    await confirm.getByRole('checkbox').check()
+    await confirm.getByRole('button', { name: 'Công bố' }).click()
     await expectCall('A17', t)
     t = mark()
     await page.getByRole('button', { name: 'Sửa thông tin' }).click()
@@ -69,17 +73,19 @@ describe('2. Kho tri thức, RAG, trợ lý', { skip }, () => {
     await expectCall('A15', t)
     const d = await S.must('ADMIN', 'GET', `/admin/knowledge-documents/${state.kbDocId}`)
     assert.equal(d.status, 'PUBLISHED')
+    assert.equal(d.sharedVisibility?.status, 'APPROVED')
     assert.ok(d.tags.includes('inverter'))
   })
 
   test('G02/G01/G03: khách hỏi trợ lý, câu trả lời có nguồn, mở lại đúng phiên sau tải lại; người khác không mở được', async () => {
-    // Ngoài 76 và chưa có trên FE: deddde8 mặc định tài liệu INTERNAL (chỉ nhân viên truy hồi). Đặt CUSTOMER bằng API của backend
+    // Tài liệu đã duyệt chia sẻ thì mọi vai trò hỏi được; đổi người đọc đã bỏ (410)
     const doc = await S.must('ADMIN', 'GET', `/admin/knowledge-documents/${state.kbDocId}`)
-    await S.must('ADMIN', 'PUT', `/admin/knowledge-documents/${state.kbDocId}/audience`, {
+    const retired = await S.call('ADMIN', 'PUT', `/admin/knowledge-documents/${state.kbDocId}/audience`, {
       revision: doc.revision,
       audience: 'CUSTOMER',
-      reason: 'Tài liệu chính sách cho khách (kiểm thử)',
+      reason: 'kiểm thử',
     })
+    assert.equal(retired.status, 410)
     const page = await as('CUSTOMER', '/customer/dashboard')
     const t = mark()
     await page.getByRole('button', { name: 'Trợ lý', exact: true }).click()
@@ -165,7 +171,11 @@ describe('2. Kho tri thức, RAG, trợ lý', { skip }, () => {
     await page.reload({ waitUntil: 'domcontentloaded' })
     t = mark()
     await page.getByRole('button', { name: 'Công bố', exact: true }).first().click()
-    await page.getByRole('dialog', { name: 'Xác nhận' }).getByRole('button', { name: 'Công bố' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Công bố' })
+    // Chưa tick xác nhận chia sẻ thì nút Công bố khoá, không có lệnh nào được gửi
+    assert.equal(await confirm.getByRole('button', { name: 'Công bố' }).isDisabled(), true)
+    await confirm.getByRole('checkbox').check()
+    await confirm.getByRole('button', { name: 'Công bố' }).click()
     await expectCall('A17', t)
 
     const fileId = await S.uploadFile(

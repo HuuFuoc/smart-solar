@@ -4,10 +4,9 @@ import type {
   PublishKnowledgeVersionRequest,
   RegisterKnowledgeDocumentRequest,
   ReindexKnowledgeVersionRequest,
-  SetKnowledgeAudienceRequest,
   UpdateKnowledgeMetadataRequest,
 } from '@/types/req/adminKnowledgeDocumentsReq'
-import type { KnowledgeDocumentView } from '@/types/res/knowledgeDocumentsRes'
+import type { KnowledgeDocumentView, SharedVisibilityReview } from '@/types/res/knowledgeDocumentsRes'
 import { get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
@@ -41,7 +40,10 @@ export function addKnowledgeVersion(documentId: string, body: AddKnowledgeVersio
   return post<KnowledgeDocumentView>(api.versions(documentId), body)
 }
 
-/** Bản đang công bố cũ thành SUPERSEDED cùng lúc */
+/**
+ * Công bố cho mọi tài khoản đã đăng nhập; cần `confirmSharedVisibility: true` do quản trị tự tick. Gửi đúng bản đang công bố
+ * của tài liệu chờ duyệt chia sẻ là duyệt lại bản đó. Bản đang công bố cũ thành SUPERSEDED cùng lúc
+ */
 export function publishKnowledgeVersion(documentId: string, body: PublishKnowledgeVersionRequest) {
   return post<KnowledgeDocumentView>(api.publish(documentId), body)
 }
@@ -60,9 +62,9 @@ export function retryKnowledgeJob(documentId: string, jobId: string) {
   return post<KnowledgeDocumentView>(api.retryJob(documentId, jobId))
 }
 
-/** Đổi ai được chatbot trả lời bằng tài liệu này; lý do bắt buộc, tối đa 1000 ký tự. Có hiệu lực ngay, kể cả lịch sử trò chuyện */
-export function setKnowledgeAudience(documentId: string, body: SetKnowledgeAudienceRequest) {
-  return put<KnowledgeDocumentView>(api.audience(documentId), body)
+/** Tài liệu công bố theo cách phân loại cũ, chatbot chưa dùng tới khi quản trị duyệt lại hoặc gỡ công bố */
+export function getSharedVisibilityReview() {
+  return get<SharedVisibilityReview>(api.sharedVisibilityReview)
 }
 
 /** Xoá mềm: gỡ công bố ngay, dữ liệu đã nạp được xoá bằng một lượt chạy nền */
