@@ -7,6 +7,7 @@ import { FilterChips } from '@/components/common/ui/chips'
 import { DateField, SearchInput, TimeSelect } from '@/components/common/ui/field'
 import { FilterMore } from '@/components/common/ui/filter-bar'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { Skeleton } from '@/components/common/ui/states'
 import { technicianVisitMeta, visitTab, type VisitTab } from '@/features/after-sales/technicianVisitDisplay'
@@ -262,18 +263,22 @@ export function TechAfterSalesPage() {
               onPick={setPicked}
             />
           ) : (
-            <div className="space-y-6">
-              {groupByDay(groups[tab]).map(([day, items]) => (
-                <section key={day} className="space-y-3">
-                  <DayGroupHeading day={day} today={today} count={items.length} unit="buổi hẹn" />
-                  <div className="space-y-3">
-                    {items.map((visit) => (
-                      <VisitCard key={visit.visitId} visit={visit} tab={tab} />
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
+            <PagedList key={`${tab}-${search}-${date}-${time}`} items={groups[tab]} noun="buổi hẹn" keepScroll>
+              {(pageRows) => (
+                <div className="space-y-6">
+                  {groupByDay(pageRows).map(([day, items]) => (
+                    <section key={day} className="space-y-3">
+                      <DayGroupHeading day={day} today={today} count={items.length} unit="buổi hẹn" />
+                      <div className="space-y-3">
+                        {items.map((visit) => (
+                          <VisitCard key={visit.visitId} visit={visit} tab={tab} />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </PagedList>
           )
         }
       </QueryBoundary>

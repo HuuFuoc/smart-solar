@@ -65,6 +65,11 @@ export const SIMULATION_WARNINGS: Record<string, string> = {
     'Số liệu bức xạ theo giờ dùng để tính bóng che lệch với năm điển hình; chỉ lấy tỉ lệ hao hụt theo tháng.',
   SUN_POSITION_CHECK_DEVIATION: 'Vị trí mặt trời tính được lệch với số liệu đối chiếu; cần kiểm tra lại bóng che.',
   LOCATION_MISSING: 'Địa điểm chưa có toạ độ nên chưa ước tính được sản lượng và khí hậu.',
+  REGIONAL_ESTIMATE:
+    'Sản lượng và khí hậu là trung bình khu vực TP.HCM (sau sáp nhập), không phải số đo hay dự báo riêng cho mái này.',
+  REGIONAL_BASELINE_DEGRADED:
+    'Một phần điểm mẫu của khu vực chưa có số liệu; ước tính chỉ dựa trên phần diện tích còn lại.',
+  REGION_NOT_SUPPORTED: 'Địa điểm nằm ngoài TP.HCM (sau sáp nhập) nên không ước tính sản lượng và khí hậu.',
   FLUSH_MOUNT_THERMAL_ASSUMPTION:
     'Sản lượng áp mái lấy kịch bản "áp sát mái" của PVGIS làm tham chiếu thận trọng, kèm kịch bản "thông gió tự do" để so sánh.',
 }

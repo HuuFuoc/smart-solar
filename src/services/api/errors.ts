@@ -271,7 +271,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_MANUFACTURER_WARRANTY_POLICY_PENDING:
     'Chưa xét theo bảo hành của hãng được vì quy định xử lý chưa ban hành. Chọn hình thức khác.',
   AFTER_SALES_WARRANTY_SOURCE_UNVERIFIED:
-    'Thiết bị này không có thời hạn bảo hành từ danh mục sản phẩm nên không ghi được ngày kích hoạt.',
+    'Thiết bị này chưa có hạn bảo hành của hãng được xác nhận (theo danh mục sản phẩm, tính từ ngày khách nghiệm thu).',
   AFTER_SALES_WARRANTY_ACTIVATION_RECORDED: 'Thiết bị này đã có ngày kích hoạt bảo hành. Ngày đã ghi không sửa được.',
   AFTER_SALES_PAYMENT_REQUIRED: 'Khách chưa thanh toán phần phải trả tiền nên chưa làm được.',
   AFTER_SALES_PAID_CANCELLATION_UNSUPPORTED:
@@ -308,6 +308,19 @@ const ERROR_MESSAGES: Record<string, string> = {
   SALES_TASK_NOT_FOUND: 'Không tìm thấy việc này.',
   SALES_TASK_ALREADY_CLAIMED: 'Việc này vừa có người nhận trước. Danh sách đã được tải lại.',
   AFTER_SALES_DUPLICATE_SERIAL: 'Đã có thiết bị khác cùng hãng và số serial này. Kiểm tra lại số serial.',
+  // Thiết bị mang đi sửa
+  EQUIPMENT_PICKUP_RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu nhận thiết bị này.',
+  EQUIPMENT_PICKUP_ITEM_NOT_FOUND: 'Không tìm thấy thiết bị này trong phiếu nhận.',
+  AFTER_SALES_EQUIPMENT_ALREADY_OFF_SITE: 'Thiết bị này đang nằm trong một phiếu nhận khác.',
+  AFTER_SALES_EQUIPMENT_OFF_SITE: 'Còn thiết bị mang đi sửa chưa lắp lại nên chưa làm được bước này.',
+  AFTER_SALES_ASSET_NOT_SERIALISED:
+    'Dòng này là lô ghi theo số lượng. Tách thiết bị khỏi lô (ghi serial) rồi mới mang đi được.',
+  AFTER_SALES_SERIAL_MISMATCH: 'Serial không khớp. Thiết bị chưa được nhận lắp lại.',
+  AFTER_SALES_PICKUP_ACKNOWLEDGEMENT_REQUIRED:
+    'Khách chưa xác nhận phiếu nhận thiết bị của buổi này. Nhờ khách xác nhận, hoặc rút phiếu nếu không mang đi nữa.',
+  AFTER_SALES_REPLACEMENT_FUNDING_UNRESOLVED:
+    'Hạng mục này không thuộc bảo hành nên chưa duyệt thiết bị thay thế được (chưa có quy định ai trả).',
+  AFTER_SALES_LOT_IDENTIFICATION_INVALID: 'Chọn một lô đang dùng, chưa có serial, của công trình này.',
   DISASTER_CLAIM_NOT_APPROVED: 'Hỗ trợ của gói thiên tai chưa được duyệt. Xét hỗ trợ trước rồi mới chọn gói thiên tai.',
   DISASTER_RECONSIDERATION_USED: 'Yêu cầu này đã được xét lại một lần.',
   // Báo giá lắp đặt

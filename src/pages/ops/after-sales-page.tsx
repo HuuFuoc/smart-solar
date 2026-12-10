@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/common/ui/badge'
 import { Button, ButtonLink } from '@/components/common/ui/button'
 import { FilterChips } from '@/components/common/ui/chips'
+import { PagedList } from '@/components/common/ui/pagination'
 import { ListCell, ListCells, ListHead, ListRow } from '@/components/common/ui/list-row'
 import { PageHeader } from '@/components/common/ui/page-header'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
@@ -164,14 +165,18 @@ export function OpsAfterSalesPage() {
           groups[tab].length === 0 ? (
             <EmptyState {...EMPTY[tab]} />
           ) : (
-            <div>
-              <ListHead columns={COLUMNS} labels={LABELS} />
-              <ul className="divide-y divide-line">
-                {groups[tab].map((task) => (
-                  <TaskRow key={task.taskId} task={task} tab={tab} onFollowUp={setFollowUp} />
-                ))}
-              </ul>
-            </div>
+            <PagedList key={tab} items={groups[tab]} noun="việc" keepScroll>
+              {(pageRows) => (
+                <div>
+                  <ListHead columns={COLUMNS} labels={LABELS} />
+                  <ul className="divide-y divide-line">
+                    {pageRows.map((task) => (
+                      <TaskRow key={task.taskId} task={task} tab={tab} onFollowUp={setFollowUp} />
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </PagedList>
           )
         }
       </QueryBoundary>

@@ -1,5 +1,5 @@
 // Viết tay vì swagger của tag AdminKnowledgeDocuments chỉ khai "200 OK". Theo KnowledgeDocumentHandlers.cs của backend `main`
-// (58f9635)
+// (0ff75df)
 
 /** Một phiên bản (một tệp) của tài liệu. `status`: VersionStatuses của backend */
 export type KnowledgeVersionView = {
@@ -21,6 +21,8 @@ export type KnowledgeVersionView = {
   indexedChunkOverlap: number | null
   lastIngestStatus: string | null
   lastIngestError: string | null
+  /** Lúc quản trị duyệt chia sẻ phiên bản này cho mọi vai trò; null là chưa duyệt */
+  sharedScopeApprovedAt?: string | null
 }
 
 /** Một lượt nạp (INGEST) hoặc xoá vector (DELETE_VECTORS) chạy nền. `status`: PENDING | RUNNING | COMPLETED | FAILED | RETRY_WAITING */
@@ -58,8 +60,55 @@ export type KnowledgeDocumentView = {
   revision: number
   versions: KnowledgeVersionView[] | null
   jobs: IngestionJobView[] | null
-  /** Ai được chatbot trả lời bằng tài liệu này: INTERNAL chỉ nhân viên (mặc định), CUSTOMER cả khách hàng */
+  /** Cách phân loại cũ, chỉ để tra lịch sử: không còn quyết định ai đọc được */
   audience: 'INTERNAL' | 'CUSTOMER' | (string & {})
-  /** Tài liệu còn thẻ "audience:customer" của cách phân loại cũ: thẻ không có tác dụng, quản trị xem lại đối tượng đọc */
+  /** Cách phân loại cũ, chỉ để tra lịch sử */
   legacyAudienceTag: boolean
+  /** Chatbot chỉ dùng tài liệu PUBLISHED có status APPROVED. Dữ liệu cũ có thể thiếu */
+  sharedVisibility?: SharedVisibility | null
+  /** Lịch sử duyệt chia sẻ, chỉ có ở chi tiết */
+  publicationApprovals?: PublicationApproval[] | null
+}
+
+export type SharedVisibilityStatus = 'APPROVED' | 'PENDING_REVIEW' | 'NOT_PUBLISHED' | (string & {})
+
+/** `scope` luôn là ALL_SIGNED_IN_ROLES: mọi tài khoản đã đăng nhập (5 vai trò) */
+export type SharedVisibility = {
+  scope: string
+  status: SharedVisibilityStatus
+  approvedAt: string | null
+  approvedByUserId: string | null
+}
+
+/** `action`: APPROVED_ALL_SIGNED_IN_ROLES | MIGRATED_FROM_CUSTOMER_AUDIENCE */
+export type PublicationApproval = {
+  versionId: string
+  action: string
+  legacyAudience: string
+  actorUserId: string | null
+  note: string | null
+  createdAt: string
+}
+
+/** GET /admin/knowledge-documents/shared-visibility-review: tài liệu công bố theo cách cũ, chatbot chưa dùng tới khi duyệt lại */
+export type SharedVisibilityReviewItem = {
+  documentId: string
+  title: string
+  category: string
+  status: string
+  legacyAudience: string
+  publishedVersionId: string
+  versionNumber: number
+  chunkCount: number | null
+  publishedAt: string | null
+  revision: number
+}
+
+export type SharedVisibilityReview = {
+  pendingCount: number
+  pendingInternalCount: number
+  pendingChunkCount: number
+  /** Câu tiếng Anh cho người gọi API, không hiện trên giao diện */
+  guidance: string
+  items: SharedVisibilityReviewItem[]
 }

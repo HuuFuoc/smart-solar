@@ -15,7 +15,11 @@ import { sunPosition, vietnamTimeToday } from '@/features/pre-surveys/sunPositio
 import { directionLabel, formatCoordinates, formatRelative, isInHcm } from '@/features/pre-surveys/preSurveyDisplay'
 import {
   ENERGY_DISCLAIMER,
+  REGIONAL_ENERGY_DISCLAIMER,
   energyMissingText,
+  estimateBasisLabel,
+  isRegionalBasis,
+  regionalCoverageText,
   formatKwh,
   formatM2,
   formatMm,
@@ -54,7 +58,7 @@ const SCENE_ANGLES: SegmentedOption<SceneView>[] = [
 
 const NO_3D = 'Không vẽ được 3D trên trình duyệt này. Mặt bằng và số liệu vẫn đúng.'
 
-/** Địa điểm chưa có toạ độ thì tính mặt trời ở giữa TP.HCM */
+/** Địa điểm chưa có toạ độ thì cảnh 3D lấy mặt trời ở giữa TP.HCM, chỉ để vẽ bóng minh hoạ; không dùng tính sản lượng */
 const HCM_CENTER = { latitude: 10.78, longitude: 106.7 }
 
 /** Trình duyệt vẽ được 3D không (three.js bản này chỉ dùng WebGL2) */
@@ -126,7 +130,7 @@ export function SimulationResult({ detail, staleNote }: { detail: SimulationDeta
         <Notice tone="warn" title="Cần kỹ sư kiểm tra trước khi lắp">
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {warnings.map((warning) => (
-              <li key={warning.code}>{warningText(warning)}</li>
+              <li key={warning.code}>{warningText(warning, isRegionalBasis(detail.estimateBasis))}</li>
             ))}
           </ul>
         </Notice>
@@ -138,10 +142,12 @@ export function SimulationResult({ detail, staleNote }: { detail: SimulationDeta
 
 function ResultHeader({ detail, staleNote }: { detail: SimulationDetail; staleNote?: ReactNode }) {
   const status = simulationStatusMeta(detail.status, detail.energy.status, detail.climate.status)
+  const basis = estimateBasisLabel(detail.estimateBasis ?? detail.energy.estimateBasis, detail.energy.regional)
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
+        {basis && <span className="text-meta text-fg-2">{basis}</span>}
         {detail.isSelected && <Badge tone="accent">Mô phỏng chính</Badge>}
         {detail.isStale && <Badge tone="warn">Theo mặt lắp cũ</Badge>}
         <span className="text-meta text-fg-3">Chạy {formatRelative(detail.createdAt)}</span>
@@ -198,8 +204,11 @@ function ResultNotices({
   location: { latitude: number; longitude: number } | null
 }) {
   const { layout, energy } = detail
-  // Toạ độ ngoài TP.HCM thì khí hậu, sản lượng đang tính ở nơi khác (khách hàng lẫn sales đều cần biết)
-  const outsideHcm = location !== null && !isInHcm(location.latitude, location.longitude)
+  const regional = energy.regional ?? null
+  // Kết quả cũ tính tại toạ độ công trình: toạ độ ngoài TP.HCM thì khí hậu, sản lượng tính ở nơi khác.
+  // Kết quả theo vùng thì backend tự báo REGION_NOT_SUPPORTED, không kiểm bằng khung gần đúng ở đây
+  const outsideHcm =
+    !isRegionalBasis(detail.estimateBasis) && location !== null && !isInHcm(location.latitude, location.longitude)
   const shadingMissing =
     layout.panelCount > 0 && energy.annualEnergyKwh != null ? shadingMissingText(detail.shading) : null
   return (
@@ -219,6 +228,12 @@ function ResultNotices({
       )}
       {layout.panelCount > 0 && energy.annualEnergyKwh == null && (
         <Notice tone="warn">{energyMissingText(energy)}</Notice>
+      )}
+      {regional?.quality === 'DEGRADED' && energy.annualEnergyKwh != null && (
+        <Notice tone="warn" title="Ước tính khu vực chưa đủ điểm mẫu">
+          Chỉ có {regionalCoverageText(regional)}; số sản lượng tính trên phần còn lại nên kém chắc chắn hơn bình
+          thường.
+        </Notice>
       )}
       {shadingMissing && <Notice tone="warn">{shadingMissing}</Notice>}
     </>
@@ -324,7 +339,9 @@ function LayoutScene({ detail, summary, angle }: { detail: SimulationDetail; sum
       </div>
       <p className="text-meta text-fg-3">
         Kéo để xoay; phóng to bằng Ctrl + lăn chuột hoặc chụm hai ngón; kéo thanh giờ để xem bóng nắng trong ngày (theo
-        vị trí mặt trời thật hôm nay tại công trình). Nhà và tường chỉ để minh hoạ.
+        vị trí mặt trời thật hôm nay{' '}
+        {detail.surface.latitude == null ? 'ở giữa TP.HCM vì địa điểm chưa có toạ độ' : 'tại công trình'}). Nhà và tường
+        chỉ để minh hoạ.
       </p>
     </>
   )
@@ -352,7 +369,9 @@ function EnergySection({ detail }: { detail: SimulationDetail }) {
           <span className="tnum font-medium text-fg">{formatKwh(comparison.annualEnergyKwh)} kWh/năm</span>.
         </p>
       )}
-      <p className="text-meta text-fg-3">{ENERGY_DISCLAIMER}</p>
+      <p className="text-meta text-fg-3">
+        {isRegionalBasis(detail.estimateBasis) || energy.regional ? REGIONAL_ENERGY_DISCLAIMER : ENERGY_DISCLAIMER}
+      </p>
     </Section>
   )
 }

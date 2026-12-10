@@ -1,3 +1,5 @@
+import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
+
 // Viết tay vì swagger của tag CustomerAfterSales chỉ khai "200 OK". Theo record C# của backend `main` (6025bc1):
 // Modules.AfterSales (PackageView, SubscriptionView, EntitlementView, PurchaseView, ServiceRequestView, WarrantyView)
 // và Modules.Payments (PaymentAttemptView)
@@ -282,11 +284,15 @@ export type InstalledAssetView = {
   warrantyMonths: number | null
   /** CATALOG_PRODUCT | LEGACY_UNVERIFIED (ghi trước khi có quy tắc, chưa kiểm chứng) */
   warrantySource: string | null
-  /** Chỉ có sau khi quản lý ghi ngày kích hoạt kèm tài liệu */
+  /** Từ lúc khách nghiệm thu lắp đặt (backend 0ff75df); thiết bị cũ chỉ có khi quản lý ghi ngày kích hoạt. Null là chưa xác định */
   warrantyStartsAt: string | null
   warrantyEndsAt: string | null
   /** Số thiết bị của dòng: 1 với thiết bị có serial, số đã đếm với lô */
   quantity: number
+  /** UNDER_REPAIR khi thiết bị đang được mang đi sửa (khách đã xác nhận phiếu nhận) */
+  offSiteStatus?: string | null
+  /** "Đang bảo hành" / "Đang sửa chữa" đi cùng offSiteStatus */
+  offSiteLabel?: string | null
 }
 
 /** GET .../installations/{projectId}/warranty: bảo hành lắp đặt của một công trình */
@@ -303,8 +309,8 @@ export type WarrantyView = {
 }
 
 /**
- * Hạng mục kỹ thuật viên chẩn đoán. `coverage`: PENDING | INSTALLATION_WARRANTY | REPAIR_WARRANTY | DISASTER_PROTECTION | CHARGEABLE.
- * MANUFACTURER_WARRANTY có trong backend nhưng chưa xét được (quy định xử lý chưa ban hành)
+ * Hạng mục kỹ thuật viên chẩn đoán. `coverage`: PENDING | INSTALLATION_WARRANTY | REPAIR_WARRANTY | MANUFACTURER_WARRANTY |
+ * DISASTER_PROTECTION | CHARGEABLE
  */
 export type ServiceItemView = {
   itemId: string
@@ -342,6 +348,8 @@ export type ServiceVisitView = {
   reportedAt: string | null
   findingNote: string | null
   companyRescheduleReason: string | null
+  /** Lý do quản lý cho hẹn ngoài giờ làm của kỹ thuật viên; null khi buổi trong giờ */
+  afterHoursReason?: string | null
 }
 
 /** Một dòng báo giá (backend lưu dạng JSON) */
@@ -502,6 +510,8 @@ export type ServiceRequestView = {
   possibleDuplicates: PossibleDuplicateView[]
   /** null với khách */
   history: AfterSalesEventView[] | null
+  /** Phiếu nhận thiết bị mang đi sửa, cũ trước; rỗng khi chưa mang thiết bị nào đi */
+  equipmentPickups?: PickupReceiptView[] | null
 }
 
 /** Một dòng của GET .../requests (khách và quản lý) */

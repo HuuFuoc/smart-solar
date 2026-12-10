@@ -1,6 +1,6 @@
 import type { Tone } from '@/components/common/ui/badge'
 import { CHAT_MESSAGE_STATUSES } from '@/common/chat'
-import { chatBlockOf, detailNumber, type ChatLimitState } from '@/features/chat/chatRules'
+import { chatBlockOf, detailNumber, insufficientReasonText, type ChatLimitState } from '@/features/chat/chatRules'
 import { formatDay, formatTime, vnDate } from '@/features/scheduling/schedulingDisplay'
 import { errorMessage, isApiError } from '@/services/api/errors'
 import type { CitationView, ChatMessageView } from '@/types/res/chatRes'
@@ -8,9 +8,16 @@ import type { CitationView, ChatMessageView } from '@/types/res/chatRes'
 // Nhãn và câu chữ của chatbot, dùng chung mọi cổng
 
 /** Nhãn dưới câu trả lời. Có tài liệu hỗ trợ thì không gắn nhãn, chỉ hiện nguồn */
-export function answerStateMeta(message: Pick<ChatMessageView, 'status'>): { label: string; tone: Tone } | null {
+export function answerStateMeta(
+  message: Pick<ChatMessageView, 'status' | 'withheld'>,
+  reason?: string | null,
+): { label: string; tone: Tone } | null {
+  if (message.withheld) return { label: 'Câu trả lời cũ đang tạm ẩn', tone: 'neutral' }
   if (message.status === CHAT_MESSAGE_STATUSES.INSUFFICIENT_CONTEXT)
-    return { label: 'Chưa có tài liệu đã công bố hỗ trợ câu trả lời này', tone: 'warn' }
+    return {
+      label: insufficientReasonText(reason),
+      tone: 'warn',
+    }
   if (message.status === CHAT_MESSAGE_STATUSES.FAILED) return { label: 'Không trả lời được', tone: 'neutral' }
   return null
 }

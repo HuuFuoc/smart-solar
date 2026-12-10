@@ -1,0 +1,363 @@
+import type { InstalledAssetView, ServiceItemView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
+import type { EquipmentRecordView, PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
+import type { CreatePickupRequest, ReturnVerificationRequest } from '@/types/req/technicianAfterSalesReq'
+import type { OffSiteOutcomeRequest, ReplacementApprovalRequest } from '@/types/req/managerAfterSalesReq'
+
+// Thiết bị mang đi sửa / bảo hành (backend 0ff75df, EquipmentPickupHandlers): kỹ thuật viên lập phiếu nhận trong buổi sửa,
+// khách xác nhận, quản lý ghi kết quả hoặc duyệt thiết bị thay thế, kỹ thuật viên lắp lại trong buổi sửa sau. Giới hạn chữ
+// lấy theo backend để chặn trước khi gửi
+
+export const PICKUP_MAX_ITEMS = 50
+export const DESTINATION_NAME_MAX = 200
+export const CONDITION_MAX = 500
+export const FAULT_MAX = 1000
+export const PICKUP_NOTES_MAX = 1000
+export const CANCEL_REASON_MAX = 500
+export const SERIAL_MAX = 100
+export const RETURN_NOTE_MAX = 500
+export const ACK_NOTE_MAX = 500
+export const TRACKING_REF_MAX = 100
+export const OUTCOME_NOTE_MAX = 1000
+export const DISPOSITION_MAX = 500
+export const REPLACEMENT_NAME_MAX = 100
+export const REPLACEMENT_SPEC_MAX = 500
+export const REPLACEMENT_REASON_MAX = 500
+
+export const DESTINATIONS: Record<string, string> = {
+  MANUFACTURER: 'Hãng sản xuất',
+  SERVICE_CENTER: 'Trung tâm bảo hành',
+  COMPANY_WORKSHOP: 'Xưởng Smart Solar',
+}
+
+export const destinationLabel = (type: string) => DESTINATIONS[type] ?? type
+
+/**
+ * Hạn bảo hành của hãng khi chọn được "bảo hành của hãng" cho hạng mục: thiết bị gắn với hạng mục có hạn theo danh mục sản phẩm
+ * (tính từ ngày khách nghiệm thu) và còn hạn lúc khách báo lỗi. Không rõ hạn thì không cho chọn, như backend
+ */
+export function manufacturerWarrantyEnd(
+  item: Pick<ServiceItemView, 'assetId'>,
+  equipment: Pick<EquipmentRecordView, 'assetId' | 'warrantySource' | 'warrantyEndsAt'>[],
+  reportedAt: string,
+): string | null {
+  const asset = item.assetId ? equipment.find((a) => a.assetId === item.assetId) : undefined
+  if (!asset || asset.warrantySource !== 'CATALOG_PRODUCT' || !asset.warrantyEndsAt) return null
+  return new Date(reportedAt).getTime() < new Date(asset.warrantyEndsAt).getTime() ? asset.warrantyEndsAt : null
+}
+
+/** Hạng mục bảo hành (không tính tiền khách): chỉ những hạng mục này được duyệt thiết bị thay thế */
+export const isWarrantyCoverage = (coverage: string) =>
+  coverage === 'INSTALLATION_WARRANTY' || coverage === 'REPAIR_WARRANTY' || coverage === 'MANUFACTURER_WARRANTY'
+
+type Tone = 'neutral' | 'info' | 'ok' | 'warn'
+
+export function receiptStatusMeta(status: string): { label: string; tone: Tone } {
+  if (status === 'PENDING_ACKNOWLEDGEMENT') return { label: 'Chờ khách xác nhận', tone: 'warn' }
+  if (status === 'CONFIRMED') return { label: 'Khách đã xác nhận', tone: 'info' }
+  if (status === 'CANCELLED') return { label: 'Đã rút phiếu', tone: 'neutral' }
+  return { label: status, tone: 'neutral' }
+}
+
+/** Tình trạng một thiết bị của phiếu, cùng câu cho mọi vai trò */
+export function pickupItemState(
+  item: PickupItemView,
+  receipt: Pick<PickupReceiptView, 'status'>,
+): { label: string; tone: Tone } {
+  if (item.status === 'CANCELLED' || receipt.status === 'CANCELLED') return { label: 'Không mang đi', tone: 'neutral' }
+  if (item.status === 'RETURNED') return { label: 'Đã lắp lại', tone: 'ok' }
+  if (item.status === 'REPLACED') return { label: 'Đã lắp thiết bị thay thế', tone: 'ok' }
+  if (receipt.status === 'PENDING_ACKNOWLEDGEMENT') return { label: 'Chờ khách xác nhận giao', tone: 'warn' }
+  if (item.repairOutcome === 'REPAIRED') return { label: 'Đã sửa xong, chờ lắp lại', tone: 'info' }
+  if (item.repairOutcome === 'REPLACED_BY_MANUFACTURER') return { label: 'Có thiết bị thay thế, chờ lắp', tone: 'info' }
+  if (item.repairOutcome === 'NOT_REPAIRED') return { label: 'Không sửa được, đang thay thiết bị khác', tone: 'warn' }
+  return { label: item.label ?? 'Đang ở nơi sửa', tone: 'info' }
+}
+
+/** Serial kỹ thuật viên phải thấy trên thiết bị mang về: serial cũ, hoặc serial thiết bị thay thế quản lý đã duyệt */
+export const expectedReturnSerial = (
+  item: Pick<PickupItemView, 'repairOutcome' | 'replacement' | 'originalSerialNumber'>,
+) =>
+  item.repairOutcome === 'REPLACED_BY_MANUFACTURER' && item.replacement
+    ? item.replacement.serialNumber
+    : item.originalSerialNumber
+
+const awayItems = (receipts: PickupReceiptView[]) =>
+  receipts.filter((r) => r.status !== 'CANCELLED').flatMap((r) => r.items.filter((i) => i.status === 'UNDER_REPAIR'))
+
+/** Hạng mục có thiết bị đang ở nơi sửa (kể cả phiếu chờ khách xác nhận): chưa báo kết quả được */
+export const offSiteItemIds = (receipts: PickupReceiptView[]) =>
+  new Set(awayItems(receipts).map((i) => i.serviceItemId))
+
+/** Thiết bị đang ở nơi sửa hoặc nằm trong phiếu chờ xác nhận: không mang đi lần nữa */
+export const offSiteAssetIds = (receipts: PickupReceiptView[]) => new Set(awayItems(receipts).map((i) => i.assetId))
+
+/** Yêu cầu còn thiết bị chưa lắp lại: không huỷ, không nghiệm thu được */
+export const hasEquipmentAway = (request: Pick<ServiceRequestView, 'equipmentPickups'>) =>
+  awayItems(request.equipmentPickups ?? []).length > 0
+
+/** Phiếu của buổi này còn chờ khách xác nhận: chưa gửi báo cáo được */
+export const pickupAwaitingCustomer = (receipts: PickupReceiptView[], visitId: string) =>
+  receipts.some((r) => r.visitId === visitId && r.status === 'PENDING_ACKNOWLEDGEMENT')
+
+type VisitLike = { purpose: string; status: string; assignmentStatus: string | null }
+
+const startedRepair = (v: VisitLike) =>
+  (v.purpose === 'REPAIR' || v.purpose === 'REWORK') && v.status === 'IN_PROGRESS' && v.assignmentStatus === 'ACCEPTED'
+
+/** Đang ở công trình (buổi đã bắt đầu, mọi loại buổi): tách thiết bị khỏi lô, so serial */
+export const onSite = (v: VisitLike) => v.status === 'IN_PROGRESS' && v.assignmentStatus === 'ACCEPTED'
+
+/** Dòng ghi theo số lượng, chưa có serial từng chiếc */
+export const isLot = (asset: Pick<InstalledAssetView, 'serialNumber'>) => asset.serialNumber === null
+
+export const identifiableLots = (assets: InstalledAssetView[]) =>
+  assets.filter((a) => isLot(a) && a.status === 'ACTIVE')
+
+export type PickupCandidate = { item: ServiceItemView; devices: InstalledAssetView[] }
+
+/**
+ * Hạng mục đã được phép làm và thiết bị có serial mang đi được cho từng hạng mục. Hạng mục gắn một lô thì là các thiết bị cùng
+ * loại, hãng, model đã tách khỏi lô (backend so thêm sản phẩm); không gắn thiết bị thì mọi thiết bị có serial
+ */
+export function pickupCandidates(
+  v: VisitLike & { items: ServiceItemView[]; assets: InstalledAssetView[] },
+  receipts: PickupReceiptView[],
+): PickupCandidate[] {
+  if (!startedRepair(v)) return []
+  const busyItems = offSiteItemIds(receipts)
+  const busyAssets = offSiteAssetIds(receipts)
+  const serialised = v.assets.filter((a) => !isLot(a) && a.status === 'ACTIVE' && !busyAssets.has(a.assetId))
+  return v.items
+    .filter((item) => item.status === 'AUTHORIZED' && !busyItems.has(item.itemId))
+    .map((item) => {
+      const linked = item.assetId ? v.assets.find((a) => a.assetId === item.assetId) : undefined
+      if (!item.assetId) return { item, devices: serialised }
+      if (!linked) return { item, devices: [] }
+      if (!isLot(linked)) return { item, devices: serialised.filter((a) => a.assetId === linked.assetId) }
+      const sameKind = (a: InstalledAssetView) =>
+        a.assetType === linked.assetType && a.manufacturer === linked.manufacturer && a.model === linked.model
+      return { item, devices: serialised.filter(sameKind) }
+    })
+}
+
+/** Thiết bị đã về (hoặc có thiết bị thay thế) chờ lắp lại trong buổi sửa đang làm */
+export function returnableItems(v: VisitLike, receipts: PickupReceiptView[]) {
+  if (!startedRepair(v)) return []
+  return receipts
+    .filter((r) => r.status === 'CONFIRMED')
+    .flatMap((r) =>
+      r.items
+        .filter(
+          (i) =>
+            i.status === 'UNDER_REPAIR' &&
+            (i.repairOutcome === 'REPAIRED' || i.repairOutcome === 'REPLACED_BY_MANUFACTURER'),
+        )
+        .map((item) => ({ receipt: r, item })),
+    )
+}
+
+// Kỹ thuật viên lập phiếu nhận
+
+export type PickupDeviceDraft = {
+  itemId: string
+  assetId: string
+  physicalCondition: string
+  reportedFault: string
+  devicePhoto: File | null
+  labelPhoto: File | null
+}
+
+export type PickupDraft = {
+  destinationType: string
+  destinationName: string
+  /** Ngày dự kiến trả (YYYY-MM-DD), để trống được */
+  expectedReturnDate: string
+  notes: string
+  acknowledged: boolean
+  devices: PickupDeviceDraft[]
+}
+
+export type PickupErrors = Partial<
+  Record<'destinationType' | 'destinationName' | 'devices' | 'acknowledged', string>
+> & {
+  device?: Record<number, string>
+}
+
+export function pickupErrors(d: PickupDraft): PickupErrors {
+  const errors: PickupErrors = {}
+  if (!DESTINATIONS[d.destinationType]) errors.destinationType = 'Chọn nơi gửi sửa.'
+  const name = d.destinationName.trim()
+  if (!name) errors.destinationName = 'Ghi tên hãng, trung tâm hoặc xưởng.'
+  else if (name.length > DESTINATION_NAME_MAX) errors.destinationName = `Tối đa ${DESTINATION_NAME_MAX} ký tự.`
+  if (d.devices.length === 0) errors.devices = 'Chọn ít nhất một thiết bị mang đi.'
+  else if (d.devices.length > PICKUP_MAX_ITEMS) errors.devices = `Một phiếu tối đa ${PICKUP_MAX_ITEMS} thiết bị.`
+  else if (new Set(d.devices.map((x) => x.assetId)).size !== d.devices.length)
+    errors.devices = 'Một thiết bị được chọn hai lần.'
+  const device: Record<number, string> = {}
+  d.devices.forEach((x, i) => {
+    if (!x.assetId) device[i] = 'Chọn thiết bị.'
+    else if (!x.physicalCondition.trim() || x.physicalCondition.trim().length > CONDITION_MAX)
+      device[i] = `Ghi tình trạng bên ngoài (tối đa ${CONDITION_MAX} ký tự).`
+    else if (!x.reportedFault.trim() || x.reportedFault.trim().length > FAULT_MAX)
+      device[i] = `Ghi lỗi (tối đa ${FAULT_MAX} ký tự).`
+    else if (!x.devicePhoto || !x.labelPhoto) device[i] = 'Cần ảnh thiết bị và ảnh tem serial.'
+  })
+  if (Object.keys(device).length > 0) errors.device = device
+  if (!d.acknowledged) errors.acknowledged = 'Xác nhận bạn nhận các thiết bị trong phiếu.'
+  return errors
+}
+
+/** Thân lệnh lập phiếu; `photoIds[i]` là [ảnh thiết bị, ảnh tem] đã tải lên của thiết bị thứ i */
+export function pickupBody(
+  d: PickupDraft,
+  photoIds: [string, string][],
+  toTimestamp: (date: string) => string,
+): CreatePickupRequest {
+  return {
+    destinationType: d.destinationType,
+    destinationName: d.destinationName.trim(),
+    expectedReturnAt: d.expectedReturnDate ? toTimestamp(d.expectedReturnDate) : null,
+    notes: d.notes.trim() || null,
+    technicianAcknowledged: d.acknowledged,
+    items: d.devices.map((x, i) => {
+      const ids = photoIds[i]
+      if (!ids) throw new Error(`Missing photos of device ${i}`)
+      return {
+        assetId: x.assetId,
+        serviceItemId: x.itemId,
+        physicalCondition: x.physicalCondition.trim(),
+        reportedFault: x.reportedFault.trim(),
+        equipmentPhotoFileId: ids[0],
+        serialLabelPhotoFileId: ids[1],
+      }
+    }),
+  }
+}
+
+// Kỹ thuật viên lắp lại, tách thiết bị khỏi lô
+
+export type SerialPhotosDraft = { serial: string; devicePhoto: File | null; labelPhoto: File | null; note: string }
+
+export function serialPhotosError(d: SerialPhotosDraft, noteMax = RETURN_NOTE_MAX): string | null {
+  const serial = d.serial.trim()
+  if (!serial) return 'Gõ serial đọc trên tem của thiết bị.'
+  if (serial.length > SERIAL_MAX) return `Serial tối đa ${SERIAL_MAX} ký tự.`
+  if (!d.devicePhoto || !d.labelPhoto) return 'Cần ảnh thiết bị và ảnh tem serial.'
+  if (d.note.trim().length > noteMax) return `Ghi chú tối đa ${noteMax} ký tự.`
+  return null
+}
+
+export const returnBody = (d: SerialPhotosDraft, photoIds: [string, string]): ReturnVerificationRequest => ({
+  returnedSerialNumber: d.serial.trim(),
+  returnPhotoFileId: photoIds[0],
+  serialLabelPhotoFileId: photoIds[1],
+  note: d.note.trim() || null,
+})
+
+// Quản lý theo dõi, ghi kết quả, duyệt thiết bị thay thế
+
+export const canTrack = (r: PickupReceiptView) =>
+  r.status === 'CONFIRMED' && r.items.some((i) => i.status === 'UNDER_REPAIR')
+
+export const canRecordOutcome = (r: PickupReceiptView, i: PickupItemView) =>
+  r.status === 'CONFIRMED' && i.status === 'UNDER_REPAIR' && !i.replacement && i.repairOutcome === null
+
+export const canApproveReplacement = (r: PickupReceiptView, i: PickupItemView) =>
+  r.status === 'CONFIRMED' &&
+  i.status === 'UNDER_REPAIR' &&
+  !i.replacement &&
+  isWarrantyCoverage(i.coverage) &&
+  (i.repairOutcome === null || i.repairOutcome === 'NOT_REPAIRED')
+
+/** Ngày giờ trong khoảng từ lúc nhận tới bây giờ (giờ về công ty), null là hợp lệ khi để trống */
+export function receivedBackError(at: string | null, pickedUpAt: string, now = Date.now()): string | null {
+  if (!at) return null
+  const t = new Date(at).getTime()
+  if (Number.isNaN(t)) return 'Ngày không hợp lệ.'
+  if (t > now) return 'Ngày nhận về chưa tới.'
+  if (t < new Date(pickedUpAt).getTime()) return 'Ngày nhận về trước ngày mang đi.'
+  return null
+}
+
+export function trackingError(reference: string, expectedReturnAt: string | null, pickedUpAt: string): string | null {
+  if (reference.trim().length > TRACKING_REF_MAX) return `Số theo dõi tối đa ${TRACKING_REF_MAX} ký tự.`
+  if (expectedReturnAt && new Date(expectedReturnAt).getTime() <= new Date(pickedUpAt).getTime())
+    return 'Ngày dự kiến trả phải sau ngày mang đi.'
+  return null
+}
+
+export type FailedDraft = { note: string; disposition: string; evidence: File | null }
+
+export function failedError(d: FailedDraft): string | null {
+  if (!d.evidence) return 'Đính kèm giấy của hãng hoặc xưởng xác nhận không sửa được.'
+  if (!d.disposition.trim()) return 'Ghi thiết bị cũ đang ở đâu (vd. hãng giữ theo phiếu RMA).'
+  if (d.disposition.trim().length > DISPOSITION_MAX) return `Nơi giữ thiết bị cũ tối đa ${DISPOSITION_MAX} ký tự.`
+  if (d.note.trim().length > OUTCOME_NOTE_MAX) return `Ghi chú tối đa ${OUTCOME_NOTE_MAX} ký tự.`
+  return null
+}
+
+export const failedBody = (d: FailedDraft, evidenceFileId: string): OffSiteOutcomeRequest => ({
+  repairOutcome: 'NOT_REPAIRED',
+  note: d.note.trim() || null,
+  evidenceFileId,
+  originalDisposition: d.disposition.trim(),
+})
+
+export type ReplacementDraft = {
+  manufacturer: string
+  model: string
+  serialNumber: string
+  specifications: string
+  reason: string
+  evidence: File | null
+}
+
+export type ReplacementErrors = Partial<Record<keyof ReplacementDraft, string>>
+
+export function replacementErrors(
+  d: ReplacementDraft,
+  original: Pick<PickupItemView, 'manufacturer' | 'originalSerialNumber'>,
+) {
+  const errors: ReplacementErrors = {}
+  const required = (key: 'manufacturer' | 'model' | 'serialNumber', max: number) => {
+    const value = d[key].trim()
+    if (!value) errors[key] = 'Bắt buộc.'
+    else if (value.length > max) errors[key] = `Tối đa ${max} ký tự.`
+  }
+  required('manufacturer', REPLACEMENT_NAME_MAX)
+  required('model', REPLACEMENT_NAME_MAX)
+  required('serialNumber', SERIAL_MAX)
+  if (
+    !errors.serialNumber &&
+    !errors.manufacturer &&
+    d.manufacturer.trim().toUpperCase() === original.manufacturer.trim().toUpperCase() &&
+    d.serialNumber.trim().toUpperCase() === original.originalSerialNumber.trim().toUpperCase()
+  )
+    errors.serialNumber = 'Trùng serial thiết bị cũ. Thiết bị cũ sửa được thì ghi Đã sửa xong.'
+  if (!d.specifications.trim()) errors.specifications = 'Ghi thông số chính của thiết bị thay thế.'
+  else if (d.specifications.trim().length > REPLACEMENT_SPEC_MAX)
+    errors.specifications = `Tối đa ${REPLACEMENT_SPEC_MAX} ký tự.`
+  if (!d.reason.trim()) errors.reason = 'Ghi lý do hãng thay thiết bị.'
+  else if (d.reason.trim().length > REPLACEMENT_REASON_MAX) errors.reason = `Tối đa ${REPLACEMENT_REASON_MAX} ký tự.`
+  if (!d.evidence) errors.evidence = 'Đính kèm giấy thay thế của hãng.'
+  return errors
+}
+
+export const replacementBody = (d: ReplacementDraft, evidenceFileId: string): ReplacementApprovalRequest => ({
+  manufacturer: d.manufacturer.trim(),
+  model: d.model.trim(),
+  serialNumber: d.serialNumber.trim(),
+  specifications: d.specifications.trim(),
+  reason: d.reason.trim(),
+  evidenceFileId,
+})
+
+/** Việc của quản lý với thiết bị mang đi, theo thứ tự cần làm trước */
+export function managerPickupTodo(receipts: PickupReceiptView[]): 'replacement' | 'outcome' | 'acknowledge' | null {
+  const live = receipts.filter((r) => r.status !== 'CANCELLED')
+  if (live.some((r) => r.items.some((i) => i.replacementBlocker === 'AWAITING_REPLACEMENT_DEVICE')))
+    return 'replacement'
+  if (live.some((r) => r.items.some((i) => canRecordOutcome(r, i)))) return 'outcome'
+  if (live.some((r) => r.status === 'PENDING_ACKNOWLEDGEMENT')) return 'acknowledge'
+  return null
+}

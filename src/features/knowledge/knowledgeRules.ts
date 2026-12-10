@@ -51,10 +51,21 @@ export function hasOpenJob(jobs: IngestionJobView[] | null, versionId: string) {
   return (jobs ?? []).some((j) => j.versionId === versionId && OPEN_JOB.has(j.status))
 }
 
+/** Đang công bố theo cách phân loại cũ: chatbot chưa dùng tới khi quản trị duyệt chia sẻ hoặc gỡ công bố */
+export const isPendingShareReview = (d: Pick<KnowledgeDocumentView, 'status' | 'sharedVisibility'>) =>
+  d.status === 'PUBLISHED' && d.sharedVisibility?.status === 'PENDING_REVIEW'
+
+/** Duyệt chia sẻ lại đúng bản đang công bố của tài liệu chờ duyệt (backend giữ trạng thái, ghi thêm một lượt duyệt) */
+export const canReconfirmVersion = (d: KnowledgeDocumentView, v: KnowledgeVersionView) =>
+  isPendingShareReview(d) && v.status === 'PUBLISHED' && v.versionId === d.publishedVersionId
+
 /** Backend chỉ công bố phiên bản đã nạp xong (READY_FOR_REVIEW) hoặc từng gỡ công bố (WITHDRAWN) */
 export function canPublishVersion(d: KnowledgeDocumentView, v: KnowledgeVersionView) {
   return !isArchived(d) && (v.status === 'READY_FOR_REVIEW' || v.status === 'WITHDRAWN')
 }
+
+/** Ghi chú khi duyệt chia sẻ, tối đa 1000 ký tự như backend */
+export const PUBLISH_NOTE_MAX = 1000
 
 /** Nạp lại khi không có lượt nạp nào đang chờ của phiên bản đó */
 export function canReindexVersion(d: KnowledgeDocumentView, v: KnowledgeVersionView) {
@@ -72,4 +83,27 @@ export function needsPolling(d: KnowledgeDocumentView) {
     d.status === 'REGISTERED' ||
     d.status === 'PROCESSING'
   )
+}
+
+/** Câu quản trị phải đọc và tick trước khi công bố, giống câu backend trả kèm lỗi RAG_PUBLISH_CONFIRMATION_REQUIRED */
+export const KNOWLEDGE_SHARE_CONFIRMATION =
+  'Khi xuất bản, nội dung phiên bản này và các trích đoạn mà trợ lý AI trích dẫn sẽ được MỌI người dùng đã đăng nhập (Khách hàng, Kỹ thuật viên, Kinh doanh, Quản lý, Quản trị) đọc được qua chatbot. Không xuất bản tài liệu nội bộ hoặc có dữ liệu nhạy cảm.'
+
+/** Câu cảnh báo trong hộp công bố: câu backend gửi kèm lỗi 400 nếu có, không thì câu chuẩn */
+export function shareConfirmationText(error: unknown) {
+  const text = (error as { details?: { confirmation?: unknown } } | null)?.details?.confirmation
+  return typeof text === 'string' && text.trim() ? text : KNOWLEDGE_SHARE_CONFIRMATION
+}
+
+/** Body công bố; chỉ dựng được khi quản trị đã tự tick xác nhận */
+export function publishBody(
+  d: Pick<KnowledgeDocumentView, 'revision'>,
+  versionId: string,
+  confirmed: boolean,
+  note: string,
+) {
+  if (!confirmed) return null
+  const trimmed = note.trim()
+  if (trimmed.length > PUBLISH_NOTE_MAX) return null
+  return { versionId, revision: d.revision, confirmSharedVisibility: true as const, note: trimmed || null }
 }

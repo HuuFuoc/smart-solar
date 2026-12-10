@@ -21,6 +21,7 @@ import type {
   SubscriptionView,
   WarrantyView,
 } from '@/types/res/customerAfterSalesRes'
+import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import { get, post } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
@@ -170,4 +171,9 @@ export function listNotifications() {
 /** Đánh dấu đã đọc (lưu `readAt` trên server nên mọi máy cùng thấy); gọi lại lần nữa giữ giờ đọc đầu tiên */
 export function markNotificationRead(notificationId: string) {
   return post<NotificationView>(api.notificationRead(notificationId))
+}
+
+/** Khách xác nhận đã giao các thiết bị ghi trong phiếu cho kỹ thuật viên mang đi sửa */
+export function acknowledgePickup(receiptId: string, note: string | null) {
+  return post<PickupReceiptView>(api.acknowledgePickup(receiptId), { note })
 }

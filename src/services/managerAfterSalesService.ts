@@ -6,9 +6,13 @@ import type {
   DecisionRequest,
   DisputeReviewRequest,
   DuplicateRequest,
+  OffSiteOutcomeRequest,
+  OffSiteTrackingRequest,
+  ReplacementApprovalRequest,
   ScheduleVisitRequest,
   StopWorkRequest,
 } from '@/types/req/managerAfterSalesReq'
+import type { EquipmentPage, EquipmentRecordView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type { AfterSalesReasonRequest } from '@/types/req/customerAfterSalesReq'
 import type {
   InstalledAssetView,
@@ -131,4 +135,36 @@ export function listBundledPackages({ status, page, pageSize }: BundledPackageQu
  */
 export function reconcileBundledPackage(commitmentId: string) {
   return post<BundledPackageView>(api.reconcileBundledPackage(commitmentId))
+}
+
+/** Số theo dõi của hãng / xưởng và ngày dự kiến trả; gửi kèm revision của phiếu */
+export function updatePickupTracking(receiptId: string, body: OffSiteTrackingRequest) {
+  return put<PickupReceiptView>(api.pickupTracking(receiptId), body)
+}
+
+/** REPAIRED: thiết bị đã về, chờ lắp lại. NOT_REPAIRED: kèm tài liệu của hãng / xưởng và nơi giữ thiết bị cũ, tự chuyển sang thay thế */
+export function recordPickupOutcome(pickupItemId: string, body: OffSiteOutcomeRequest) {
+  return post<PickupReceiptView>(api.pickupOutcome(pickupItemId), body)
+}
+
+/** Duyệt thiết bị thay thế (chỉ hạng mục bảo hành), kèm tài liệu của hãng */
+export function approvePickupReplacement(pickupItemId: string, body: ReplacementApprovalRequest) {
+  return post<PickupReceiptView>(api.pickupReplacement(pickupItemId), body)
+}
+
+// shortcut: đọc tối đa 10 trang (1000 thiết bị), công trình lớn hơn thì cần tìm theo serial
+const EQUIPMENT_PAGE_SIZE = 100
+const EQUIPMENT_MAX_PAGES = 10
+
+/** Mọi thiết bị của công trình của yêu cầu, kèm hạn bảo hành và trạng thái đang mang đi sửa */
+export async function listRequestEquipment(requestId: string) {
+  const rows: EquipmentRecordView[] = []
+  for (let page = 1; page <= EQUIPMENT_MAX_PAGES; page++) {
+    const result = await get<EquipmentPage>(ENDPOINTS.staffEquipment, {
+      params: { requestId, page, pageSize: EQUIPMENT_PAGE_SIZE },
+    })
+    rows.push(...result.items)
+    if (page >= result.totalPages) break
+  }
+  return rows
 }

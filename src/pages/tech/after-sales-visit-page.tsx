@@ -37,17 +37,22 @@ import { CompletionConfirmation, ServiceQuotationsOnSite } from '@/features/afte
 import { InspectionReportForm, WorkReportForm } from '@/features/after-sales/VisitReportForms'
 import { OnSiteWaitPanel } from '@/features/after-sales/OnSiteWaitPanel'
 import { SupplementaryItemDialog } from '@/features/after-sales/SupplementaryItemDialog'
+import { DeviceCheckPanel } from '@/features/after-sales/DeviceCheckPanel'
+import { TechPickupPanel } from '@/features/after-sales/TechPickupPanel'
+import { offSiteItemIds, onSite, pickupAwaitingCustomer, returnableItems } from '@/features/after-sales/pickupRules'
 import { addressMapUrl } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatAppointment } from '@/features/scheduling/schedulingDisplay'
 import {
   useAbsenceMutation,
   useMyVisitQuery,
+  usePickupReceiptsQuery,
   useRespondVisitMutation,
   useStartVisitMutation,
 } from '@/hooks/useTechnicianAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import { getEvidenceUrl } from '@/services/technicianAfterSalesService'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
+import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
 const minutesBetween = (startsAt: string, endsAt: string) =>
   Math.max(0, Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000))
@@ -73,7 +78,7 @@ function trackerSteps(v: TechnicianVisitView): TrackerStep[] {
 }
 
 // Đỏ khi kỹ thuật viên phải làm ngay, xanh lá khi đã ổn
-function nextStep(v: TechnicianVisitView): TrackerNext {
+function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): TrackerNext {
   if (awaitsAnswer(v))
     return {
       tone: 'danger',
@@ -96,6 +101,20 @@ function nextStep(v: TechnicianVisitView): TrackerNext {
       title: 'Đang chờ tại công trình để sửa luôn',
       body: 'Quản lý duyệt hết hạng mục và khách trả phần phải trả thì bấm Sửa luôn. Không chờ được nữa thì kết thúc buổi chờ.',
       action: { label: 'Xem điều kiện', icon: 'visibility', target: 'visit-onsite' },
+    }
+  if (returnableItems(v, receipts).length > 0)
+    return {
+      tone: 'danger',
+      title: 'Lắp lại thiết bị đã sửa xong',
+      body: 'Gõ đúng serial trên tem và chụp ảnh khi lắp.',
+      action: { label: 'Xem thiết bị', icon: 'build', target: 'visit-pickups' },
+    }
+  if (pickupAwaitingCustomer(receipts, v.visitId))
+    return {
+      tone: 'info',
+      title: 'Chờ khách xác nhận phiếu nhận thiết bị',
+      body: 'Khách xác nhận trên điện thoại hoặc web của họ, rồi bạn gửi báo cáo.',
+      action: { label: 'Xem phiếu', icon: 'local_shipping', target: 'visit-pickups' },
     }
   // Buổi đã có ảnh (kể cả ảnh chụp lúc kiểm tra rồi sửa luôn) thì chỉ còn gửi báo cáo
   if (v.status === 'IN_PROGRESS' && v.evidence.length > 0)
@@ -200,6 +219,8 @@ function ActionPanel({
 export function TechAfterSalesVisitPage() {
   const { id } = useParams()
   const query = useMyVisitQuery(id)
+  const pickups = usePickupReceiptsQuery(id)
+  const receipts = pickups.data ?? []
   const respond = useRespondVisitMutation()
   const absence = useAbsenceMutation()
   const [dialog, setDialog] = useState<'decline' | 'absent' | 'supplementary' | 'quote' | null>(null)
@@ -210,7 +231,7 @@ export function TechAfterSalesVisitPage() {
     <QueryBoundary query={query}>
       {(v) => {
         const status = technicianVisitMeta(v)
-        const next = nextStep(v)
+        const next = nextStep(v, receipts)
         const map = v.siteAddress ? addressMapUrl(v.siteAddress) : null
         return (
           <>
@@ -278,6 +299,16 @@ export function TechAfterSalesVisitPage() {
                     </div>
                   )}
 
+                  <div className="sv-card empty:hidden">
+                    <TechPickupPanel visit={v} receipts={receipts} />
+                  </div>
+
+                  {onSite(v) && (
+                    <div className="sv-card">
+                      <DeviceCheckPanel visit={v} />
+                    </div>
+                  )}
+
                   {canReportInspection(v) && (
                     <div className="sv-card">
                       <Panel>
@@ -294,7 +325,11 @@ export function TechAfterSalesVisitPage() {
                       <Panel>
                         <PanelHeader title={<BlockTitle icon="description">Báo cáo công việc</BlockTitle>} />
                         <PanelBody>
-                          <WorkReportForm visit={v} />
+                          <WorkReportForm
+                            visit={v}
+                            offSite={offSiteItemIds(receipts)}
+                            blocked={pickupAwaitingCustomer(receipts, v.visitId)}
+                          />
                         </PanelBody>
                       </Panel>
                     </div>

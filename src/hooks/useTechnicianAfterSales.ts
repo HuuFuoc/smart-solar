@@ -12,7 +12,10 @@ import type {
   WorkReportRequest,
 } from '@/types/req/technicianAfterSalesReq'
 import type { ServiceQuotationPaymentView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
+import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@/types/res/equipmentPickupRes'
 import { serviceQuotationPollMs } from '@/features/after-sales/technicianVisitRules'
+import { pickupBody, returnBody, type PickupDraft, type SerialPhotosDraft } from '@/features/after-sales/pickupRules'
+import { vnTimestamp } from '@/features/scheduling/schedulingDisplay'
 
 // Buổi hẹn bảo hành, sửa chữa, bảo trì của kỹ thuật viên. Thao tác xong (kể cả lỗi) thì tải lại từ server
 
@@ -22,6 +25,7 @@ export const technicianAfterSalesKeys = {
   visit: (visitId: string) => [...technicianAfterSalesKeys.visits(), visitId] as const,
   quotationPayment: (quotationId: string) =>
     [...technicianAfterSalesKeys.all, 'quotation-payment', quotationId] as const,
+  pickups: (visitId: string) => [...technicianAfterSalesKeys.all, 'pickups', visitId] as const,
 }
 
 /** `enabled`: menu chỉ gọi khi đã chắc là kỹ thuật viên */
@@ -168,4 +172,74 @@ export function useConfirmCompletionOnSiteMutation() {
       )
       .then((evidenceFileIds) => visitService.confirmCompletionOnSite(requestId, { note, evidenceFileIds })),
   )
+}
+
+/** Phiếu chờ khách xác nhận thì hỏi lại để thấy ngay khi khách bấm xác nhận trên máy của họ */
+export function usePickupReceiptsQuery(visitId: string | undefined) {
+  return useQuery<PickupReceiptView[], ApiError>({
+    queryKey: technicianAfterSalesKeys.pickups(visitId ?? ''),
+    queryFn: () => visitService.listPickupReceipts(visitId!),
+    refetchInterval: (query) =>
+      query.state.data?.some((r) => r.status === 'PENDING_ACKNOWLEDGEMENT') ? WAITING_REFRESH_MS : false,
+    enabled: Boolean(visitId),
+  })
+}
+
+// Ảnh tải lần lượt: lệnh ghi tệp bị giới hạn số lần mỗi phút
+async function uploadPair(first: File, second: File): Promise<[string, string]> {
+  const a = await uploadFile(first, 'SERVICE_EVIDENCE')
+  const b = await uploadFile(second, 'SERVICE_EVIDENCE')
+  return [a.fileId, b.fileId]
+}
+
+async function uploadPairs(pairs: [File, File][]) {
+  const ids: [string, string][] = []
+  for (const [first, second] of pairs) ids.push(await uploadPair(first, second))
+  return ids
+}
+
+export function useCreatePickupMutation() {
+  return useOnSiteWrite(async ({ visitId, draft }: { visitId: string; draft: PickupDraft }) => {
+    const ids = await uploadPairs(draft.devices.map((d) => [d.devicePhoto!, d.labelPhoto!]))
+    return visitService.createPickup(
+      visitId,
+      pickupBody(draft, ids, (date) => vnTimestamp(date, '17:00')),
+    )
+  })
+}
+
+export function useCancelPickupMutation() {
+  return useOnSiteWrite(({ visitId, receiptId, reason }: { visitId: string; receiptId: string; reason: string }) =>
+    visitService.cancelPickup(visitId, receiptId, reason),
+  )
+}
+
+export function useReturnPickupItemMutation() {
+  return useOnSiteWrite(
+    async ({ visitId, pickupItemId, draft }: { visitId: string; pickupItemId: string; draft: SerialPhotosDraft }) => {
+      const ids = await uploadPair(draft.devicePhoto!, draft.labelPhoto!)
+      return visitService.returnPickupItem(visitId, pickupItemId, returnBody(draft, ids))
+    },
+  )
+}
+
+export function useIdentifyDeviceMutation() {
+  return useOnSiteWrite<{ visitId: string; lotAssetId: string; draft: SerialPhotosDraft }, IdentifiedDeviceView>(
+    async ({ visitId, lotAssetId, draft }) => {
+      const [device, label] = await uploadPair(draft.devicePhoto!, draft.labelPhoto!)
+      return visitService.identifyDevice(visitId, {
+        lotAssetId,
+        serialNumber: draft.serial.trim(),
+        devicePhotoFileId: device,
+        serialLabelPhotoFileId: label,
+      })
+    },
+  )
+}
+
+/** Chỉ đọc nhưng backend ghi vào lịch sử khi serial không khớp, nên là mutation (không tự gọi lại) */
+export function useCheckSerialMutation() {
+  return useMutation<SerialCheckView, ApiError, { visitId: string; serialNumber: string }>({
+    mutationFn: ({ visitId, serialNumber }) => visitService.checkSerial(visitId, { serialNumber, manufacturer: null }),
+  })
 }

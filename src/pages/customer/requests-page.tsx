@@ -3,6 +3,7 @@ import { Badge } from '@/components/common/ui/badge'
 import { ButtonLink } from '@/components/common/ui/button'
 import { FilterChips, type Chip } from '@/components/common/ui/chips'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { EmptyState, Skeleton } from '@/components/common/ui/states'
 import { StatusTableSection } from '@/components/common/ui/status-tables'
@@ -201,7 +202,9 @@ export function CustomerRequestsPage() {
                   emptyText={s.empty}
                   defaultOpen={!s.closed}
                 >
-                  <RequestTable rows={s.rows} showStatus={!s.single} />
+                  <PagedList key={activeTab} items={s.rows} noun="yêu cầu" keepScroll>
+                    {(pageRows) => <RequestTable rows={pageRows} showStatus={!s.single} />}
+                  </PagedList>
                 </StatusTableSection>
               ))}
             </div>

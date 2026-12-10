@@ -27,6 +27,7 @@ import {
   useAskChatMutation,
   useChatAdvisors,
   useChatNotices,
+  useChatReasons,
   useChatSessionQuery,
   useChatSessionsQuery,
 } from '@/hooks/useChat'
@@ -162,6 +163,7 @@ function ChatPanel({
   const detail = useChatSessionQuery(sessionId)
   const notices = useChatNotices()
   const advisors = useChatAdvisors()
+  const reasons = useChatReasons()
   const ask = useAskChatMutation()
   const [advisorForm, setAdvisorForm] = useState(EMPTY_ADVISOR)
   const [view, setView] = useState<'chat' | 'history'>('chat')
@@ -255,6 +257,8 @@ function ChatPanel({
     onBlockChange(null)
     // Số liệu tư vấn gửi kèm câu này rồi xoá; các câu sau backend tự dùng lại số liệu đã nói trong phiên
     const advisor = advisorBody(advisorForm)
+    // Câu đã gửi hiện ngay trong cuộc trò chuyện nên ô hỏi trống để gõ câu sau; gửi lỗi thì trả câu về ô
+    setDraft('')
     submit(advisor ? { ...body, advisor } : body, attempt, 0)
   }
 
@@ -264,7 +268,6 @@ function ChatPanel({
       onSuccess: (answer) => {
         setRetrying(false)
         attemptRef.current = null
-        setDraft((current) => (current.trim() === attempt.text ? '' : current))
         if (body.advisor) setAdvisorForm(EMPTY_ADVISOR)
         // Người dùng đã chuyển sang cuộc khác trong lúc chờ thì không kéo họ về
         if (attempt.sessionId === null && viewRef.current === null) onSessionChange(answer.sessionId)
@@ -282,6 +285,7 @@ function ChatPanel({
           return
         }
         setRetrying(false)
+        setDraft((current) => (current.trim() === '' ? attempt.text : current))
         setMessageMax((current) => messageMaxAfter(error, current))
         const now = Date.now()
         const limit = chatBlockOf(error, now)
@@ -358,6 +362,7 @@ function ChatPanel({
               detail={detail}
               notices={notices}
               advisors={advisors}
+              reasons={reasons}
               documentHref={isAdmin ? (id) => withId(ROUTES.admin.knowledgeDocument, id) : undefined}
               pendingQuestion={pendingHere ? (ask.variables?.message ?? '') : null}
               onOpenNew={openNew}

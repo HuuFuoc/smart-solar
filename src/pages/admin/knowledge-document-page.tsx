@@ -13,24 +13,28 @@ import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { UnavailableState } from '@/components/common/ui/states'
 import { usePageCrumb } from '@/components/layout/page-crumb'
-import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
+import { KnowledgePublishDialog } from '@/features/knowledge/KnowledgePublishDialog'
 import { KnowledgeUploadDialog } from '@/features/knowledge/KnowledgeUploadDialog'
 import {
   KNOWLEDGE_UNAVAILABLE,
-  audienceLabel,
+  approvalActionLabel,
   categoryLabel,
   documentStatusMeta,
   jobKindLabel,
   jobStatusMeta,
+  legacyAudienceLabel,
+  shareStatusMeta,
   versionStatusMeta,
 } from '@/features/knowledge/knowledgeDisplay'
 import {
   KNOWLEDGE_LIMITS,
   canPublishVersion,
+  canReconfirmVersion,
   canReindexVersion,
   canRetryJob,
   canUnpublish,
   isArchived,
+  isPendingShareReview,
   needsPolling,
   parseTags,
   tagsError,
@@ -40,10 +44,8 @@ import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import {
   useArchiveKnowledgeMutation,
   useKnowledgeDocumentQuery,
-  usePublishKnowledgeVersionMutation,
   useReindexKnowledgeVersionMutation,
   useRetryKnowledgeJobMutation,
-  useSetKnowledgeAudienceMutation,
   useUnpublishKnowledgeMutation,
   useUpdateKnowledgeMetadataMutation,
 } from '@/hooks/useKnowledgeDocuments'
@@ -60,9 +62,10 @@ import type { KnowledgeDocumentView, KnowledgeVersionView } from '@/types/res/kn
 
 // Một tài liệu của kho tri thức: phiên bản, lượt nạp chạy nền, công bố / gỡ / lưu trữ.
 // Nạp lại và chạy lại trả 202 nghĩa là đã xếp lượt, không phải đã xong: trang tự hỏi lại 15 giây một lần khi còn việc chạy nền.
-// Công bố, gỡ, lưu trữ, sửa thông tin gửi revision đang xem; lệch thì tải lại, không tự gửi lại
+// Công bố, gỡ, lưu trữ, sửa thông tin gửi revision đang xem; lệch thì tải lại, không tự gửi lại.
+// Tài liệu công bố cho mọi tài khoản đã đăng nhập; tài liệu công bố theo cách phân loại cũ chờ quản trị duyệt chia sẻ hoặc gỡ
 
-type Confirm = { kind: 'publish'; version: KnowledgeVersionView } | { kind: 'unpublish' } | { kind: 'archive' }
+type Confirm = { kind: 'unpublish' } | { kind: 'archive' }
 
 function MetadataDialog({
   document: d,
@@ -158,15 +161,12 @@ function MetadataDialog({
 
 function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
   const navigate = useNavigate()
-  const publish = usePublishKnowledgeVersionMutation()
   const unpublish = useUnpublishKnowledgeMutation()
   const archive = useArchiveKnowledgeMutation()
   const reindex = useReindexKnowledgeVersionMutation()
   const retry = useRetryKnowledgeJobMutation()
-  const setAudience = useSetKnowledgeAudienceMutation()
   const [editing, setEditing] = useState(false)
-  const [changingAudience, setChangingAudience] = useState(false)
-  const nextAudience = d.audience === 'CUSTOMER' ? 'INTERNAL' : 'CUSTOMER'
+  const [publishing, setPublishing] = useState<KnowledgeVersionView | null>(null)
   const [adding, setAdding] = useState(false)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
@@ -177,7 +177,10 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
   const versions = [...(d.versions ?? [])].sort((a, b) => b.versionNumber - a.versionNumber)
   const jobs = [...(d.jobs ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const versionNumber = (versionId: string) => d.versions?.find((v) => v.versionId === versionId)?.versionNumber
-  const confirmBusy = publish.isPending || unpublish.isPending || archive.isPending
+  const confirmBusy = unpublish.isPending || archive.isPending
+  const pendingReview = isPendingShareReview(d)
+  const share = d.sharedVisibility ? shareStatusMeta(d.sharedVisibility.status) : null
+  const approvals = [...(d.publicationApprovals ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   async function run(key: string, action: () => Promise<unknown>, success: string, limited = false) {
     setBusyKey(key)
@@ -196,17 +199,7 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
 
   async function confirmAction() {
     if (!confirm || confirmBusy) return
-    if (confirm.kind === 'publish') {
-      await run(
-        'confirm',
-        () =>
-          publish.mutateAsync({
-            id: d.documentId,
-            body: { versionId: confirm.version.versionId, revision: d.revision },
-          }),
-        `Đã công bố phiên bản ${confirm.version.versionNumber}. Chatbot dùng bản này từ bây giờ.`,
-      )
-    } else if (confirm.kind === 'unpublish') {
+    if (confirm.kind === 'unpublish') {
       await run(
         'confirm',
         () => unpublish.mutateAsync({ id: d.documentId, revision: d.revision }),
@@ -230,7 +223,7 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
           <>
             <Badge tone={status.tone}>{status.label}</Badge>
             <span>{categoryLabel(d.category)}</span>
-            <span>Đọc: {audienceLabel(d.audience)}</span>
+            {share && <Badge tone={share.tone}>{share.label}</Badge>}
           </>
         }
         title={d.title}
@@ -243,9 +236,6 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
               </Button>
               <Button variant="soft" icon="upload_file" onClick={() => setAdding(true)}>
                 Thêm phiên bản
-              </Button>
-              <Button variant="soft" icon="group" onClick={() => setChangingAudience(true)}>
-                Đổi đối tượng đọc
               </Button>
               {canUnpublish(d) && (
                 <Button variant="warn" icon="unpublished" onClick={() => setConfirm({ kind: 'unpublish' })}>
@@ -265,10 +255,10 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
           Đang có lượt nạp chạy nền. Trang tự cập nhật 15 giây một lần; phiên bản nạp xong mới công bố được.
         </Notice>
       )}
-      {d.legacyAudienceTag && !archived && (
-        <Notice tone="warn" className="mb-6">
-          Tài liệu còn thẻ audience:customer của cách phân loại cũ. Thẻ này không còn tác dụng: kiểm tra đối tượng đọc
-          và đổi nếu khách hàng cần đọc.
+      {pendingReview && (
+        <Notice tone="danger" className="mb-6">
+          Tài liệu công bố theo cách phân loại cũ ({legacyAudienceLabel(d.audience)}) nên trợ lý chưa dùng. Đọc lại nội
+          dung rồi bấm Duyệt chia sẻ ở bản đang công bố, hoặc Gỡ công bố nếu không chia sẻ được cho mọi vai trò.
         </Notice>
       )}
       {archived && (
@@ -310,7 +300,7 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
                     <Td label="Trạng thái">
                       <span className="inline-flex flex-wrap gap-2">
                         <Badge tone={meta.tone}>{meta.label}</Badge>
-                        {live && <Badge tone="accent">Chatbot đang dùng</Badge>}
+                        {live && !pendingReview && <Badge tone="accent">Chatbot đang dùng</Badge>}
                       </span>
                       {(v.failureReason || v.lastIngestError) && (
                         <p className="mt-1 max-w-[48ch] text-meta text-danger">
@@ -338,6 +328,7 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
                       Tải lên {formatMoment(v.createdAt)}
                       {v.ingestedAt && <p>Nạp xong {formatMoment(v.ingestedAt)}</p>}
                       {v.publishedAt && <p>Công bố {formatMoment(v.publishedAt)}</p>}
+                      {v.sharedScopeApprovedAt && <p>Duyệt chia sẻ {formatMoment(v.sharedScopeApprovedAt)}</p>}
                     </Td>
                     <Td label="Thao tác" className="text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
@@ -347,9 +338,20 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
                             variant="soft"
                             icon="publish"
                             disabled={confirmBusy}
-                            onClick={() => setConfirm({ kind: 'publish', version: v })}
+                            onClick={() => setPublishing(v)}
                           >
                             Công bố
+                          </Button>
+                        )}
+                        {canReconfirmVersion(d, v) && (
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            icon="verified"
+                            disabled={confirmBusy}
+                            onClick={() => setPublishing(v)}
+                          >
+                            Duyệt chia sẻ
                           </Button>
                         )}
                         {canReindexVersion(d, v) && (
@@ -378,6 +380,41 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
             </tbody>
           </Table>
         </Panel>
+
+        {approvals.length > 0 && (
+          <Panel>
+            <PanelHeader title={`Lượt duyệt chia sẻ (${approvals.length})`} />
+            <Table stack>
+              <thead>
+                <tr>
+                  <Th>Phiên bản</Th>
+                  <Th>Việc</Th>
+                  <Th>Ghi chú</Th>
+                  <Th>Thời gian</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {approvals.map((a) => (
+                  <Tr key={`${a.versionId}-${a.createdAt}`}>
+                    <Td label="Phiên bản" className="tnum">
+                      Bản {versionNumber(a.versionId) ?? '—'}
+                    </Td>
+                    <Td label="Việc">
+                      {approvalActionLabel(a.action)}
+                      <p className="text-meta text-fg-3">Phân loại cũ: {legacyAudienceLabel(a.legacyAudience)}</p>
+                    </Td>
+                    <Td label="Ghi chú" className="max-w-[48ch] text-meta break-words text-fg-2">
+                      {a.note ?? '—'}
+                    </Td>
+                    <Td label="Thời gian" className="tnum text-meta whitespace-nowrap text-fg-2">
+                      {formatMoment(a.createdAt)}
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </Panel>
+        )}
 
         <Panel>
           <PanelHeader title={`Lượt nạp (${jobs.length})`} />
@@ -461,37 +498,20 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
         onOpenChange={setEditing}
       />
       <KnowledgeUploadDialog open={adding} document={d} onOpenChange={setAdding} />
-      <ReasonDialog
-        open={changingAudience}
-        title={`Đổi sang: ${audienceLabel(nextAudience)}?`}
-        description={
-          nextAudience === 'CUSTOMER'
-            ? 'Chatbot dùng tài liệu này để trả lời cả khách hàng, có hiệu lực ngay.'
-            : 'Khách hàng thôi đọc được tài liệu này ngay, kể cả trong câu trả lời cũ.'
-        }
-        submitLabel="Đổi đối tượng đọc"
-        icon="group"
-        onSubmit={async (reason) => {
-          await setAudience.mutateAsync({ id: d.documentId, revision: d.revision, audience: nextAudience, reason })
-          toast.success(`Đã đổi đối tượng đọc: ${audienceLabel(nextAudience)}.`)
-        }}
-        onClose={() => setChangingAudience(false)}
-      />
+      {publishing && (
+        <KnowledgePublishDialog
+          key={publishing.versionId}
+          document={d}
+          version={publishing}
+          onClose={() => setPublishing(null)}
+        />
+      )}
       <ModalDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && setConfirm(null)}
         dismissible={!confirmBusy}
         aria-label="Xác nhận"
       >
-        {confirm?.kind === 'publish' && (
-          <>
-            <DialogTitle>Công bố bản {confirm.version.versionNumber}?</DialogTitle>
-            <p className="mt-2 text-body text-fg-2">
-              Chatbot dùng bản này để trả lời ngay sau khi công bố
-              {d.publishedVersionId ? '; bản đang công bố được thay ra cùng lúc.' : '.'}
-            </p>
-          </>
-        )}
         {confirm?.kind === 'unpublish' && (
           <>
             <DialogTitle>Gỡ công bố {d.title}?</DialogTitle>
@@ -514,18 +534,12 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
             Huỷ
           </Button>
           <Button
-            icon={confirm?.kind === 'publish' ? 'publish' : confirm?.kind === 'unpublish' ? 'unpublished' : 'archive'}
+            icon={confirm?.kind === 'unpublish' ? 'unpublished' : 'archive'}
             variant={confirm?.kind === 'archive' ? 'danger-solid' : confirm?.kind === 'unpublish' ? 'warn' : 'primary'}
             disabled={confirmBusy}
             onClick={() => void confirmAction()}
           >
-            {confirmBusy
-              ? 'Đang lưu…'
-              : confirm?.kind === 'publish'
-                ? 'Công bố'
-                : confirm?.kind === 'unpublish'
-                  ? 'Gỡ công bố'
-                  : 'Lưu trữ'}
+            {confirmBusy ? 'Đang lưu…' : confirm?.kind === 'unpublish' ? 'Gỡ công bố' : 'Lưu trữ'}
           </Button>
         </DialogFooter>
       </ModalDialog>

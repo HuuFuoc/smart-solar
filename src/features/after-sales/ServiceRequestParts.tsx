@@ -62,6 +62,9 @@ export function ServiceVisitList({ visits }: { visits: ServiceVisitView[] }) {
             {visit.companyRescheduleReason && (
               <p className="text-body text-fg-2">Lý do đổi lịch: {visit.companyRescheduleReason}</p>
             )}
+            {visit.afterHoursReason && (
+              <p className="text-body text-fg-2">Hẹn ngoài giờ làm: {visit.afterHoursReason}</p>
+            )}
             {visit.report && (
               <div className="pt-1">
                 <p className="tnum text-meta text-fg-3">Báo cáo lúc {formatMoment(visit.reportedAt)}</p>

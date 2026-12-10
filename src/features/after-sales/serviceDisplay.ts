@@ -16,6 +16,7 @@ import {
   VISIT_STATUSES,
 } from '@/common/afterSales'
 import type { Tone } from '@/components/common/ui/badge'
+import { hasEquipmentAway } from '@/features/after-sales/pickupRules'
 import type { TrackerStep } from '@/components/common/ui/progress-tracker'
 import { assetTypeLabel, formatDateOnly, formatWarrantyMonths } from '@/features/installations/installationDisplay'
 import { vnDate } from '@/features/scheduling/schedulingDisplay'
@@ -32,7 +33,27 @@ export const coverageLabel = (coverage: string) => ITEM_COVERAGES[coverage] ?? c
 export const outcomeLabel = (outcome: string) => SERVICE_OUTCOMES[outcome] ?? outcome
 export const salesTaskTypeLabel = (type: string) => SALES_TASK_TYPES[type] ?? type
 export const salesTaskStatusLabel = (status: string) => SALES_TASK_STATUSES[status] ?? status
-export const photoCaption = (caption: string | null) => (caption ? (SERVICE_PHOTO_CAPTIONS[caption] ?? caption) : null)
+// Chú thích backend tự ghi cho ảnh của phiếu nhận thiết bị (EquipmentPickupHandlers), có mã phiếu và serial
+const PHOTO_CAPTION_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^pickup (\S+): serial label (.+)$/, (m) => `Tem serial ${m[2]} lúc mang đi (phiếu ${m[1]})`],
+  [/^pickup (\S+): device (.+)$/, (m) => `Thiết bị ${m[2]} lúc mang đi (phiếu ${m[1]})`],
+  [/^return (\S+): serial label (.+)$/, (m) => `Tem serial ${m[2]} lúc lắp lại`],
+  [/^return (\S+): device (.+)$/, (m) => `Thiết bị ${m[2]} lúc lắp lại`],
+  [/^repair failed (\S+): (.+)$/, (m) => `Giấy xác nhận không sửa được thiết bị ${m[2]}`],
+  [/^manufacturer replacement (\S+): (\S+) \S+ (.+)$/, (m) => `Giấy thay thiết bị ${m[2]} bằng ${m[3]}`],
+  [/^identified device (.+): serial label$/, (m) => `Tem serial ${m[1]} khi tách khỏi lô`],
+  [/^identified device (.+)$/, (m) => `Thiết bị ${m[1]} khi tách khỏi lô`],
+]
+
+export function photoCaption(caption: string | null) {
+  if (!caption) return null
+  if (SERVICE_PHOTO_CAPTIONS[caption]) return SERVICE_PHOTO_CAPTIONS[caption]
+  for (const [pattern, text] of PHOTO_CAPTION_PATTERNS) {
+    const m = caption.match(pattern)
+    if (m) return text(m)
+  }
+  return caption
+}
 /** Việc của kinh doanh trên màn Bảo hành, sửa chữa: báo giá sửa chữa và báo giá bảo trì lẻ */
 export const isQuotationTask = (task: { taskType: string }) =>
   task.taskType === 'REPAIR_QUOTATION' || task.taskType === 'MAINTENANCE_QUOTATION'
@@ -164,10 +185,13 @@ export function visitToSchedule(request: ServiceRequestView): string | null {
   return null
 }
 
-/** Khách huỷ được trên mạng khi chưa bắt đầu làm và chưa có yêu cầu huỷ đang chờ (ServiceCustomerHandlers.CancelAsync) */
+/**
+ * Khách huỷ được trên mạng khi chưa bắt đầu làm, chưa có yêu cầu huỷ đang chờ và không còn thiết bị mang đi sửa
+ * (ServiceCustomerHandlers.CancelAsync)
+ */
 export function customerCanCancel(request: ServiceRequestView) {
   const started = ['IN_PROGRESS', 'PENDING_CUSTOMER_ACCEPTANCE', 'DISPUTED', 'REWORK_REQUIRED'].includes(request.status)
-  return !isFinalRequest(request.status) && !request.cancellationRequestedAt && !started
+  return !isFinalRequest(request.status) && !request.cancellationRequestedAt && !started && !hasEquipmentAway(request)
 }
 
 /** Buổi hẹn mới nhất có báo cáo, để khách đọc trước khi nghiệm thu */

@@ -6,6 +6,7 @@ import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { Segmented } from '@/components/common/ui/segmented'
 import { EmptyState, ErrorState, Skeleton } from '@/components/common/ui/states'
 import { packageKindLabel } from '@/features/after-sales/afterSalesDisplay'
@@ -126,13 +127,17 @@ export function AdminPackagesPage() {
           />
         ) : (
           <>
-            <PackageTable
-              items={items}
-              busyIds={pendingIds}
-              onEdit={(pkg) => setForm({ open: true, pkg })}
-              onStop={setStopping}
-              onReopen={(pkg) => void reopen(pkg)}
-            />
+            <PagedList key={kind} items={items} noun="gói">
+              {(pageRows) => (
+                <PackageTable
+                  items={pageRows}
+                  busyIds={pendingIds}
+                  onEdit={(pkg) => setForm({ open: true, pkg })}
+                  onStop={setStopping}
+                  onReopen={(pkg) => void reopen(pkg)}
+                />
+              )}
+            </PagedList>
             <p className="tnum mt-6 text-meta text-fg-2">
               {items.length} gói, {selling} gói đang bán
             </p>

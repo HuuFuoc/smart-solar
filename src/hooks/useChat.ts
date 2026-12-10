@@ -17,6 +17,8 @@ export const chatKeys = {
   notices: (userId: string) => [...chatKeys.all(userId), 'notices'] as const,
   /** Kết quả trợ lý cấu hình kèm câu trả lời (GET phiên không có), theo mã tin nhắn */
   advisors: (userId: string) => [...chatKeys.all(userId), 'advisors'] as const,
+  /** `insufficientReason` kèm câu trả lời không có nguồn (GET phiên không có), theo mã tin nhắn */
+  reasons: (userId: string) => [...chatKeys.all(userId), 'reasons'] as const,
 }
 
 // Như mặc định (4xx không thử lại), thêm 503: chức năng đang tắt hoặc dịch vụ trả lời đang lỗi thì gọi lại vẫn vậy
@@ -48,34 +50,29 @@ export function useChatSessionQuery(sessionId: string | null) {
   })
 }
 
-/** `notice` đã nhận trong lần dùng trang này, theo mã câu trả lời */
-export function useChatNotices() {
+/** Dữ liệu kèm câu trả lời chỉ nhận được lúc gửi, giữ trong bộ nhớ theo mã câu trả lời */
+function useAnswerMemory<T>(key: (userId: string) => readonly unknown[]) {
   const queryClient = useQueryClient()
   const userKey = useUserKey()
-  const queryKey = chatKeys.notices(userKey ?? '')
-  return useQuery<Record<string, string>>({
+  const queryKey = key(userKey ?? '')
+  return useQuery<Record<string, T>>({
     queryKey,
     // Chỉ là nơi giữ dữ liệu trong bộ nhớ: lỡ bị tải lại thì giữ nguyên, không bao giờ gọi API
-    queryFn: () => queryClient.getQueryData<Record<string, string>>(queryKey) ?? {},
+    queryFn: () => queryClient.getQueryData<Record<string, T>>(queryKey) ?? {},
     initialData: {},
     staleTime: Infinity,
     gcTime: Infinity,
   }).data
 }
 
+/** `notice` đã nhận trong lần dùng trang này, theo mã câu trả lời */
+export const useChatNotices = () => useAnswerMemory<string>(chatKeys.notices)
+
 /** Kết quả trợ lý cấu hình đã nhận trong lần dùng trang này, theo mã câu trả lời */
-export function useChatAdvisors() {
-  const queryClient = useQueryClient()
-  const userKey = useUserKey()
-  const queryKey = chatKeys.advisors(userKey ?? '')
-  return useQuery<Record<string, SolarAdvisorView>>({
-    queryKey,
-    queryFn: () => queryClient.getQueryData<Record<string, SolarAdvisorView>>(queryKey) ?? {},
-    initialData: {},
-    staleTime: Infinity,
-    gcTime: Infinity,
-  }).data
-}
+export const useChatAdvisors = () => useAnswerMemory<SolarAdvisorView>(chatKeys.advisors)
+
+/** Lý do câu trả lời không có nguồn, đã nhận trong lần dùng trang này */
+export const useChatReasons = () => useAnswerMemory<string>(chatKeys.reasons)
 
 /** Không tự gửi lại khi lỗi: người dùng bấm Gửi lại (cùng clientMessageId nếu cùng câu, cùng phiên) */
 export function useAskChatMutation() {
@@ -103,6 +100,12 @@ export function useAskChatMutation() {
         ...map,
         [answer.answer.messageId]: answer.notice,
       }))
+      const reason = answer.insufficientReason
+      if (reason)
+        queryClient.setQueryData<Record<string, string>>(chatKeys.reasons(userKey), (map) => ({
+          ...map,
+          [answer.answer.messageId]: reason,
+        }))
       const advisor = answer.advisor
       if (advisor)
         queryClient.setQueryData<Record<string, SolarAdvisorView>>(chatKeys.advisors(userKey), (map) => ({

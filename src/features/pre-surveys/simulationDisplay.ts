@@ -6,6 +6,7 @@ import {
   SIMULATION_WARNINGS,
 } from '@/common/simulation'
 import type { Tone } from '@/components/common/ui/badge'
+import { isRegionalBasis, regionReasonText } from '@/features/pre-surveys/regionalEstimate'
 import type {
   EnergyInfo,
   InstallationValue,
@@ -15,6 +16,14 @@ import type {
   SimulationView,
   SimulationWarning,
 } from '@/types/res/simulationsRes'
+
+export {
+  REGIONAL_LABEL,
+  estimateBasisLabel,
+  isRegionalBasis,
+  regionReasonText,
+  regionalCoverageText,
+} from '@/features/pre-surveys/regionalEstimate'
 
 export function mountingLabel(type: string | null | undefined) {
   const known = MOUNTING_TYPES.find((mounting) => mounting.value === type?.toUpperCase())
@@ -56,7 +65,11 @@ export function providerFailureText(failure: ProviderFailure | null | undefined)
 /** Không bao giờ hiện 0 kWh khi chưa có dữ liệu */
 export function energyMissingText(energy: EnergyInfo) {
   if (energy.status === 'NOT_APPLICABLE') return 'Không xếp được tấm nào nên không tính sản lượng.'
-  if (energy.reason === 'LOCATION_MISSING') return 'Địa điểm chưa có toạ độ nên chưa tính được sản lượng.'
+  const region = regionReasonText(energy.reason)
+  if (region) return region
+  // Kết quả theo vùng: thiếu toạ độ chỉ làm mất bóng che tại mái, không phải lý do thiếu sản lượng
+  if (energy.reason === 'LOCATION_MISSING' && !isRegionalBasis(energy.estimateBasis))
+    return 'Địa điểm chưa có toạ độ nên chưa tính được sản lượng.'
   const failure = energy.scenarios.map((scenario) => providerFailureText(scenario.failure)).find(Boolean)
   if (failure) return `Chưa lấy được số liệu bức xạ từ PVGIS: ${failure}. Chạy lại sau ít phút.`
   if (energy.status === 'FAILED') return 'Chưa lấy được số liệu bức xạ từ PVGIS. Chạy lại sau ít phút.'
@@ -106,7 +119,10 @@ function warningWithNumbers(warning: SimulationWarning): string | null {
   return null
 }
 
-export function warningText(warning: SimulationWarning) {
+/** `regional`: kết quả tính theo vùng, nơi LOCATION_MISSING chỉ có nghĩa là chưa tính bóng che tại mái */
+export function warningText(warning: SimulationWarning, regional = false) {
+  if (regional && warning.code === 'LOCATION_MISSING')
+    return 'Địa điểm chưa có toạ độ nên chưa tính bóng che tại mái; sản lượng theo khu vực là khi tấm không bị che.'
   return SIMULATION_WARNINGS[warning.code] ?? warningWithNumbers(warning) ?? warning.message
 }
 
@@ -118,6 +134,22 @@ const LIMITATIONS: [prefix: string, text: string][] = [
     'Sản lượng là ước tính năm điển hình của PVGIS từ số liệu lịch sử, không phải dự báo hay cam kết.',
   ],
   ['Climate values are NASA POWER', 'Số liệu khí hậu là trung bình lịch sử của NASA POWER, chỉ để tham khảo.'],
+  [
+    'Energy values are a typical-year regional',
+    'Sản lượng là ước tính năm điển hình theo trung bình có trọng số diện tích của PVGIS trên toàn TP.HCM (sau sáp nhập), nhân theo công suất lắp. Đây là số Smart Solar tự tổng hợp, không phải dự báo, không phải số đo tại mái và không phải cam kết.',
+  ],
+  [
+    'Climate values are the area-weighted',
+    'Số liệu khí hậu là trung bình có trọng số diện tích của NASA POWER trên cùng khu vực, chỉ để tham khảo.',
+  ],
+  [
+    'Obstacle and rack-row shading is a linear',
+    'Bóng che của vật cản và các hàng khung là ước tính tuyến tính theo nắng trực tiếp; chưa tính lệch điện, diode, cách đi dây và che khuất bầu trời.',
+  ],
+  [
+    'Objects outside the drawn surface',
+    'Chưa tính vật ngoài mặt lắp đã vẽ (nhà bên cạnh, cây); PVGIS chỉ tính địa hình che chân trời.',
+  ],
   ['The layout is a best-found', 'Bố trí là phương án tốt nhất tìm được ở bước sơ bộ, chưa chắc là tối ưu.'],
   [
     'Rack row shading',
@@ -163,6 +195,10 @@ export function assumptionText(text: string) {
 
 export const ENERGY_DISCLAIMER =
   'Ước tính năm điển hình của PVGIS từ số liệu lịch sử, không phải dự báo cho một năm cụ thể và không phải cam kết sản lượng.'
+export const REGIONAL_ENERGY_DISCLAIMER =
+  'Trung bình năm điển hình của cả khu vực TP.HCM (sau sáp nhập) do Smart Solar tổng hợp từ PVGIS, nhân theo công suất lắp; không phải dự báo hay số đo tại mái, không phải cam kết sản lượng.'
+export const REGIONAL_CLIMATE_DISCLAIMER =
+  'Trung bình tháng trong quá khứ của NASA POWER trên cả khu vực TP.HCM (sau sáp nhập), chỉ để tham khảo; không dùng để tính sản lượng.'
 export const CLIMATE_DISCLAIMER =
   'Trung bình tháng trong quá khứ của NASA POWER, chỉ để tham khảo; không dùng để tính sản lượng.'
 

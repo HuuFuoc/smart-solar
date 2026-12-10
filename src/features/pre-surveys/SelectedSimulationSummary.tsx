@@ -4,7 +4,12 @@ import { Notice } from '@/components/common/ui/lists'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { SimulationStats } from '@/features/pre-surveys/SimulationResult'
 import { directionLabel, formatRelative } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatTwo, mountingLabel, simulationStatusMeta } from '@/features/pre-surveys/simulationDisplay'
+import {
+  estimateBasisLabel,
+  formatTwo,
+  mountingLabel,
+  simulationStatusMeta,
+} from '@/features/pre-surveys/simulationDisplay'
 import type { SelectedSimulation } from '@/types/res/simulationsRes'
 
 type Props = {
@@ -17,12 +22,14 @@ type Props = {
 // Lúc này chỉ còn số liệu lưu lúc chọn, không còn hình bố trí và biểu đồ.
 export function SelectedSimulationSummary({ summary, staleNote }: Props) {
   const status = simulationStatusMeta(summary.status, summary.energyStatus)
+  const basis = estimateBasisLabel(summary.estimateBasis)
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
         <Badge tone="accent">Mô phỏng chính</Badge>
         {summary.isStale && <Badge tone="warn">Theo mặt lắp cũ</Badge>}
+        {basis && <span className="text-meta text-fg-2">{basis}</span>}
         <span className="text-meta text-fg-3">Chạy {formatRelative(summary.createdAt)}</span>
       </div>
       {summary.isStale && staleNote && <Notice tone="warn">{staleNote}</Notice>}

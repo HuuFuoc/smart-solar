@@ -5,6 +5,7 @@ import { ButtonLink } from '@/components/common/ui/button'
 import { SearchInput } from '@/components/common/ui/field'
 import { FilterBar } from '@/components/common/ui/filter-bar'
 import { PageHeader } from '@/components/common/ui/page-header'
+import { PagedList } from '@/components/common/ui/pagination'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { EmptyState } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
@@ -72,51 +73,55 @@ function TechniciansPage({ detailPattern, usersLink }: { detailPattern: string; 
           if (shown.length === 0)
             return <EmptyState title="Không có kỹ thuật viên nào khớp" description="Thử từ khoá khác." />
           return (
-            <Table stack>
-              <thead>
-                <tr>
-                  <Th>Kỹ thuật viên</Th>
-                  <Th>Nhận lịch</Th>
-                  <Th>Khu vực phục vụ</Th>
-                  <Th className="text-right">Lịch / ngày</Th>
-                  <Th>Giờ làm</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((t) => {
-                  const ready = technicianReadiness(t)
-                  return (
-                    <Tr key={t.technicianUserId} className="group relative cursor-pointer">
-                      <Td label="Kỹ thuật viên">
-                        <Link
-                          to={withId(detailPattern, t.technicianUserId)}
-                          className="font-medium text-fg underline-offset-4 after:absolute after:inset-0 group-hover:text-accent-fg group-hover:underline"
-                        >
-                          {t.fullName}
-                        </Link>
-                        {t.phone && <p className="tnum text-meta text-fg-2">{t.phone}</p>}
-                      </Td>
-                      <Td label="Nhận lịch">
-                        <Badge tone={ready.tone}>{ready.label}</Badge>
-                      </Td>
-                      <Td label="Khu vực phục vụ">
-                        {t.zones.length > 0 ? (
-                          t.zones.map((zone) => zone.name).join(', ')
-                        ) : (
-                          <span className="text-fg-3">Chưa có</span>
-                        )}
-                      </Td>
-                      <Td label="Lịch / ngày" className="tnum lg:text-right">
-                        {t.maxAppointmentsPerDay ?? <span className="text-fg-2">Mặc định</span>}
-                      </Td>
-                      <Td label="Giờ làm">
-                        {t.hasCustomWorkingSchedule ? 'Giờ riêng' : <span className="text-fg-2">Giờ chung</span>}
-                      </Td>
-                    </Tr>
-                  )
-                })}
-              </tbody>
-            </Table>
+            <PagedList key={term} items={shown} noun="kỹ thuật viên">
+              {(pageRows) => (
+                <Table stack>
+                  <thead>
+                    <tr>
+                      <Th>Kỹ thuật viên</Th>
+                      <Th>Nhận lịch</Th>
+                      <Th>Khu vực phục vụ</Th>
+                      <Th className="text-right">Lịch / ngày</Th>
+                      <Th>Giờ làm</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((t) => {
+                      const ready = technicianReadiness(t)
+                      return (
+                        <Tr key={t.technicianUserId} className="group relative cursor-pointer">
+                          <Td label="Kỹ thuật viên">
+                            <Link
+                              to={withId(detailPattern, t.technicianUserId)}
+                              className="font-medium text-fg underline-offset-4 after:absolute after:inset-0 group-hover:text-accent-fg group-hover:underline"
+                            >
+                              {t.fullName}
+                            </Link>
+                            {t.phone && <p className="tnum text-meta text-fg-2">{t.phone}</p>}
+                          </Td>
+                          <Td label="Nhận lịch">
+                            <Badge tone={ready.tone}>{ready.label}</Badge>
+                          </Td>
+                          <Td label="Khu vực phục vụ">
+                            {t.zones.length > 0 ? (
+                              t.zones.map((zone) => zone.name).join(', ')
+                            ) : (
+                              <span className="text-fg-3">Chưa có</span>
+                            )}
+                          </Td>
+                          <Td label="Lịch / ngày" className="tnum lg:text-right">
+                            {t.maxAppointmentsPerDay ?? <span className="text-fg-2">Mặc định</span>}
+                          </Td>
+                          <Td label="Giờ làm">
+                            {t.hasCustomWorkingSchedule ? 'Giờ riêng' : <span className="text-fg-2">Giờ chung</span>}
+                          </Td>
+                        </Tr>
+                      )
+                    })}
+                  </tbody>
+                </Table>
+              )}
+            </PagedList>
           )
         }}
       </QueryBoundary>

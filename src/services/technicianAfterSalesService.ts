@@ -1,12 +1,17 @@
 import type {
   AbsenceRequest,
   ContinueRepairRequest,
+  CreatePickupRequest,
+  DeviceIdentificationRequest,
   DiagnosedItemRequest,
   FinishOnSiteRequest,
   InspectionReportRequest,
+  ReturnVerificationRequest,
+  SerialCheckRequest,
   VisitResponseRequest,
   WorkReportRequest,
 } from '@/types/req/technicianAfterSalesReq'
+import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@/types/res/equipmentPickupRes'
 import type { EvidenceRequest } from '@/types/req/technicianInstallationsReq'
 import type { OnSiteCompletionRequest, TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
 import type { ServicePaymentMethodRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
@@ -132,4 +137,37 @@ export function getCashReceiptEvidenceUrl(
 /** Khách kiểm tra kết quả cùng kỹ thuật viên tại công trình: ghi chú bắt buộc, ảnh SERVICE_EVIDENCE đã xác minh không bắt buộc */
 export function confirmCompletionOnSite(requestId: string, body: OnSiteCompletionRequest) {
   return post<ServiceRequestView>(api.completionConfirmation(requestId), body)
+}
+
+/** Phiếu nhận thiết bị của yêu cầu có buổi hẹn này (view buổi hẹn không có phiếu), cũ trước */
+export function listPickupReceipts(visitId: string) {
+  return get<PickupReceiptView[]>(api.pickupReceipts(visitId))
+}
+
+/**
+ * Lập phiếu nhận các thiết bị mang đi sửa trong buổi sửa / làm lại đang làm: chỉ hạng mục đã được phép làm, thiết bị có serial,
+ * mỗi thiết bị 2 ảnh SERVICE_EVIDENCE mới (thiết bị, tem serial). Khách xác nhận phiếu rồi thiết bị mới tính là đã rời công trình
+ */
+export function createPickup(visitId: string, body: CreatePickupRequest) {
+  return post<PickupReceiptView>(api.pickupReceipts(visitId), body)
+}
+
+/** Rút phiếu khách chưa xác nhận */
+export function cancelPickup(visitId: string, receiptId: string, reason: string) {
+  return post<PickupReceiptView>(api.cancelPickup(visitId, receiptId), { reason })
+}
+
+/** Lắp lại thiết bị đã sửa (đúng serial cũ) hoặc thiết bị thay thế quản lý đã duyệt (đúng serial mới), kèm 2 ảnh */
+export function returnPickupItem(visitId: string, pickupItemId: string, body: ReturnVerificationRequest) {
+  return post<PickupReceiptView>(api.returnPickupItem(visitId, pickupItemId), body)
+}
+
+/** Ghi serial thật của một thiết bị trong lô ghi theo số lượng (lô 100 thành 99 + 1), kèm 2 ảnh, trong buổi đang làm */
+export function identifyDevice(visitId: string, body: DeviceIdentificationRequest) {
+  return post<IdentifiedDeviceView>(api.deviceIdentifications(visitId), body)
+}
+
+/** So serial đọc trên thiết bị với công trình của buổi hẹn; không khớp thì backend ghi vào lịch sử yêu cầu */
+export function checkSerial(visitId: string, body: SerialCheckRequest) {
+  return post<SerialCheckView>(api.serialChecks(visitId), body)
 }

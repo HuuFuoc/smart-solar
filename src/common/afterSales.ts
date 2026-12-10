@@ -327,6 +327,11 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   PACKAGE_ACTIVE: 'Gói dịch vụ bắt đầu hiệu lực',
   PACKAGE_EXPIRING: 'Gói dịch vụ sắp hết hạn',
   MAINTENANCE_DUE: 'Tới tháng bảo trì, mời bạn đặt lịch',
+  // Thiết bị mang đi sửa (backend 0ff75df)
+  EQUIPMENT_PICKUP_ACKNOWLEDGEMENT_REQUESTED: 'Kỹ thuật viên mang thiết bị đi sửa, mời bạn xác nhận phiếu nhận',
+  EQUIPMENT_RETURNED_TO_COMPANY: 'Thiết bị đã sửa xong, Smart Solar sẽ hẹn lắp lại',
+  EQUIPMENT_REPLACEMENT_INITIATED: 'Thiết bị không sửa được, Smart Solar đang thay thiết bị khác',
+  EQUIPMENT_REPLACEMENT_APPROVED: 'Đã có thiết bị thay thế, Smart Solar sẽ hẹn lắp',
   // Trước khi lắp đặt (CustomerNotificationTypes): không có requestId / subscriptionId, trang thông báo dẫn theo loại
   SURVEY_APPOINTMENT_BOOKED: 'Đã đặt lịch khảo sát',
   SURVEY_APPOINTMENT_CONFIRMED: 'Đã có kỹ thuật viên nhận lịch khảo sát',

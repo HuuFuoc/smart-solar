@@ -174,10 +174,23 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
 
 type ResultDraft = { workResult: string; partsUsed: string }
 
-/** Buổi sửa, bảo trì, làm lại: việc đã làm và kết quả từng hạng mục được phép làm */
-export function WorkReportForm({ visit }: { visit: TechnicianVisitView }) {
+/**
+ * Buổi sửa, bảo trì, làm lại: việc đã làm và kết quả từng hạng mục được phép làm. Hạng mục có thiết bị đang mang đi sửa
+ * báo kết quả ở buổi lắp lại; phiếu nhận còn chờ khách xác nhận thì chưa gửi được
+ */
+export function WorkReportForm({
+  visit,
+  offSite = new Set(),
+  blocked = false,
+}: {
+  visit: TechnicianVisitView
+  offSite?: Set<string>
+  blocked?: boolean
+}) {
   const send = useWorkReportMutation()
-  const authorized = visit.items.filter((i) => i.status === 'AUTHORIZED')
+  const allowed = visit.items.filter((i) => i.status === 'AUTHORIZED')
+  const authorized = allowed.filter((i) => !offSite.has(i.itemId))
+  const away = allowed.length - authorized.length
   const [report, setReport] = useState('')
   const [results, setResults] = useState<Record<string, ResultDraft>>({})
   const [findingNote, setFindingNote] = useState('')
@@ -247,6 +260,11 @@ export function WorkReportForm({ visit }: { visit: TechnicianVisitView }) {
           ))}
         </ul>
       )}
+      {away > 0 && (
+        <p className="text-body text-fg-2">
+          {away} hạng mục có thiết bị đang mang đi sửa: báo kết quả khi lắp lại ở buổi sau.
+        </p>
+      )}
       <Field
         label="Phát hiện thêm"
         htmlFor="work-finding"
@@ -261,8 +279,9 @@ export function WorkReportForm({ visit }: { visit: TechnicianVisitView }) {
         />
       </Field>
       <ErrorNotice message={error} />
+      {blocked && <Notice tone="warn">Khách xác nhận phiếu nhận thiết bị rồi mới gửi được báo cáo.</Notice>}
       <FormActions>
-        <Button icon="send" variant="primary" disabled={send.isPending} onClick={ask}>
+        <Button icon="send" variant="primary" disabled={send.isPending || blocked} onClick={ask}>
           Gửi báo cáo
         </Button>
       </FormActions>
@@ -271,7 +290,11 @@ export function WorkReportForm({ visit }: { visit: TechnicianVisitView }) {
           title="Gửi báo cáo?"
           confirmLabel="Gửi"
           icon="send"
-          successText="Đã gửi báo cáo. Khách sẽ nghiệm thu."
+          successText={
+            away > 0
+              ? 'Đã gửi báo cáo. Quản lý sẽ xếp buổi lắp lại khi thiết bị về.'
+              : 'Đã gửi báo cáo. Khách sẽ nghiệm thu.'
+          }
           formatError={errorMessage}
           run={submit}
           onClose={() => setConfirming(false)}

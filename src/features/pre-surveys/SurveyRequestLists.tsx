@@ -118,47 +118,54 @@ export function PendingRequestList({
 }) {
   const today = todayVn()
   return (
-    <>
-      <ListHead columns={COLUMNS} labels={['Công trình', 'Khách hàng', 'Mặt lắp', 'Hẹn khảo sát', 'Khách gửi', '']} />
-      <ul className="divide-y divide-line">
-        {[...rows].sort(oldestFirst).map((r) => (
-          <ListRow key={r.surveyRequestId}>
-            <ListCells columns={COLUMNS}>
-              <Property name={r.propertyName} row={r} />
-              <ListCell label="Khách hàng">{r.customerName || '—'}</ListCell>
-              <ListCell label="Mặt lắp">
-                <span className="block">{surfaceTypeLabel(r.installationSurfaceType)}</span>
-                <span className="tnum block text-meta text-fg-2">
-                  dùng được {formatAreaPair(r.usableAreaM2, r.totalAreaM2)}
-                </span>
-              </ListCell>
-              <ListCell label="Hẹn khảo sát">
-                <PendingAppointment appointment={r.appointment} today={today} />
-              </ListCell>
-              <ListCell label="Khách gửi">
-                <When iso={r.submittedAt} />
-                {isOverdue(r.submittedAt) && (
-                  <Badge tone="danger" className="mt-0.5 block">
-                    Chờ hơn 1 ngày
-                  </Badge>
-                )}
-              </ListCell>
-              <ListCell wide className="lg:justify-self-end">
-                <Button
-                  icon="assignment_turned_in"
-                  size="sm"
-                  variant="soft"
-                  disabled={claimingId !== null}
-                  onClick={() => onClaim(r)}
-                >
-                  {claimingId === r.surveyRequestId ? 'Đang nhận…' : 'Nhận yêu cầu'}
-                </Button>
-              </ListCell>
-            </ListCells>
-          </ListRow>
-        ))}
-      </ul>
-    </>
+    <PagedList items={[...rows].sort(oldestFirst)} noun="yêu cầu" keepScroll>
+      {(pageRows) => (
+        <>
+          <ListHead
+            columns={COLUMNS}
+            labels={['Công trình', 'Khách hàng', 'Mặt lắp', 'Hẹn khảo sát', 'Khách gửi', '']}
+          />
+          <ul className="divide-y divide-line">
+            {pageRows.map((r) => (
+              <ListRow key={r.surveyRequestId}>
+                <ListCells columns={COLUMNS}>
+                  <Property name={r.propertyName} row={r} />
+                  <ListCell label="Khách hàng">{r.customerName || '—'}</ListCell>
+                  <ListCell label="Mặt lắp">
+                    <span className="block">{surfaceTypeLabel(r.installationSurfaceType)}</span>
+                    <span className="tnum block text-meta text-fg-2">
+                      dùng được {formatAreaPair(r.usableAreaM2, r.totalAreaM2)}
+                    </span>
+                  </ListCell>
+                  <ListCell label="Hẹn khảo sát">
+                    <PendingAppointment appointment={r.appointment} today={today} />
+                  </ListCell>
+                  <ListCell label="Khách gửi">
+                    <When iso={r.submittedAt} />
+                    {isOverdue(r.submittedAt) && (
+                      <Badge tone="danger" className="mt-0.5 block">
+                        Chờ hơn 1 ngày
+                      </Badge>
+                    )}
+                  </ListCell>
+                  <ListCell wide className="lg:justify-self-end">
+                    <Button
+                      icon="assignment_turned_in"
+                      size="sm"
+                      variant="soft"
+                      disabled={claimingId !== null}
+                      onClick={() => onClaim(r)}
+                    >
+                      {claimingId === r.surveyRequestId ? 'Đang nhận…' : 'Nhận yêu cầu'}
+                    </Button>
+                  </ListCell>
+                </ListCells>
+              </ListRow>
+            ))}
+          </ul>
+        </>
+      )}
+    </PagedList>
   )
 }
 

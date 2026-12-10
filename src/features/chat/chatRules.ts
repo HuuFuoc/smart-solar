@@ -181,3 +181,16 @@ export function mergeExchange(detail: ChatSessionDetailView, answer: ChatAnswerV
       : detail.session.updatedAt
   return { session: { ...detail.session, updatedAt }, messages: [...detail.messages, ...added] }
 }
+
+const INSUFFICIENT_REASONS: Record<string, string> = {
+  NO_PUBLISHED_DOCUMENTS: 'Chưa có tài liệu đã công bố và duyệt chia sẻ cho trợ lý',
+  NO_INDEXED_CHUNKS: 'Tài liệu có thể chưa được nạp đầy đủ để tìm kiếm',
+  BELOW_MIN_SCORE: 'Chưa tìm được đoạn tài liệu đủ liên quan tới câu hỏi',
+  MODEL_INSUFFICIENT: 'Có tài liệu nhưng chưa tạo được câu trả lời có dẫn nguồn đáng tin cậy',
+  CITATIONS_REVOKED: 'Nguồn vừa thay đổi trong lúc trả lời, hãy hỏi lại',
+}
+
+/** Gợi ý dưới câu trả lời không có nguồn (HTTP 200, không phải lỗi). Mã lạ hoặc không có mã: câu chung */
+export function insufficientReasonText(reason: string | null | undefined) {
+  return (reason && INSUFFICIENT_REASONS[reason]) || 'Chưa có đủ tài liệu được duyệt để trả lời chính xác'
+}

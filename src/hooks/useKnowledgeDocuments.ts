@@ -7,7 +7,7 @@ import type {
   RegisterKnowledgeDocumentRequest,
   UpdateKnowledgeMetadataRequest,
 } from '@/types/req/adminKnowledgeDocumentsReq'
-import type { KnowledgeDocumentView } from '@/types/res/knowledgeDocumentsRes'
+import type { KnowledgeDocumentView, SharedVisibilityReview } from '@/types/res/knowledgeDocumentsRes'
 
 // Kho tri thức. Mọi lệnh ghi trả lại tài liệu đầy đủ nên ghi thẳng vào chi tiết, rồi tải lại danh sách.
 // Không tự gửi lại khi 409 (revision cũ): tải lại rồi để người dùng làm lại
@@ -16,6 +16,7 @@ export const knowledgeKeys = {
   all: ['knowledge-documents'] as const,
   list: (filter: { status: string; category: string }) => [...knowledgeKeys.all, 'list', filter] as const,
   detail: (documentId: string) => [...knowledgeKeys.all, 'detail', documentId] as const,
+  review: () => [...knowledgeKeys.all, 'shared-visibility-review'] as const,
 }
 
 /** Hỏi lại 15 giây một lần khi còn việc chạy nền: 4 lần / phút, xa giới hạn đọc 60 / phút */
@@ -40,6 +41,15 @@ export function useKnowledgeDocumentQuery(documentId: string | undefined) {
     enabled: Boolean(documentId),
     retry: noRetryOnUnavailable,
     refetchInterval: (query) => (query.state.data && needsPolling(query.state.data) ? POLL_MS : false),
+  })
+}
+
+/** Lệnh ghi nào cũng tải lại cả khoá `knowledgeKeys.all` nên danh sách chờ duyệt tự cập nhật */
+export function useSharedVisibilityReviewQuery() {
+  return useQuery<SharedVisibilityReview, ApiError>({
+    queryKey: knowledgeKeys.review(),
+    queryFn: () => knowledgeService.getSharedVisibilityReview(),
+    retry: noRetryOnUnavailable,
   })
 }
 
@@ -91,13 +101,6 @@ export function useReindexKnowledgeVersionMutation() {
 export function useRetryKnowledgeJobMutation() {
   return useDocumentMutation(({ id, jobId }: { id: string; jobId: string }) =>
     knowledgeService.retryKnowledgeJob(id, jobId),
-  )
-}
-
-export function useSetKnowledgeAudienceMutation() {
-  return useDocumentMutation(
-    ({ id, revision, audience, reason }: { id: string; revision: number; audience: string; reason: string }) =>
-      knowledgeService.setKnowledgeAudience(id, { revision, audience, reason }),
   )
 }
 

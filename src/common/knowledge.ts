@@ -13,10 +13,23 @@ export const KNOWLEDGE_CATEGORIES: Record<string, string> = {
   OTHER: 'Khác',
 }
 
-/** KnowledgeAudiences: ai được chatbot trả lời bằng tài liệu */
-export const KNOWLEDGE_AUDIENCES: Record<string, string> = {
-  INTERNAL: 'Chỉ nhân viên',
-  CUSTOMER: 'Khách hàng và nhân viên',
+/** Cách phân loại cũ (KnowledgeAudiences), chỉ để tra lịch sử: không còn quyết định ai đọc được */
+export const KNOWLEDGE_LEGACY_AUDIENCES: Record<string, string> = {
+  INTERNAL: 'Nội bộ (cũ)',
+  CUSTOMER: 'Khách hàng (cũ)',
+}
+
+/** SharedVisibilityStatuses: chatbot chỉ dùng tài liệu đang công bố đã APPROVED */
+export const KNOWLEDGE_SHARE_STATUSES: Record<string, { label: string; tone: Tone }> = {
+  APPROVED: { label: 'Đã duyệt chia sẻ cho mọi vai trò', tone: 'ok' },
+  PENDING_REVIEW: { label: 'Chờ duyệt chia sẻ', tone: 'danger' },
+  NOT_PUBLISHED: { label: 'Chưa công bố', tone: 'neutral' },
+}
+
+/** KnowledgePublicationActions */
+export const KNOWLEDGE_APPROVAL_ACTIONS: Record<string, string> = {
+  APPROVED_ALL_SIGNED_IN_ROLES: 'Duyệt chia sẻ cho mọi vai trò',
+  MIGRATED_FROM_CUSTOMER_AUDIENCE: 'Chuyển từ tài liệu cho khách hàng (cũ)',
 }
 
 /** DocumentStatuses */

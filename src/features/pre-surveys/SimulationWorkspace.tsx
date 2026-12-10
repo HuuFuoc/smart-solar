@@ -305,8 +305,8 @@ function LocationNotices({ surface, onEditSite }: { surface: PreSurveySurfaceVie
 
   if (location === null) {
     return (
-      <Notice tone="warn" title="Chưa ước tính được sản lượng cho địa điểm này">
-        Địa điểm lưu trước đây chưa có vị trí nên kết quả chỉ có bố trí tấm.{' '}
+      <Notice tone="warn" title="Địa điểm chưa có toạ độ">
+        Mô phỏng chưa tính được bóng che tại mái; sản lượng (nếu có) là trung bình khu vực TP.HCM khi tấm không bị che.{' '}
         <button type="button" className="tap ui-link font-medium" onClick={onEditSite}>
           Chọn lại phường, xã ở bước Địa điểm
         </button>
@@ -317,10 +317,9 @@ function LocationNotices({ surface, onEditSite }: { surface: PreSurveySurfaceVie
   // Toạ độ ngoài TP.HCM thì khí hậu, sản lượng sẽ tính ở nơi khác
   if (!isInHcm(location.latitude, location.longitude)) {
     return (
-      <Notice tone="warn" title="Vị trí đã lưu của địa điểm nằm ngoài TP.HCM">
-        Khí hậu và sản lượng sẽ tính tại{' '}
-        <span className="tnum">{formatCoordinates(location.latitude, location.longitude)}</span>, không phải công trình
-        của bạn.{' '}
+      <Notice tone="warn" title="Vị trí đã lưu có thể nằm ngoài TP.HCM">
+        Toạ độ <span className="tnum">{formatCoordinates(location.latitude, location.longitude)}</span> có vẻ nằm ngoài
+        TP.HCM (sau sáp nhập). Địa điểm ngoài TP.HCM thì mô phỏng không có sản lượng.{' '}
         <button type="button" className="tap ui-link font-medium" onClick={onEditSite}>
           Chọn lại phường, xã ở bước Địa điểm
         </button>

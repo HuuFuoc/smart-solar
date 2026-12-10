@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Badge } from '@/components/common/ui/badge'
 import { formatRelative } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatKwh, formatOne, mountingLabel } from '@/features/pre-surveys/simulationDisplay'
+import { estimateBasisLabel, formatKwh, formatOne, mountingLabel } from '@/features/pre-surveys/simulationDisplay'
 import type { SimulationListItem } from '@/types/res/simulationsRes'
 import { cx } from '@/utils/cx'
 import { keepInView } from '@/utils/scroll'
@@ -46,6 +46,9 @@ export function SimulationHistory({
                 {s.panelCount} tấm, {formatOne(s.installedCapacityKwp)} kWp
                 {s.annualEnergyKwh != null ? `, ${formatKwh(s.annualEnergyKwh)} kWh/năm` : ', chưa có sản lượng'}
               </span>
+              {estimateBasisLabel(s.estimateBasis) && (
+                <span className="block text-meta text-fg-3">{estimateBasisLabel(s.estimateBasis)}</span>
+              )}
               <span className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="text-meta text-fg-3">{formatRelative(s.createdAt)}</span>
                 {s.isSelected && <Badge tone="accent">Mô phỏng chính</Badge>}

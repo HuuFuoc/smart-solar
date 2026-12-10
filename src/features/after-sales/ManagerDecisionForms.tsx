@@ -9,11 +9,14 @@ import {
   paidAmount,
   paidCancellationBlocker,
 } from '@/features/after-sales/managerAfterSalesRules'
+import { manufacturerWarrantyEnd } from '@/features/after-sales/pickupRules'
 import { formatVnd, pendingItems } from '@/features/after-sales/serviceDisplay'
+import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import {
   useDecideCancellationMutation,
   useDecideCoverageMutation,
+  useRequestEquipmentQuery,
   useReviewDisputeMutation,
 } from '@/hooks/useManagerAfterSales'
 import { errorMessage } from '@/services/api/errors'
@@ -33,6 +36,7 @@ function ErrorNotice({ message }: { message: string | null }) {
 const COVERAGE_LABELS: Record<string, string> = {
   INSTALLATION_WARRANTY: 'bảo hành lắp đặt',
   REPAIR_WARRANTY: 'bảo hành sửa chữa',
+  MANUFACTURER_WARRANTY: 'bảo hành của hãng',
   DISASTER_PROTECTION: 'gói bảo vệ thiên tai',
   CHARGEABLE: 'khách trả tiền',
 }
@@ -40,22 +44,28 @@ const COVERAGE_LABELS: Record<string, string> = {
 type Choice = { coverage: string; reason: string }
 
 /**
- * Chọn bảo hành lắp đặt / bảo hành sửa chữa / gói thiên tai / khách trả tiền cho từng hạng mục. Bảo hành chỉ chọn được khi
- * còn hạn lúc khách báo lỗi; gói thiên tai chỉ khi hỗ trợ đã được duyệt (backend tính phần gói trả trên báo giá). Hạng mục
- * khách trả tiền hoặc gói thiên tai hỗ trợ sẽ sang kinh doanh báo giá
+ * Chọn bảo hành lắp đặt / bảo hành sửa chữa / bảo hành của hãng / gói thiên tai / khách trả tiền cho từng hạng mục. Bảo hành chỉ
+ * chọn được khi còn hạn lúc khách báo lỗi; gói thiên tai chỉ khi hỗ trợ đã được duyệt (backend tính phần gói trả trên báo giá).
+ * Hạng mục khách trả tiền hoặc gói thiên tai hỗ trợ sẽ sang kinh doanh báo giá
  */
 export function CoverageForm({ request }: { request: ServiceRequestView }) {
   const decide = useDecideCoverageMutation()
+  const equipment = useRequestEquipmentQuery(request.requestId)
   const items = pendingItems(request)
-  // Thứ tự ưu tiên của backend: bảo hành lắp đặt (miễn phí), rồi gói thiên tai đã duyệt, còn lại khách trả tiền
-  const firstChoice = request.withinInstallationWarranty
-    ? 'INSTALLATION_WARRANTY'
-    : disasterCoverageAllowed(request)
-      ? 'DISASTER_PROTECTION'
-      : 'CHARGEABLE'
+  const factoryUntil = (item: ServiceItemView) => manufacturerWarrantyEnd(item, equipment.data ?? [], request.createdAt)
+  // Thứ tự ưu tiên của backend: bảo hành lắp đặt (miễn phí), rồi gói thiên tai đã duyệt, còn lại khách trả tiền. Bảo hành của
+  // hãng cũng miễn phí nên đứng trước gói thiên tai
+  const firstChoice = (item: ServiceItemView) =>
+    request.withinInstallationWarranty
+      ? 'INSTALLATION_WARRANTY'
+      : factoryUntil(item)
+        ? 'MANUFACTURER_WARRANTY'
+        : disasterCoverageAllowed(request)
+          ? 'DISASTER_PROTECTION'
+          : 'CHARGEABLE'
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const [confirming, setConfirming] = useState(false)
-  const choiceOf = (item: ServiceItemView) => choices[item.itemId] ?? { coverage: firstChoice, reason: '' }
+  const choiceOf = (item: ServiceItemView) => choices[item.itemId] ?? { coverage: firstChoice(item), reason: '' }
   const setChoice = (item: ServiceItemView, change: Partial<Choice>) =>
     setChoices((all) => ({ ...all, [item.itemId]: { ...choiceOf(item), ...change } }))
 
@@ -94,6 +104,14 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
                   <option value="REPAIR_WARRANTY" disabled={!request.withinRepairWarranty}>
                     Bảo hành sửa chữa{request.withinRepairWarranty ? '' : ' (không có)'}
                   </option>
+                  <option value="MANUFACTURER_WARRANTY" disabled={!factoryUntil(item)}>
+                    Bảo hành của hãng
+                    {factoryUntil(item)
+                      ? ` (tới ${formatDateVn(factoryUntil(item))})`
+                      : equipment.isPending
+                        ? ' (đang tải)'
+                        : ' (không có)'}
+                  </option>
                   <option value="DISASTER_PROTECTION" disabled={!disasterCoverageAllowed(request)}>
                     Gói bảo vệ thiên tai
                     {disasterCoverageAllowed(request) ? '' : request.claim ? ' (chưa duyệt hỗ trợ)' : ' (không có)'}
@@ -114,7 +132,12 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
         ))}
       </ul>
       <FormActions>
-        <Button icon="save" variant="primary" disabled={decide.isPending} onClick={() => setConfirming(true)}>
+        <Button
+          icon="save"
+          variant="primary"
+          disabled={decide.isPending || equipment.isPending}
+          onClick={() => setConfirming(true)}
+        >
           Lưu quyết định
         </Button>
       </FormActions>
