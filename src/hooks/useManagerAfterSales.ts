@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as managerService from '@/services/managerAfterSalesService'
-import type { BundledPackageQuery } from '@/services/managerAfterSalesService'
+import type { BundledPackageQuery, StaffSubscriptionQuery } from '@/services/managerAfterSalesService'
 import type { ApiError } from '@/services/api/errors'
 import { managerInstallationKeys } from '@/hooks/useManagerInstallations'
 import type { AfterSalesReasonRequest } from '@/types/req/customerAfterSalesReq'
@@ -25,7 +25,7 @@ import {
 } from '@/features/after-sales/pickupRules'
 import type { EquipmentRecordView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type { InstalledAssetView, ServiceRequestSummary, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
-import type { BundledPackageView, SalesAssigneeView } from '@/types/res/managerAfterSalesRes'
+import type { BundledPackageView, SalesAssigneeView, StaffSubscriptionView } from '@/types/res/managerAfterSalesRes'
 import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type { SalesTaskView } from '@/types/res/salesAfterSalesRes'
 
@@ -37,6 +37,10 @@ export const managerAfterSalesKeys = {
   request: (requestId: string) => [...managerAfterSalesKeys.requests(), requestId] as const,
   tasks: (status?: string) => [...managerAfterSalesKeys.all, 'tasks', status ?? 'all'] as const,
   equipment: (requestId: string) => [...managerAfterSalesKeys.all, 'equipment', requestId] as const,
+  warrantyExtensions: (projectId: string) => [...managerAfterSalesKeys.all, 'warranty-extensions', projectId] as const,
+  subscriptions: () => [...managerAfterSalesKeys.all, 'subscriptions'] as const,
+  subscriptionPage: (q: StaffSubscriptionQuery) => [...managerAfterSalesKeys.subscriptions(), 'page', q] as const,
+  subscription: (subscriptionId: string) => [...managerAfterSalesKeys.subscriptions(), 'one', subscriptionId] as const,
   salesAssignees: () => [...managerAfterSalesKeys.all, 'sales-assignees'] as const,
   bundledPackages: () => [...managerAfterSalesKeys.all, 'bundled-packages'] as const,
   bundledPage: (q: BundledPackageQuery) => [...managerAfterSalesKeys.bundledPackages(), q] as const,
@@ -175,6 +179,32 @@ export function useReconcileBundledPackageMutation() {
 }
 
 /** Thiết bị của công trình kèm hạn bảo hành của hãng (để xét bảo hành của hãng) */
+/** Gói khách đã mua, phân trang ở server */
+export function useStaffSubscriptionsQuery(q: StaffSubscriptionQuery) {
+  return useQuery<PagedResult<StaffSubscriptionView>, ApiError>({
+    queryKey: managerAfterSalesKeys.subscriptionPage(q),
+    queryFn: () => managerService.listStaffSubscriptions(q),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useStaffSubscriptionQuery(subscriptionId: string | null | undefined) {
+  return useQuery<StaffSubscriptionView, ApiError>({
+    queryKey: managerAfterSalesKeys.subscription(subscriptionId ?? ''),
+    queryFn: () => managerService.getStaffSubscription(subscriptionId!),
+    enabled: Boolean(subscriptionId),
+  })
+}
+
+/** Kỳ gia hạn bảo hành của công trình, để biết tấm pin nào được chọn "gia hạn bảo hành" */
+export function useProjectWarrantyExtensionsQuery(projectId: string | undefined) {
+  return useQuery<StaffSubscriptionView[], ApiError>({
+    queryKey: managerAfterSalesKeys.warrantyExtensions(projectId ?? ''),
+    queryFn: () => managerService.listProjectWarrantyExtensions(projectId!),
+    enabled: Boolean(projectId),
+  })
+}
+
 export function useRequestEquipmentQuery(requestId: string | undefined) {
   return useQuery<EquipmentRecordView[], ApiError>({
     queryKey: managerAfterSalesKeys.equipment(requestId ?? ''),

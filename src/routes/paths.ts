@@ -120,6 +120,8 @@ export const ROUTES = {
     afterSalesRequest: '/manage/after-sales/:id',
     /** Gói dịch vụ đi kèm hợp đồng lắp đặt: trạng thái, đối soát lại khi số tấm pin đã lắp khác hợp đồng */
     bundledPackages: '/manage/bundled-packages',
+    /** Gói khách đã mua (mua riêng và gói đi kèm đã tạo), chỉ đọc */
+    subscriptions: '/manage/subscriptions',
     /** Xếp kỹ thuật viên cho công trình chưa có người nhận lịch (quản lý dùng chung trang với quản trị) */
     dispatch: '/manage/dispatch',
     dispatchRequest: '/manage/dispatch/:id',
@@ -157,6 +159,7 @@ export const ROUTES = {
     packages: '/admin/packages',
     /** Gói dịch vụ đi kèm hợp đồng lắp đặt (cùng trang với quản lý) */
     bundledPackages: '/admin/bundled-packages',
+    subscriptions: '/admin/subscriptions',
     afterSales: '/admin/after-sales',
     afterSalesRequest: '/admin/after-sales/:id',
     dispatch: '/admin/dispatch',

@@ -135,6 +135,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
           { label: 'Thi công', to: ROUTES.manage.installations, icon: 'construction' },
           { label: 'Bảo hành, sửa chữa', to: ROUTES.manage.afterSales, icon: 'build' },
           { label: 'Gói đi kèm hợp đồng', to: ROUTES.manage.bundledPackages, icon: 'inventory_2' },
+          { label: 'Gói khách đã mua', to: ROUTES.manage.subscriptions, icon: 'card_membership' },
           { label: 'Việc của kinh doanh', to: ROUTES.manage.salesTasks, icon: 'assignment' },
         ],
       },
@@ -184,6 +185,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
         items: [
           { label: 'Gói dịch vụ', to: ROUTES.admin.packages, icon: 'shield' },
           { label: 'Gói đi kèm hợp đồng', to: ROUTES.admin.bundledPackages, icon: 'inventory_2' },
+          { label: 'Gói khách đã mua', to: ROUTES.admin.subscriptions, icon: 'card_membership' },
           { label: 'Thời hạn bảo hành', to: ROUTES.admin.warrantyOptions, icon: 'verified_user' },
           { label: 'Việc của kinh doanh', to: ROUTES.admin.salesTasks, icon: 'assignment' },
           { label: 'Báo cáo', to: ROUTES.admin.reports, icon: 'monitoring' },

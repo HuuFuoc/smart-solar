@@ -9,13 +9,19 @@ import {
   paidAmount,
   paidCancellationBlocker,
 } from '@/features/after-sales/managerAfterSalesRules'
-import { manufacturerWarrantyEnd } from '@/features/after-sales/pickupRules'
+import {
+  isWarrantyExtensionRejected,
+  manufacturerWarrantyEnd,
+  WARRANTY_EXTENSION_REJECTED,
+  warrantyExtensionTerm,
+} from '@/features/after-sales/pickupRules'
 import { formatVnd, pendingItems } from '@/features/after-sales/serviceDisplay'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import {
   useDecideCancellationMutation,
   useDecideCoverageMutation,
+  useProjectWarrantyExtensionsQuery,
   useRequestEquipmentQuery,
   useReviewDisputeMutation,
 } from '@/hooks/useManagerAfterSales'
@@ -37,6 +43,7 @@ const COVERAGE_LABELS: Record<string, string> = {
   INSTALLATION_WARRANTY: 'bảo hành lắp đặt',
   REPAIR_WARRANTY: 'bảo hành sửa chữa',
   MANUFACTURER_WARRANTY: 'bảo hành của hãng',
+  WARRANTY_EXTENSION: 'gia hạn bảo hành',
   DISASTER_PROTECTION: 'gói bảo vệ thiên tai',
   CHARGEABLE: 'khách trả tiền',
 }
@@ -53,6 +60,9 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
   const equipment = useRequestEquipmentQuery(request.requestId)
   const items = pendingItems(request)
   const factoryUntil = (item: ServiceItemView) => manufacturerWarrantyEnd(item, equipment.data ?? [], request.createdAt)
+  const extensions = useProjectWarrantyExtensionsQuery(request.projectId)
+  const extensionUntil = (item: ServiceItemView) =>
+    warrantyExtensionTerm(item, extensions.data ?? [], request.createdAt)?.endsAt ?? null
   // Thứ tự ưu tiên của backend: bảo hành lắp đặt (miễn phí), rồi gói thiên tai đã duyệt, còn lại khách trả tiền. Bảo hành của
   // hãng cũng miễn phí nên đứng trước gói thiên tai
   const firstChoice = (item: ServiceItemView) =>
@@ -112,6 +122,16 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
                         ? ' (đang tải)'
                         : ' (không có)'}
                   </option>
+                  <option value="WARRANTY_EXTENSION" disabled={!extensionUntil(item)}>
+                    Gia hạn bảo hành
+                    {extensionUntil(item)
+                      ? ` (tới ${formatDateVn(extensionUntil(item))})`
+                      : extensions.isPending
+                        ? ' (đang tải)'
+                        : extensions.isError
+                          ? ' (không tải được)'
+                          : ' (không có)'}
+                  </option>
                   <option value="DISASTER_PROTECTION" disabled={!disasterCoverageAllowed(request)}>
                     Gói bảo vệ thiên tai
                     {disasterCoverageAllowed(request) ? '' : request.claim ? ' (chưa duyệt hỗ trợ)' : ' (không có)'}
@@ -135,7 +155,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
         <Button
           icon="save"
           variant="primary"
-          disabled={decide.isPending || equipment.isPending}
+          disabled={decide.isPending || equipment.isPending || extensions.isPending}
           onClick={() => setConfirming(true)}
         >
           Lưu quyết định
@@ -147,7 +167,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
           confirmLabel="Lưu quyết định"
           icon="save"
           successText="Đã lưu quyết định bảo hành."
-          formatError={errorMessage}
+          formatError={(e) => (isWarrantyExtensionRejected(e) ? WARRANTY_EXTENSION_REJECTED : errorMessage(e))}
           run={submit}
           onClose={() => setConfirming(false)}
         >

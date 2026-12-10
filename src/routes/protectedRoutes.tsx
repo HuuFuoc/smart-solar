@@ -110,6 +110,7 @@ const AdminDispatchRequestPage = page(() => import('@/pages/dispatch-request-pag
 // Quản trị
 const ManageAfterSalesPage = page(() => import('@/pages/after-sales-requests-page'), 'ManageAfterSalesPage')
 const ManageBundledPackagesPage = page(() => import('@/pages/bundled-packages-page'), 'ManageBundledPackagesPage')
+const ManageSubscriptionsPage = page(() => import('@/pages/subscriptions-page'), 'ManageSubscriptionsPage')
 const ManageAfterSalesRequestPage = page(
   () => import('@/pages/after-sales-request-page'),
   'ManageAfterSalesRequestPage',
@@ -125,6 +126,7 @@ const AdminProductsPage = page(() => import('@/pages/admin/products-page'), 'Adm
 const AdminProductPage = page(() => import('@/pages/admin/product-page'), 'AdminProductPage')
 const AdminPackagesPage = page(() => import('@/pages/admin/packages-page'), 'AdminPackagesPage')
 const AdminBundledPackagesPage = page(() => import('@/pages/bundled-packages-page'), 'AdminBundledPackagesPage')
+const AdminSubscriptionsPage = page(() => import('@/pages/subscriptions-page'), 'AdminSubscriptionsPage')
 const AdminInstallationProjectsPage = page(
   () => import('@/pages/installation-projects-page'),
   'AdminInstallationProjectsPage',
@@ -287,6 +289,7 @@ export const protectedRoutes: RouteObject[] = [
       { path: manage.afterSales, lazy: ManageAfterSalesPage },
       { path: manage.afterSalesRequest, lazy: ManageAfterSalesRequestPage },
       { path: manage.bundledPackages, lazy: ManageBundledPackagesPage },
+      { path: manage.subscriptions, lazy: ManageSubscriptionsPage },
       { path: manage.salesTasks, lazy: ManageSalesTasksPage },
       { path: manage.dispatch, lazy: ManageDispatchRequestsPage },
       { path: manage.dispatchRequest, lazy: ManageDispatchRequestPage },
@@ -322,6 +325,7 @@ export const protectedRoutes: RouteObject[] = [
       { path: admin.collection, lazy: AdminCollectionPage },
       { path: admin.packages, lazy: AdminPackagesPage },
       { path: admin.bundledPackages, lazy: AdminBundledPackagesPage },
+      { path: admin.subscriptions, lazy: AdminSubscriptionsPage },
       { path: admin.afterSales, lazy: AdminAfterSalesPage },
       { path: admin.dispatch, lazy: AdminDispatchRequestsPage },
       { path: admin.dispatchRequest, lazy: AdminDispatchRequestPage },

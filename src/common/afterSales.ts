@@ -12,6 +12,7 @@ export const SERVICE_PACKAGE_KINDS = {
 export const SERVICE_PACKAGE_KIND_LABELS: Record<string, string> = {
   DISASTER_PROTECTION: 'Bảo vệ thiên tai',
   MAINTENANCE: 'Bảo trì định kỳ',
+  WARRANTY_EXTENSION: 'Gia hạn bảo hành',
 }
 
 /** Gói đang bán (isActive) hay đã ngừng bán: ngừng bán thì khách không mua mới được, gói đã mua không đổi */
@@ -132,6 +133,7 @@ export const ITEM_COVERAGES: Record<string, string> = {
   REPAIR_WARRANTY: 'Bảo hành sửa chữa',
   DISASTER_PROTECTION: 'Gói bảo vệ thiên tai',
   MANUFACTURER_WARRANTY: 'Bảo hành của hãng',
+  WARRANTY_EXTENSION: 'Gia hạn bảo hành',
   CHARGEABLE: 'Khách trả tiền',
 }
 

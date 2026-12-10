@@ -1,5 +1,6 @@
 import type { InstalledAssetView, ServiceItemView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { EquipmentRecordView, PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
+import type { StaffCoveredPanelView, StaffSubscriptionView } from '@/types/res/managerAfterSalesRes'
 import type { CreatePickupRequest, ReturnVerificationRequest } from '@/types/req/technicianAfterSalesReq'
 import type { OffSiteOutcomeRequest, ReplacementApprovalRequest } from '@/types/req/managerAfterSalesReq'
 
@@ -43,6 +44,45 @@ export function manufacturerWarrantyEnd(
   const asset = item.assetId ? equipment.find((a) => a.assetId === item.assetId) : undefined
   if (!asset || asset.warrantySource !== 'CATALOG_PRODUCT' || !asset.warrantyEndsAt) return null
   return new Date(reportedAt).getTime() < new Date(asset.warrantyEndsAt).getTime() ? asset.warrantyEndsAt : null
+}
+
+const EXTENSION_STATUSES = ['PAID', 'ACTIVE', 'EXPIRED']
+
+/**
+ * Kỳ gia hạn bảo hành phủ tấm pin của hạng mục lúc khách báo lỗi, theo cách backend xét (ServiceManagerHandlers): kỳ bảo vệ đúng tấm
+ * đó, đã trả tiền trước lúc báo, trạng thái PAID / ACTIVE / EXPIRED và ngày báo nằm trong [bắt đầu, kết thúc). Không có thì null
+ */
+export function warrantyExtensionTerm<
+  T extends Pick<StaffSubscriptionView, 'status' | 'paidAt' | 'startsAt' | 'endsAt'> & {
+    coveredPanels: Pick<StaffCoveredPanelView, 'assetId' | 'unitCount'>[]
+  },
+>(item: Pick<ServiceItemView, 'assetId'>, terms: T[], reportedAt: string): T | null {
+  if (!item.assetId) return null
+  const at = new Date(reportedAt).getTime()
+  const time = (value: string | null) => (value ? new Date(value).getTime() : Number.NaN)
+  return (
+    terms.find(
+      (t) =>
+        EXTENSION_STATUSES.includes(t.status) &&
+        t.coveredPanels.some((p) => p.assetId === item.assetId && p.unitCount === 1) &&
+        time(t.paidAt) <= at &&
+        time(t.startsAt) <= at &&
+        at < time(t.endsAt),
+    ) ?? null
+  )
+}
+
+export const WARRANTY_EXTENSION_REJECTED =
+  'Tấm pin này không có kỳ gia hạn bảo hành đã thanh toán vào lúc khách báo lỗi. Chọn cách tính chi phí khác.'
+
+/** Backend từ chối "gia hạn bảo hành" bằng mã trạng thái chung; nhận ra qua câu gốc để báo đúng lý do */
+export function isWarrantyExtensionRejected(error: unknown) {
+  const e = error as { code?: unknown; serverMessage?: unknown } | null
+  return (
+    e?.code === 'AFTER_SALES_INVALID_STATE' &&
+    typeof e.serverMessage === 'string' &&
+    /warranty extension/i.test(e.serverMessage)
+  )
 }
 
 /** Hạng mục bảo hành (không tính tiền khách): chỉ những hạng mục này được duyệt thiết bị thay thế */

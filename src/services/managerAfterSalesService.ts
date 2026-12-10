@@ -20,7 +20,7 @@ import type {
   ServiceRequestSummary,
   ServiceRequestView,
 } from '@/types/res/customerAfterSalesRes'
-import type { BundledPackageView, SalesAssigneeView } from '@/types/res/managerAfterSalesRes'
+import type { BundledPackageView, SalesAssigneeView, StaffSubscriptionView } from '@/types/res/managerAfterSalesRes'
 import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type { SalesTaskView } from '@/types/res/salesAfterSalesRes'
 import { get, post, put } from '@/services/api/client'
@@ -155,6 +155,47 @@ export function approvePickupReplacement(pickupItemId: string, body: Replacement
 // shortcut: đọc tối đa 10 trang (1000 thiết bị), công trình lớn hơn thì cần tìm theo serial
 const EQUIPMENT_PAGE_SIZE = 100
 const EQUIPMENT_MAX_PAGES = 10
+
+// shortcut: đọc tối đa 5 trang (500 kỳ gia hạn) của một công trình, đủ cho số tấm pin của một công trình hiện nay
+const SUBSCRIPTION_PAGE_SIZE = 100
+const SUBSCRIPTION_MAX_PAGES = 5
+
+/** Bộ lọc gói khách đã mua; chuỗi rỗng là không lọc. Trang đánh số từ 1, phân trang ở server */
+export type StaffSubscriptionQuery = {
+  projectId?: string
+  kind?: string
+  status?: string
+  page: number
+  pageSize: number
+}
+
+/** Gói khách đã mua (mua riêng và gói đi kèm đã tạo), mới nhất trước; chỉ đọc, quản lý và quản trị */
+export function listStaffSubscriptions({ projectId, kind, status, page, pageSize }: StaffSubscriptionQuery) {
+  return get<PagedResult<StaffSubscriptionView>>(api.subscriptions, {
+    params: { projectId: projectId || undefined, kind: kind || undefined, status: status || undefined, page, pageSize },
+  })
+}
+
+/** Một gói khách đã mua; gói bảo trì có thêm các lượt bảo trì */
+export function getStaffSubscription(subscriptionId: string) {
+  return get<StaffSubscriptionView>(api.subscription(subscriptionId))
+}
+
+/** Mọi kỳ gia hạn bảo hành của một công trình, mọi trạng thái; backend lọc và xếp mới nhất trước */
+export async function listProjectWarrantyExtensions(projectId: string) {
+  const rows: StaffSubscriptionView[] = []
+  for (let page = 1; page <= SUBSCRIPTION_MAX_PAGES; page++) {
+    const result = await listStaffSubscriptions({
+      projectId,
+      kind: 'WARRANTY_EXTENSION',
+      page,
+      pageSize: SUBSCRIPTION_PAGE_SIZE,
+    })
+    rows.push(...result.items)
+    if (page >= result.totalPages) break
+  }
+  return rows
+}
 
 /** Mọi thiết bị của công trình của yêu cầu, kèm hạn bảo hành và trạng thái đang mang đi sửa */
 export async function listRequestEquipment(requestId: string) {

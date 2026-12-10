@@ -310,7 +310,7 @@ export type WarrantyView = {
 
 /**
  * Hạng mục kỹ thuật viên chẩn đoán. `coverage`: PENDING | INSTALLATION_WARRANTY | REPAIR_WARRANTY | MANUFACTURER_WARRANTY |
- * DISASTER_PROTECTION | CHARGEABLE
+ * WARRANTY_EXTENSION | DISASTER_PROTECTION | CHARGEABLE
  */
 export type ServiceItemView = {
   itemId: string

@@ -388,6 +388,9 @@ export const ENDPOINTS = {
     unappliedMoney: '/manager/after-sales/unapplied-money',
     /** Gói đi kèm hợp đồng lắp đặt (?status=&page=&pageSize=) và đối soát lại sau khi sửa thiết bị đã lắp (backend 763cb0b) */
     bundledPackages: '/manager/after-sales/bundled-packages',
+    /** Gói khách đã mua, chỉ đọc, luôn phân trang (?customerUserId=&contractId=&projectId=&assetId=&kind=&status=&page=&pageSize=) */
+    subscriptions: '/manager/after-sales/subscriptions',
+    subscription: (subscriptionId: string) => `/manager/after-sales/subscriptions/${encode(subscriptionId)}`,
     reconcileBundledPackage: (commitmentId: string) =>
       `/manager/after-sales/bundled-packages/${encode(commitmentId)}/reconcile`,
     // Thiết bị mang đi sửa: số theo dõi, kết quả sửa, duyệt thiết bị thay thế
