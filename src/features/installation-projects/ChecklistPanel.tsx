@@ -10,8 +10,11 @@ import { Progress } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { acceptFor, fileProblem, fileTypesText, maxSizeText } from '@/features/files/fileDisplay'
 import { ErrorLine } from '@/features/installation-projects/formParts'
+import { SurveyDetailDialog } from '@/features/installation-projects/SurveyDetailDialog'
+import { SurveyFeasibility } from '@/features/installation-projects/SurveyFeasibility'
 import {
   checklistItemLabel,
+  checklistItemText,
   checklistStatusLabel,
   formatFileSize,
   installationErrorMessage,
@@ -216,48 +219,59 @@ function ChecklistDialog({
 
 export function ChecklistPanel({ project }: { project: InstallationStaffView }) {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [viewingSurvey, setViewingSurvey] = useState(false)
   const editing = project.checklist.find((item) => item.itemId === editingId) ?? null
-  const locked = isFinal(project.status)
+  // Backend giữ nguyên checklist từ lúc bắt đầu thi công (căn cứ của việc bắt đầu), dự án đã khép lại cũng vậy
+  const locked = isFinal(project.status) || project.startedAt !== null
   return (
     <Panel>
       <PanelHeader title="Checklist trước khi thi công" />
       <PanelBody>
+        <SurveyFeasibility surveyRequestId={project.surveyRequestId} onView={() => setViewingSurvey(true)} />
         {project.checklist.length === 0 ? (
           <p className="text-body text-fg-2">Dự án không có hạng mục nào.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {project.checklist.map((item) => (
-              <li
-                key={item.itemId}
-                className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 first:pt-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-fg">{checklistItemLabel(item)}</span>
+            {project.checklist.map((item) => {
+              const text = checklistItemText(item)
+              const meta = [
+                item.isRequired ? null : 'Không bắt buộc',
+                item.verifiedAt ? `Xác nhận lúc ${formatMoment(item.verifiedAt)}` : null,
+              ].filter(Boolean)
+              return (
+                <li key={item.itemId} className="py-4 first:pt-0 last:pb-0">
+                  <p className="font-medium text-fg">{checklistItemLabel(item)}</p>
+                  <p className="mt-1">
                     <Badge tone={item.status === 'SATISFIED' ? 'ok' : 'neutral'}>
                       {checklistStatusLabel(item.status)}
                     </Badge>
                   </p>
-                  <p className="mt-1 text-meta text-fg-2">
-                    {item.isRequired ? 'Bắt buộc trước khi thi công' : 'Không bắt buộc'}
-                    {item.evidenceFileId ? '. Có tài liệu đã xác minh' : ''}
-                    {item.verifiedAt ? `. Xác nhận lúc ${formatMoment(item.verifiedAt)}` : ''}
-                  </p>
+                  {text && <p className="mt-1 text-body text-fg-2">{text}</p>}
                   {item.note && <p className="mt-1 text-body text-fg-2">{item.note}</p>}
-                </div>
-                {!locked && (
-                  <Button variant="soft" size="sm" icon="edit" onClick={() => setEditingId(item.itemId)}>
-                    Sửa
-                    <span className="sr-only"> {checklistItemLabel(item)}</span>
-                  </Button>
-                )}
-              </li>
-            ))}
+                  {meta.length > 0 && <p className="tnum mt-1 text-meta text-fg-3">{meta.join('. ')}</p>}
+                  {!locked && (
+                    <Button
+                      variant="soft"
+                      size="sm"
+                      icon="edit"
+                      className="mt-3"
+                      onClick={() => setEditingId(item.itemId)}
+                    >
+                      Sửa
+                      <span className="sr-only"> {checklistItemLabel(item)}</span>
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
       </PanelBody>
       {editing && !locked && (
         <ChecklistDialog key={editing.itemId} project={project} item={editing} onClose={() => setEditingId(null)} />
+      )}
+      {viewingSurvey && (
+        <SurveyDetailDialog surveyRequestId={project.surveyRequestId} onClose={() => setViewingSurvey(false)} />
       )}
     </Panel>
   )

@@ -46,7 +46,7 @@ export function submitErrorText(error: unknown, failure: SubmitFailure = submitF
     case 'unavailable':
       return UNAVAILABLE
     case 'support':
-      return 'Số tiền phải thu của khoản này đã đổi so với lúc chọn tiền mặt nên chưa gửi được phiếu thu. Báo quản lý hoặc bộ phận hỗ trợ.'
+      return 'Số tiền phải thu của khoản này đã đổi so với lúc chọn tiền mặt nên chưa gửi được phiếu thu. Báo kinh doanh hoặc bộ phận hỗ trợ.'
     case 'forbidden':
       return 'Tài khoản của bạn không được gửi phiếu thu cho khoản này.'
     case 'gone':

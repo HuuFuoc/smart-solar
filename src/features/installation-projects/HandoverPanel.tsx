@@ -3,6 +3,7 @@ import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { PanelQuery } from '@/features/installation-projects/formParts'
 import { assetTypeLabel } from '@/features/installation-projects/projectDisplay'
+import { requiresSerial } from '@/features/installations/serialRules'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useHandoverQuery } from '@/hooks/useManagerInstallations'
 import type { AssetView, HandoverAssetView } from '@/types/res/managerInstallationsRes'
@@ -16,6 +17,8 @@ function AssetTable({ assets }: { assets: (AssetView | HandoverAssetView)[] }) {
       <thead>
         <tr>
           <Th>Thiết bị</Th>
+          <Th>Serial</Th>
+          <Th>Vị trí</Th>
           <Th className="text-right">Số lượng</Th>
           <Th className="text-right">Bảo hành</Th>
         </tr>
@@ -30,6 +33,14 @@ function AssetTable({ assets }: { assets: (AssetView | HandoverAssetView)[] }) {
                 {a.manufacturer} {a.model}
               </p>
             </Td>
+            <Td label="Serial" className="tnum">
+              {a.serialNumber ?? (
+                <span className={requiresSerial(a.assetType) ? 'font-medium text-warn' : 'text-fg-3'}>
+                  {requiresSerial(a.assetType) ? 'Lô chưa có serial' : 'Không có'}
+                </span>
+              )}
+            </Td>
+            <Td label="Vị trí">{a.positionCode ?? <span className="text-fg-3">Chưa ghi</span>}</Td>
             <Td label="Số lượng" className="tnum lg:text-right">
               {a.quantity.toLocaleString('vi-VN')}
             </Td>

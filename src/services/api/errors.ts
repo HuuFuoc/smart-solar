@@ -173,7 +173,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_CHECKLIST_INCOMPLETE: 'Quản lý chưa hoàn tất các hạng mục bắt buộc trước thi công.',
   INSTALLATION_EVIDENCE_REQUIRED: 'Cần ít nhất một ảnh thi công của lượt này trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_ASSETS_REQUIRED: 'Ghi tấm pin và inverter đã lắp trước khi gửi báo cáo hoàn thành.',
-  INSTALLATION_DUPLICATE_SERIAL: 'Số serial này đã được ghi trên hệ thống (trùng hãng và serial). Kiểm tra lại.',
+  INSTALLATION_DUPLICATE_SERIAL:
+    'Có serial đã được ghi trên hệ thống (trùng hãng và serial). Không serial nào của lần này được lưu. Kiểm tra lại.',
+  // Ghi serial theo danh sách / dãy (backend 0ff75df)
+  INSTALLATION_SERIAL_BATCH_VALIDATION_FAILED:
+    'Danh sách hoặc dãy serial chưa hợp lệ. Kiểm tra các ô được đánh dấu; không serial nào của lần này được lưu.',
+  INSTALLATION_ASSET_QUANTITY_EXCEEDED:
+    'Vượt số tấm pin hoặc inverter của hợp đồng. Sửa hoặc xoá dòng ghi nhầm trước; lắp sản phẩm khác thì ghi thay vào số của hợp đồng.',
+  INSTALLATION_SERIALS_REQUIRED:
+    'Còn tấm pin hoặc inverter ghi theo lô chưa có serial. Đổi các lô đó sang serial rồi gửi lại báo cáo.',
   INSTALLATION_ASSET_PRODUCT_VALIDATION_FAILED:
     'Thiết bị đã chọn không khớp với danh mục sản phẩm hoặc thời hạn bảo hành không hợp lệ. Chọn đúng sản phẩm trong danh sách.',
   INSTALLATION_ASSET_QUANTITY_VALIDATION_FAILED:

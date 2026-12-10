@@ -226,6 +226,10 @@ export const ENDPOINTS = {
     amendments: (appointmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/amendments`,
   },
+  // Tra cứu thiết bị đã lắp (chỉ đọc, phân trang): kỹ thuật viên, kinh doanh, quản lý, quản trị; ít nhất một điều kiện lọc
+  staffEquipment: {
+    list: '/staff/equipment',
+  },
   staffOnSiteSurvey: {
     base: (surveyRequestId: string) => `/survey-requests/${encode(surveyRequestId)}/onsite-survey`,
     attachmentUrl: (surveyRequestId: string, attachmentId: string) =>
@@ -272,6 +276,9 @@ export const ENDPOINTS = {
     evidenceUrl: (projectId: string, evidenceId: string) =>
       `/technicians/me/installation-projects/${encode(projectId)}/evidence/${encode(evidenceId)}/url`,
     assets: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/assets`,
+    // Ghi một danh sách hoặc một dãy serial của một sản phẩm (tối đa 500), mỗi serial một thiết bị
+    serialBatch: (projectId: string) =>
+      `/technicians/me/installation-projects/${encode(projectId)}/assets/serial-batch`,
     // Sửa / xoá một dòng thiết bị ghi nhầm (PUT thân lệnh đầy đủ, DELETE ?revision=&reason=)
     asset: (projectId: string, assetId: string) =>
       `/technicians/me/installation-projects/${encode(projectId)}/assets/${encode(assetId)}`,

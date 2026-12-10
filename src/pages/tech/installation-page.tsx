@@ -21,9 +21,11 @@ import {
   assetTypeLabel,
   assetUnits,
   deciderLabel,
-  formatWarrantyMonths,
 } from '@/features/installations/installationDisplay'
+import { InstalledDeviceTable } from '@/features/installations/InstalledDeviceTable'
+import { unidentifiedAssets, unidentifiedText } from '@/features/installations/serialRules'
 import { StartInstallation } from '@/features/installations/StartInstallation'
+import { useSerialCoverage } from '@/features/installations/useSerialCoverage'
 import {
   assignmentStatusLabel,
   awaitsStart,
@@ -44,61 +46,8 @@ import {
 } from '@/features/pre-surveys/preSurveyDisplay'
 import { useInstallationEvidenceQuery, useMyInstallationQuery } from '@/hooks/useTechnicianInstallations'
 import { getInstallationEvidenceUrl } from '@/services/technicianInstallationService'
-import { cx } from '@/utils/cx'
-import type { AcceptanceView, AssetView, EquipmentComparisonView } from '@/types/res/customerInstallationsRes'
+import type { AcceptanceView } from '@/types/res/customerInstallationsRes'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
-
-const ASSET_ICONS: Record<string, string> = { INVERTER: 'bolt', SOLAR_PANEL: 'grid_view' }
-
-/** Đúng / khác hợp đồng chỉ khi backend đã so sánh được */
-function contractTag(asset: AssetView, equipment?: EquipmentComparisonView | null) {
-  if (!equipment) return null
-  if (equipment.status === 'MATCHES') return { label: 'Đúng hợp đồng', tone: 'ok' as const }
-  const differs = asset.productId != null && equipment.differences.some((d) => d.productId === asset.productId)
-  return differs ? { label: 'Khác hợp đồng', tone: 'warn' as const } : null
-}
-
-function AssetField({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-meta text-fg-3">{label}</dt>
-      <dd className={cx('text-body font-medium wrap-break-word text-fg', mono && 'tnum')}>{children}</dd>
-    </div>
-  )
-}
-
-function AssetCards({ assets, equipment }: { assets: AssetView[]; equipment?: EquipmentComparisonView | null }) {
-  return (
-    <ul className="space-y-4">
-      {assets.map((a) => {
-        const tag = contractTag(a, equipment)
-        return (
-          <li key={a.assetId} className="rounded-container border border-line bg-surface-2 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="sv-chip sv-chip-plain gap-1.5">
-                <Icon name={ASSET_ICONS[a.assetType] ?? 'inventory_2'} className="text-[16px]" />
-                {assetTypeLabel(a.assetType)}
-              </span>
-              {tag && (
-                <span className="sv-pill" data-tone={tag.tone}>
-                  <Badge tone={tag.tone}>{tag.label}</Badge>
-                </span>
-              )}
-            </div>
-            <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-              <AssetField label="Hãng">{a.manufacturer}</AssetField>
-              <AssetField label="Model">{a.model}</AssetField>
-              <AssetField label="Số lượng" mono>
-                {a.quantity.toLocaleString('vi-VN')}
-              </AssetField>
-              <AssetField label="Bảo hành">{formatWarrantyMonths(a.warrantyMonths)}</AssetField>
-            </dl>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
 
 /** Tiêu đề khối có icon thương hiệu đứng trước */
 function BlockTitle({ icon, children }: { icon: string; children: ReactNode }) {
@@ -142,8 +91,13 @@ function ReportHistory({ items }: { items: AcceptanceView[] }) {
 
 function InstallationDetail({ view, now }: { view: InstallationTechnicianView; now: number }) {
   const [addingAssets, setAddingAssets] = useState(false)
+  // Dòng backend báo còn thiếu serial khi gửi báo cáo hoàn thành
+  const [flagged, setFlagged] = useState<ReadonlySet<string>>(() => new Set())
   const work = canWork(view)
   const withWork = showsWork(view)
+  const serial = useSerialCoverage(view.projectId, view.assets, { enabled: withWork })
+  const editable = work && serial.canModify !== false
+  const missingSerials = unidentifiedText(unidentifiedAssets(view.assets), assetTypeLabel)
   const evidence = useInstallationEvidenceQuery(view.projectId, { enabled: withWork })
   const status = technicianStatusMeta(view)
   const site = view.site
@@ -255,7 +209,7 @@ function InstallationDetail({ view, now }: { view: InstallationTechnicianView; n
                   title={<BlockTitle icon="settings">Thiết bị đã lắp</BlockTitle>}
                   description={
                     view.assets.length > 0
-                      ? `Hiện có ${assetUnits(view.assets).toLocaleString('vi-VN')} thiết bị trong hệ thống`
+                      ? `Hiện có ${assetUnits(view.assets).toLocaleString('vi-VN')} thiết bị trong hệ thống${missingSerials ? `, ${missingSerials}` : ''}`
                       : undefined
                   }
                   action={
@@ -272,13 +226,19 @@ function InstallationDetail({ view, now }: { view: InstallationTechnicianView; n
                     <AssetEntry
                       projectId={view.projectId}
                       equipment={view.equipment}
+                      assets={view.assets}
                       onClose={() => setAddingAssets(false)}
                     />
                   )}
-                  {view.assets.length > 0 ? (
-                    <AssetCards assets={view.assets} equipment={view.equipment} />
-                  ) : (
-                    !addingAssets && <p className="text-body text-fg-2">Chưa ghi thiết bị nào.</p>
+                  {(view.assets.length > 0 || !addingAssets) && (
+                    <InstalledDeviceTable
+                      projectId={view.projectId}
+                      assets={view.assets}
+                      revision={Math.max(view.revision, serial.revision)}
+                      editable={editable}
+                      coverage={serial.coverage}
+                      highlight={flagged}
+                    />
                   )}
                   {view.equipment && view.equipment.differences.length > 0 && (
                     <section aria-labelledby="equipment-differences" className="space-y-2">
@@ -304,7 +264,13 @@ function InstallationDetail({ view, now }: { view: InstallationTechnicianView; n
               <Panel id="installation-report" className="scroll-mt-6">
                 <PanelHeader title={<BlockTitle icon="description">Báo cáo hoàn thành</BlockTitle>} />
                 <PanelBody className="space-y-6">
-                  {work && <CompletionReportForm view={view} />}
+                  {work && (
+                    <CompletionReportForm
+                      view={view}
+                      coverage={serial.coverage}
+                      onSerialsRequired={(ids) => setFlagged(new Set(ids))}
+                    />
+                  )}
                   {view.acceptances.length > 0 ? (
                     <ReportHistory items={view.acceptances} />
                   ) : (

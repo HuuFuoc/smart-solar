@@ -231,6 +231,7 @@ function AssetTable({
           <tr>
             <Th>Thiết bị</Th>
             <Th>Hãng, model</Th>
+            <Th>Serial</Th>
             <Th className="text-right">Số lượng</Th>
             <Th>Bảo hành</Th>
             {warrantyOf && <Th>Bảo hành hãng đến</Th>}
@@ -245,6 +246,9 @@ function AssetTable({
               </Td>
               <Td label="Hãng, model">
                 {a.manufacturer} {a.model}
+              </Td>
+              <Td label="Serial" className="tnum">
+                {a.serialNumber ?? <span className="text-fg-3">Chưa có</span>}
               </Td>
               <Td label="Số lượng" className="tnum xl:text-right">
                 {a.quantity.toLocaleString('vi-VN')}

@@ -17,7 +17,7 @@ import { CompletionPanel } from '@/features/installation-projects/CompletionPane
 import { EquipmentPanel } from '@/features/installation-projects/EquipmentPanel'
 import { EventLog } from '@/features/installation-projects/EventLog'
 import { EvidencePanel } from '@/features/installation-projects/EvidencePanel'
-import { AssetsPanel, HandoverPanel } from '@/features/installation-projects/HandoverPanel'
+import { HandoverPanel } from '@/features/installation-projects/HandoverPanel'
 import {
   blockingChecklist,
   canCancel,
@@ -29,6 +29,7 @@ import {
   siteMapUrl,
 } from '@/features/installation-projects/projectDisplay'
 import { customerAcceptanceBlockers } from '@/features/installation-projects/acceptanceRules'
+import { EquipmentLookup } from '@/features/equipment-lookup/EquipmentLookup'
 import { StaffContractedEquipment } from '@/features/installations/ContractedEquipment'
 import { EnergyEstimatePanel } from '@/features/installations/EnergyEstimatePanel'
 import { StaffIotPanel } from '@/features/iot/StaffIotPanel'
@@ -318,13 +319,18 @@ function InstallationProjectPage() {
                   <EquipmentPanel project={p} canApprove={isManager} />
                 </div>
                 <div className="sv-card">
-                  <StaffContractedEquipment projectId={p.projectId} />
+                  <StaffContractedEquipment projectId={p.projectId} assets={p.assets} />
                 </div>
                 <div id="completion" className="sv-card scroll-mt-6">
                   <CompletionPanel project={p} />
                 </div>
-                <div className="sv-card">
-                  {completed ? <HandoverPanel projectId={p.projectId} /> : <AssetsPanel assets={p.assets} />}
+                {completed && (
+                  <div className="sv-card">
+                    <HandoverPanel projectId={p.projectId} />
+                  </div>
+                )}
+                <div id="installed-equipment" className="sv-card scroll-mt-6">
+                  <EquipmentLookup scope={{ projectId: p.projectId }} />
                 </div>
                 <div className="sv-card">
                   <EnergyEstimatePanel query={energy} />

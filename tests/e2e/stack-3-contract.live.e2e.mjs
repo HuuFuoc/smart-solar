@@ -2,8 +2,8 @@
 // thu): lịch khảo sát chờ nhận → bổ sung biên bản → kỹ thuật viên lập giỏ, chốt giá, trình bày, ghi khách đồng ý tại công trình →
 // backend lập ngay đúng một hợp đồng 30/70 (bản nháp) → khách đọc trước → thu 30% bằng QR → hẹn ngày (dự kiến, chờ ký giấy) → tải ảnh
 // từng trang hợp đồng giấy, chốt → SIGNED, lịch tự xác nhận, dự án lập → thi công khi đủ điều kiện (không cần trả đủ) → khách yêu cầu
-// làm lại rồi nghiệm thu → khoản 70% đến hạn → khách trả 70% → PAID. Hợp đồng thứ hai: 30% tiền mặt, quản lý xác nhận. Kinh doanh chỉ
-// đọc. Bước của vai trò khác ngoài giao diện đang kiểm (tiền đề) gọi API nghiệp vụ thật qua stack-flows.mjs.
+// làm lại rồi nghiệm thu → khoản 70% đến hạn → khách trả 70% → PAID. Hợp đồng thứ hai: 30% tiền mặt, kinh doanh xác nhận, quản lý chỉ
+// xem. Ngoài tiền mặt, kinh doanh chỉ đọc hợp đồng. Bước của vai trò khác ngoài giao diện đang kiểm (tiền đề) gọi API nghiệp vụ thật qua stack-flows.mjs.
 // Thanh toán dùng PayOS GIẢ LẬP của stack (local-test/fake-payos.mjs, cùng giao thức + webhook có chữ ký): PAID ở đây là do backend thật
 // xác nhận theo phụ thuộc giả lập, KHÔNG phải bằng chứng thanh toán PayOS thật (payOS không có sandbox: https://payos.vn/docs/moi-truong-test).
 import assert from 'node:assert/strict'
@@ -656,7 +656,7 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     assert.equal(again.error?.code, 'CONTRACT_INSTALLMENT_ALREADY_PAID')
   })
 
-  test('Khoản 30% tiền mặt (hợp đồng thứ hai): kỹ thuật viên không xác nhận được; quản lý xác nhận có phiếu thu → chờ ký giấy', async () => {
+  test('Khoản 30% tiền mặt (hợp đồng thứ hai): kỹ thuật viên không xác nhận được; quản lý chỉ xem; kinh doanh xác nhận có phiếu thu → chờ ký giấy', async () => {
     const second = await F.planContract('CUSTOMER2', `Nhà kho ${tag}`, state.productId, { through: 'agreed' })
     let page = await as('TECH', `/tech/contracts/${second.contractId}`)
     await page.locator('#installments').getByRole('button', { name: 'Khách trả tiền mặt' }).click()
@@ -666,7 +666,7 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
       .getByRole('button', { name: 'Ghi trả tiền mặt' })
       .click()
     await sawPath('POST', /\/technician\/contracts\/\{id\}\/installments\/1\/payment$/, t)
-    await page.getByText(/Chờ quản lý \/ quản trị xác nhận đã thu/).waitFor()
+    await page.getByText(/Chờ kinh doanh xác nhận đã thu/).waitFor()
     assert.equal(
       await page.getByRole('button', { name: 'Xác nhận đã thu' }).count(),
       0,
@@ -680,7 +680,15 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
       'chọn tiền mặt chưa phải đã trả',
     )
 
+    // Từ 29/11/2026 (backend PaymentDeskRoles.CashWrite) tiền mặt do kinh doanh / quản trị xác nhận; quản lý chỉ xem
     page = await as('MANAGER', `/manage/contracts/${second.contractId}`)
+    await page.locator('#installments').waitFor()
+    assert.equal(
+      await page.locator('#installments').getByRole('button', { name: 'Xác nhận đã thu' }).count(),
+      0,
+      'quản lý không xác nhận tiền mặt',
+    )
+    page = await as('SALES', `/ops/contracts/${second.contractId}`)
     await page.locator('#installments').getByRole('button', { name: 'Xác nhận đã thu' }).click()
     const dialog = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền mặt' })
     await dialog.locator('#cash-receipt').fill(`PT-30-${tag}`)
@@ -692,7 +700,7 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     await sawPath('POST', /\/manager\/payments\/\{id\}\/cash\/confirm$/, t)
     await F.poll(
       async () => (await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)).status === 'AWAITING_SIGNATURE',
-      'tiền mặt được quản lý xác nhận',
+      'tiền mặt được kinh doanh xác nhận',
     )
     const c = await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)
     assert.equal(c.paymentPlan.depositPaid, true)

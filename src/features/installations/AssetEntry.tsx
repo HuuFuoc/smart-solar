@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Icon } from '@/components/common/stitch-ui/Icon'
 import { Button } from '@/components/common/ui/button'
 import { Notice } from '@/components/common/ui/lists'
+import { Segmented } from '@/components/common/ui/segmented'
 import { AssetEntryRow } from '@/features/installations/AssetEntryRow'
 import {
   ASSET_LIMITS,
@@ -18,33 +19,112 @@ import {
   type AssetRow,
   type AssetRowErrors,
 } from '@/features/installations/assetForm'
+import { assetTypeLabel } from '@/features/installations/installationDisplay'
 import { keyForAttempt } from '@/features/installations/materialRules'
+import { SerialEntry, type SerialEntryMode } from '@/features/installations/SerialEntry'
+import { quantityExceededText, serialCoverage, type SerialMode } from '@/features/installations/serialRules'
 import { useProductsQuery } from '@/hooks/useProducts'
-import { useRegisterAssetsMutation } from '@/hooks/useTechnicianInstallations'
+import { useContractedEquipmentQuery, useRegisterAssetsMutation } from '@/hooks/useTechnicianInstallations'
 import { errorMessage, isApiError } from '@/services/api/errors'
 import { PRODUCT_PAGE_SIZE_MAX } from '@/services/productService'
-import type { EquipmentComparisonView } from '@/types/res/customerInstallationsRes'
+import type { ProductResponse } from '@/types/res/adminProductsRes'
+import type {
+  AssetView,
+  EquipmentComparisonView,
+  EquipmentDifference,
+} from '@/types/res/customerInstallationsRes'
 import { cx } from '@/utils/cx'
 
 const COLUMNS = 'xl:grid-cols-[2rem_9rem_minmax(0,1.6fr)_6.5rem_7.5rem_2.5rem]'
 const HEADERS = ['', 'Loại', 'Sản phẩm có sẵn', 'Số lượng', 'Bảo hành (tháng)', '']
 
-// Ghi thiết bị đã lắp: mỗi dòng một sản phẩm danh mục và số lượng, không ghi số serial hay vị trí lắp. Ghi nhầm thì sửa / xoá ở
-// khối "Hợp đồng và thực tế". Mỗi lần bấm Lưu có một Idempotency-Key; lỗi mạng mà bấm lại với cùng các dòng thì dùng lại khoá đó
-// nên backend không ghi trùng lô
+const METHODS: { value: SerialMode; label: string }[] = [
+  { value: 'single', label: 'Một serial' },
+  { value: 'list', label: 'Danh sách' },
+  { value: 'range', label: 'Dãy liên tiếp' },
+  { value: 'lot', label: 'Lô tạm' },
+]
+
+// Ghi thiết bị đã lắp. Tấm pin, inverter ghi bằng serial thật (một serial, danh sách hoặc dãy liên tiếp); "Lô tạm" đếm theo số
+// lượng, chỉ là chỗ giữ tạm với tấm pin / inverter (báo hoàn thành cần đủ serial) và là cách ghi bình thường của thiết bị khác.
+// Ghi nhầm thì sửa / xoá ở bảng thiết bị đã lắp
 export function AssetEntry({
   projectId,
   equipment,
+  assets,
   onClose,
 }: {
   projectId: string
   equipment?: EquipmentComparisonView | null
+  assets: readonly AssetView[]
+  onClose: () => void
+}) {
+  const [method, setMethod] = useState<SerialMode>('list')
+  const catalog = useProductsQuery({ PageSize: PRODUCT_PAGE_SIZE_MAX, SortBy: 'name', SortDirection: 'asc' })
+  const contracted = useContractedEquipmentQuery(projectId)
+  const products = useMemo(() => catalog.data?.items ?? [], [catalog.data])
+  const differences = useMemo(() => equipment?.differences ?? [], [equipment])
+  const coverage = useMemo(() => serialCoverage(contracted.data?.items ?? [], assets), [contracted.data, assets])
+
+  return (
+    <div className="space-y-4">
+      <Segmented label="Cách ghi thiết bị" options={METHODS} value={method} onChange={setMethod} />
+      {catalog.isError && (
+        <Notice tone="warn">
+          <span className="flex flex-wrap items-center gap-2">
+            <span>Không tải được danh mục sản phẩm ({catalog.error?.message}).</span>
+            <button type="button" className="ui-link font-medium" onClick={() => void catalog.refetch()}>
+              Thử lại
+            </button>
+          </span>
+        </Notice>
+      )}
+      {method === 'lot' ? (
+        <LotEntry
+          projectId={projectId}
+          products={products}
+          differences={differences}
+          catalogPending={catalog.isPending}
+          catalogMissing={!catalog.isPending && !catalog.isError}
+          onClose={onClose}
+        />
+      ) : (
+        <SerialEntry
+          key={method}
+          projectId={projectId}
+          mode={method as SerialEntryMode}
+          products={products}
+          catalogPending={catalog.isPending}
+          differences={differences}
+          coverage={coverage}
+          coveragePending={contracted.isPending}
+          assets={assets}
+          onClose={onClose}
+        />
+      )}
+    </div>
+  )
+}
+
+// Ghi theo lô: mỗi dòng một sản phẩm danh mục và số lượng, không ghi serial hay vị trí. Mỗi lần bấm Lưu có một Idempotency-Key;
+// lỗi mạng mà bấm lại với cùng các dòng thì dùng lại khoá đó nên backend không ghi trùng lô
+function LotEntry({
+  projectId,
+  products,
+  differences,
+  catalogPending,
+  catalogMissing,
+  onClose,
+}: {
+  projectId: string
+  products: ProductResponse[]
+  differences: EquipmentDifference[]
+  catalogPending: boolean
+  /** Danh mục đã tải xong: mới báo "chưa có sản phẩm cho loại này" */
+  catalogMissing: boolean
   onClose: () => void
 }) {
   const register = useRegisterAssetsMutation()
-  const catalog = useProductsQuery({ PageSize: PRODUCT_PAGE_SIZE_MAX, SortBy: 'name', SortDirection: 'asc' })
-  const products = useMemo(() => catalog.data?.items ?? [], [catalog.data])
-  const differences = useMemo(() => equipment?.differences ?? [], [equipment])
   const diffByProduct = useMemo(() => new Map(differences.map((d) => [d.productId, d])), [differences])
   const contractedMissing = useMemo(
     () => differences.filter((d) => d.contractedQuantity > d.installedQuantity),
@@ -102,14 +182,17 @@ export function AssetEntry({
         setRejected(byRow)
         focusFirstError(byRow)
       }
-      setError(errorMessage(e))
+      setError(
+        isApiError(e) && e.code === 'INSTALLATION_ASSET_QUANTITY_EXCEEDED'
+          ? (quantityExceededText(e.details, assetTypeLabel) ?? errorMessage(e))
+          : errorMessage(e),
+      )
     }
   }
 
   const missingCatalog =
-    !catalog.isPending &&
-    !catalog.isError &&
-    rows.some((r) => filterProductsForAssetType(products, r.assetType, differences).length === 0)
+    catalogMissing && rows.some((r) => filterProductsForAssetType(products, r.assetType, differences).length === 0)
+  const temporary = rows.some((r) => r.assetType === 'PANEL' || r.assetType === 'INVERTER')
 
   return (
     <form
@@ -120,9 +203,10 @@ export function AssetEntry({
         void submit()
       }}
     >
-      <Notice tone="info">
-        Mỗi dòng chọn đúng sản phẩm trong danh mục và số lượng đã lắp. Ghi nhầm thì sửa hoặc xoá ở bảng Hợp đồng và thực
-        tế.
+      <Notice tone={temporary ? 'warn' : 'info'}>
+        {temporary
+          ? 'Tấm pin, inverter ghi theo lô chỉ là tạm: trước khi báo hoàn thành phải đổi lô sang serial thật. Pin lưu trữ, đồng hồ, thiết bị khác ghi theo lô được.'
+          : 'Mỗi dòng chọn đúng sản phẩm trong danh mục và số lượng đã lắp. Ghi nhầm thì sửa hoặc xoá ở bảng thiết bị đã lắp.'}
       </Notice>
       {contractedMissing.length > 0 && (
         <Notice tone="info">
@@ -134,16 +218,6 @@ export function AssetEntry({
             )
             .join(', ')}
           .
-        </Notice>
-      )}
-      {catalog.isError && (
-        <Notice tone="warn">
-          <span className="flex flex-wrap items-center gap-2">
-            <span>Không tải được danh mục sản phẩm ({catalog.error?.message}).</span>
-            <button type="button" className="ui-link font-medium" onClick={() => void catalog.refetch()}>
-              Thử lại
-            </button>
-          </span>
         </Notice>
       )}
       {missingCatalog && (
@@ -169,7 +243,7 @@ export function AssetEntry({
             products={products}
             differences={differences}
             diffByProduct={diffByProduct}
-            catalogPending={catalog.isPending}
+            catalogPending={catalogPending}
             onChangeRow={(fn) => updateRow(row.key, fn)}
             onRemove={() => {
               setRows((current) => current.filter((r) => r.key !== row.key))

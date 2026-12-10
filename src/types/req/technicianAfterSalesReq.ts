@@ -10,6 +10,26 @@ export type ContinueRepairRequest = {
   partsAvailable?: boolean
 }
 
+export type CreatePickupRequest = {
+  destinationType?: string | null
+  destinationName?: string | null
+  /** Format: date-time */
+  expectedReturnAt?: string | null
+  notes?: string | null
+  technicianAcknowledged?: boolean
+  items?: PickupItemRequest[] | null
+}
+
+export type DeviceIdentificationRequest = {
+  /** Format: uuid */
+  lotAssetId?: string
+  serialNumber?: string | null
+  /** Format: uuid */
+  devicePhotoFileId?: string | null
+  /** Format: uuid */
+  serialLabelPhotoFileId?: string | null
+}
+
 export type DiagnosedItemRequest = {
   /** Format: uuid */
   assetId?: string | null
@@ -36,6 +56,19 @@ export type ItemResultRequest = {
   partsUsed?: string | null
 }
 
+export type PickupItemRequest = {
+  /** Format: uuid */
+  assetId?: string
+  /** Format: uuid */
+  serviceItemId?: string
+  physicalCondition?: string | null
+  reportedFault?: string | null
+  /** Format: uuid */
+  equipmentPhotoFileId?: string | null
+  /** Format: uuid */
+  serialLabelPhotoFileId?: string | null
+}
+
 export type ReplacementRequest = {
   /** Format: uuid */
   replacedAssetId?: string
@@ -43,6 +76,20 @@ export type ReplacementRequest = {
   model?: string | null
   serialNumber?: string | null
   specifications?: string | null
+}
+
+export type ReturnVerificationRequest = {
+  returnedSerialNumber?: string | null
+  /** Format: uuid */
+  returnPhotoFileId?: string | null
+  /** Format: uuid */
+  serialLabelPhotoFileId?: string | null
+  note?: string | null
+}
+
+export type SerialCheckRequest = {
+  serialNumber?: string | null
+  manufacturer?: string | null
 }
 
 export type VisitResponseRequest = {

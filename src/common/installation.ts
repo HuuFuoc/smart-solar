@@ -131,11 +131,26 @@ export const CHECKLIST_STATUS_LABELS: Record<string, string> = {
   NOT_APPLICABLE: 'Không áp dụng',
 }
 
-/** Mục checklist mặc định của mỗi dự án (code); backend chỉ có tên tiếng Anh */
-export const CHECKLIST_ITEMS: Record<string, string> = {
-  GRID_CONNECTION_APPROVAL: 'Đấu nối lưới điện, chấp thuận của EVN',
-  FIRE_SAFETY_APPROVAL: 'Thẩm duyệt phòng cháy chữa cháy (PCCC)',
-  STRUCTURAL_ASSESSMENT: 'Đánh giá kết cấu mái',
+/**
+ * Mục checklist mặc định của mỗi dự án (code); backend chỉ có tên tiếng Anh. `todo` hiện khi mục còn Chưa xong,
+ * `done` khi đã Đạt
+ */
+export const CHECKLIST_ITEMS: Record<string, { title: string; todo: string; done: string }> = {
+  FIRE_SAFETY_APPROVAL: {
+    title: 'Kiểm tra an toàn PCCC',
+    todo: 'Kiểm tra an toàn cháy nổ. Bổ sung hồ sơ thẩm định nếu công trình thuộc diện bắt buộc.',
+    done: 'Đã kiểm tra an toàn cháy nổ. Bổ sung hồ sơ thẩm định nếu công trình thuộc diện bắt buộc.',
+  },
+  GRID_CONNECTION_APPROVAL: {
+    title: 'Xác minh thủ tục thông báo và đấu nối điện',
+    todo: 'Hoàn thành thủ tục pháp lý và đáp ứng yêu cầu đấu nối tương ứng với loại hệ thống.',
+    done: 'Đã hoàn thành thủ tục pháp lý và đáp ứng yêu cầu đấu nối tương ứng với loại hệ thống.',
+  },
+  STRUCTURAL_ASSESSMENT: {
+    title: 'Đánh giá an toàn kết cấu mái',
+    todo: 'Xác minh khả năng chịu tải và điều kiện lắp đặt hệ thống.',
+    done: 'Đã xác minh khả năng chịu tải và điều kiện lắp đặt hệ thống.',
+  },
 }
 
 /** Loại sự kiện trong nhật ký dự án (events[].eventType) */

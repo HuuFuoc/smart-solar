@@ -7,6 +7,7 @@ import type {
   InstallationAssetCorrectionRequest,
   MaterialCorrectionRequest,
   MaterialUsageRequest,
+  SerialBatchRequest,
 } from '@/types/req/technicianInstallationsReq'
 import type {
   ContractedEquipmentView,
@@ -69,6 +70,16 @@ export function getInstallationEvidenceUrl(projectId: string, evidenceId: string
  */
 export function registerInstallationAssets(projectId: string, body: AssetsRequest, idempotencyKey: string) {
   return post<InstallationTechnicianView>(api.assets(projectId), body, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+}
+
+/**
+ * Một danh sách hoặc một dãy serial của một sản phẩm, tối đa 500 serial, mỗi serial thành một thiết bị số lượng 1. Tất cả hoặc
+ * không: một serial lỗi / trùng / vượt số hợp đồng thì không lưu gì. Cùng khoá + cùng thân lệnh thì backend trả lại kết quả cũ
+ */
+export function registerSerialBatch(projectId: string, body: SerialBatchRequest, idempotencyKey: string) {
+  return post<InstallationTechnicianView>(api.serialBatch(projectId), body, {
     headers: { 'Idempotency-Key': idempotencyKey },
   })
 }

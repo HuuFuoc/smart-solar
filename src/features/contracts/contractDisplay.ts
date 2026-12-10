@@ -221,7 +221,7 @@ export function contractNextStep(c: ContractView, viewer: ContractViewer): Track
         title: 'Đã ký, chờ khách thanh toán',
         body: staff
           ? 'Khách trả qua PayOS (hệ thống tự xác nhận) hoặc chọn tiền mặt (bạn ghi nhận ở khối Thanh toán khi nhận tiền).'
-          : 'Khách trả qua PayOS hoặc tiền mặt; quản lý ghi nhận tiền mặt. Kỹ thuật viên hẹn ngày thi công với khách.',
+          : 'Khách trả qua PayOS hoặc tiền mặt; kinh doanh ghi nhận tiền mặt. Kỹ thuật viên hẹn ngày thi công với khách.',
       }
     case 'PAID':
       return {

@@ -211,7 +211,7 @@ export function InstallmentPaymentBlock({
     try {
       await start.mutateAsync({ ...target, method })
       toast.success(
-        method === 'CASH' ? 'Đã ghi trả tiền mặt. Chờ quản lý xác nhận đã thu.' : 'Đã tạo mã QR. Chờ PayOS xác nhận.',
+        method === 'CASH' ? 'Đã ghi trả tiền mặt. Chờ kinh doanh xác nhận đã thu.' : 'Đã tạo mã QR. Chờ PayOS xác nhận.',
       )
       setAskCash(false)
     } catch (e) {
@@ -278,7 +278,7 @@ export function InstallmentPaymentBlock({
           <p className="text-body text-fg-2">
             {actor === 'customer'
               ? 'Bạn đã chọn trả tiền mặt. Khoản này chỉ được ghi đã trả khi Smart Solar xác nhận đã thu đủ.'
-              : 'Chờ quản lý / quản trị xác nhận đã thu (đúng số tiền, số phiếu thu, ảnh phiếu thu).'}
+              : 'Chờ kinh doanh xác nhận đã thu (đúng số tiền, số phiếu thu, ảnh phiếu thu).'}
           </p>
         )
       ) : view.paymentState === 'NOT_PAYABLE' ? (
@@ -336,7 +336,7 @@ export function InstallmentPaymentBlock({
         >
           <DialogTitle>{actor === 'customer' ? 'Trả tiền mặt?' : 'Khách trả tiền mặt?'}</DialogTitle>
           <p className="mt-2 text-body text-fg-2">
-            {name} {formatVnd(view.amount)}. Chọn tiền mặt chưa phải đã trả: quản lý / quản trị xác nhận đã thu (đúng số
+            {name} {formatVnd(view.amount)}. Chọn tiền mặt chưa phải đã trả: kinh doanh xác nhận đã thu (đúng số
             tiền, số phiếu thu, ảnh phiếu thu) thì khoản này mới được ghi đã trả.
           </p>
           {error && (

@@ -6,6 +6,7 @@ import type {
   InstallationAssetCorrectionRequest,
   MaterialCorrectionRequest,
   MaterialUsageRequest,
+  SerialBatchRequest,
 } from '@/types/req/technicianInstallationsReq'
 import type { ContractedEquipmentView, InstallationEvidenceFileView } from '@/types/res/customerInstallationsRes'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
@@ -101,6 +102,13 @@ export function useContractedEquipmentQuery(id: string, { enabled = true }: Opti
 export function useRegisterAssetsMutation() {
   return useInstallationMutation(({ id, assets, key }: { id: string; assets: AssetRequest[]; key: string }) =>
     technicianInstallationService.registerInstallationAssets(id, { assets }, key),
+  )
+}
+
+/** Danh sách / dãy serial. `key`: Idempotency-Key của lần bấm này; thử lại đúng thân lệnh thì gửi lại đúng key */
+export function useRegisterSerialBatchMutation() {
+  return useInstallationMutation(({ id, body, key }: { id: string; body: SerialBatchRequest; key: string }) =>
+    technicianInstallationService.registerSerialBatch(id, body, key),
   )
 }
 

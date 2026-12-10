@@ -14,14 +14,44 @@ export const ROOF_CONDITIONS = [
   { value: 'POOR', label: 'Kém' },
 ] as const
 
+/**
+ * Ba yêu cầu kỹ thuật viên xét tại công trình trước khi kết luận khả năng lắp đặt. Cũng là căn cứ của ba mục checklist trước
+ * khi thi công (kết cấu mái, PCCC, đấu nối điện) mà quản lý / quản trị xác nhận
+ */
+export const FEASIBILITY_REQUIREMENTS = [
+  {
+    key: 'STRUCTURAL',
+    label: 'Kết cấu mái',
+    text: 'Mái, xà gồ và khung đỡ chịu được tải của tấm pin và giá đỡ; mái không thấm dột, không mục, không cần gia cố.',
+  },
+  {
+    key: 'FIRE_SAFETY',
+    label: 'An toàn PCCC',
+    text: 'Có lối đi lại, thao tác trên mái; inverter và tủ điện đặt nơi khô ráo, thông thoáng, xa vật dễ cháy; có chỗ lắp thiết bị ngắt khẩn cấp.',
+  },
+  {
+    key: 'GRID',
+    label: 'Đấu nối điện',
+    text: 'Tủ điện, dây dẫn và aptomat hiện có đủ tải và đấu nối được với loại hệ thống sẽ lắp.',
+  },
+] as const
+
 export const INSTALLATION_FEASIBILITIES = [
-  { value: 'FEASIBLE', label: 'Lắp được', hint: 'Lắp theo phương án bình thường.' },
+  {
+    value: 'FEASIBLE',
+    label: 'Lắp được',
+    hint: 'Đạt đủ ba yêu cầu dưới đây, lắp theo phương án bình thường, không cần xử lý thêm.',
+  },
   {
     value: 'FEASIBLE_WITH_CONDITIONS',
     label: 'Lắp được, có điều kiện',
-    hint: 'Cần gia cố, dời vật cản… ghi ở phần ghi chú.',
+    hint: 'Có yêu cầu ở trên chưa đạt nhưng xử lý được trước khi lắp: gia cố mái, dời vật cản, bổ sung thiết bị an toàn, nâng cấp tủ điện hay dây dẫn… Ghi rõ yêu cầu nào và việc cần làm ở phần ghi chú.',
   },
-  { value: 'NOT_FEASIBLE', label: 'Không lắp được', hint: 'Ghi lý do ở phần ghi chú.' },
+  {
+    value: 'NOT_FEASIBLE',
+    label: 'Không lắp được',
+    hint: 'Có yêu cầu ở trên không đạt và không xử lý được. Ghi rõ yêu cầu nào và lý do ở phần ghi chú.',
+  },
 ] as const
 
 /** Loại ảnh / tài liệu. Backend bắt ít nhất một ảnh loại ROOF trước khi hoàn thành */

@@ -14,6 +14,7 @@ import { Field, Input, Radio, Select, Textarea, WithUnit, fieldMessageId } from 
 import { Segmented } from '@/components/common/ui/segmented'
 import { BillOfMaterialsFields } from '@/features/onsite-survey/BillOfMaterialsFields'
 import { ElectricalCabinetFields } from '@/features/onsite-survey/ElectricalCabinetFields'
+import { FeasibilityRequirements } from '@/features/onsite-survey/FeasibilityRequirements'
 import { directionLabel } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatCoordinates } from '@/features/onsite-survey/onSiteSurveyDisplay'
 import {
@@ -286,7 +287,16 @@ export function OnSiteSurveyFields({
                 checked={value.installationFeasibility === option.value}
                 onChange={() => onChange({ installationFeasibility: option.value })}
                 label={option.label}
-                description={option.hint}
+                description={
+                  option.value === 'FEASIBLE' ? (
+                    <>
+                      {option.hint}
+                      <FeasibilityRequirements className="mt-1 block" />
+                    </>
+                  ) : (
+                    option.hint
+                  )
+                }
               />
             ))}
           </div>

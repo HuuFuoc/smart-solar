@@ -1,11 +1,10 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@/components/common/ui/button'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import {
-  AssetCorrectionDialog,
   ExtraMaterialDialog,
   MaterialDialog,
   RemoveDialog,
@@ -13,28 +12,38 @@ import {
 } from '@/features/installations/ContractedEquipmentDialogs'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
 import { formatDifference, formatQuantity, modifyBlockedText } from '@/features/installations/materialRules'
+import { SerialSummary } from '@/features/installations/SerialSummary'
+import { serialCoverage } from '@/features/installations/serialRules'
 import { useStaffContractedEquipmentQuery } from '@/hooks/useManagerInstallations'
 import { useContractedEquipmentQuery } from '@/hooks/useTechnicianInstallations'
-import type {
-  AssetView,
-  ContractedEquipmentItemView,
-  ContractedEquipmentView,
-} from '@/types/res/customerInstallationsRes'
+import type { ContractedEquipmentItemView, ContractedEquipmentView } from '@/types/res/customerInstallationsRes'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
 import { cx } from '@/utils/cx'
 
 // Hợp đồng đã ký so với thực tế: thiết bị đã lắp (tấm pin, inverter, pin lưu trữ, đồng hồ) và vật tư đã dùng (cáp, đầu nối...).
 // Hợp đồng giá cố định: chênh lệch chỉ để theo dõi, không đổi tiền. Chỉ tấm pin / inverter lệch mới cần quản lý duyệt.
-// Kỹ thuật viên phụ trách ghi, sửa, xoá khi backend cho (canModifyAssets); quản lý, quản trị chỉ xem
+// Kỹ thuật viên phụ trách ghi, sửa, xoá vật tư khi backend cho (canModifyAssets); từng thiết bị sửa / xoá / đổi sang serial ở
+// bảng "Thiết bị đã lắp". Quản lý, quản trị chỉ xem
 
 type Dialog =
   | { kind: 'material'; target: MaterialTarget }
   | { kind: 'extra' }
   | { kind: 'remove-material'; subject: string; materialUsageId: string; extra: boolean }
-  | { kind: 'remove-asset'; subject: string; assetId: string }
-  | { kind: 'asset'; asset: AssetView }
+
+/** Dòng thiết bị đã ghi, đủ để đếm serial (view của kỹ thuật viên và của quản lý cùng có các trường này) */
+type RecordedAsset = {
+  assetId: string
+  assetType: string
+  productId: string | null
+  serialNumber: string | null
+  quantity: number
+}
 
 const qty = (value: number, unit: string) => `${formatQuantity(value)} ${unit}`.trim()
+
+/** Số thiết bị có serial riêng trong các dòng thoả điều kiện */
+const serialCount = (assets: readonly RecordedAsset[], match: (a: RecordedAsset) => boolean) =>
+  assets.filter((a) => a.serialNumber && match(a)).reduce((sum, a) => sum + a.quantity, 0)
 
 function Difference({ value, unit, flagged }: { value: number | null; unit: string; flagged: boolean }) {
   if (value === null) return null
@@ -59,73 +68,18 @@ function Actions({ children }: { children: ReactNode }) {
   return <div className="flex justify-end gap-2">{children}</div>
 }
 
-const lotText = (a: AssetView, unit: string) =>
-  [
-    a.serialNumber ? `Serial ${a.serialNumber}` : `Lô ${qty(a.quantity, unit)}`,
-    a.positionCode && `vị trí ${a.positionCode}`,
-  ]
-    .filter(Boolean)
-    .join(', ')
-
-function LotRows({
-  lots,
-  unit,
-  editable,
-  colSpan,
-  open,
-}: {
-  lots: AssetView[]
-  unit: string
-  editable: boolean
-  colSpan: number
-  open: (d: Dialog) => void
-}) {
-  return lots.map((a) => (
-    <Tr key={a.assetId}>
-      <Td colSpan={colSpan} className="pl-6! text-meta text-fg-2 lg:pl-9!">
-        {lotText(a, unit)}
-      </Td>
-      {editable && (
-        <Td className="w-px">
-          <Actions>
-            <Button size="sm" variant="info" icon="edit" onClick={() => open({ kind: 'asset', asset: a })}>
-              Sửa
-            </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              icon="delete"
-              onClick={() =>
-                open({
-                  kind: 'remove-asset',
-                  subject: `${lotText(a, unit).toLowerCase()} ${a.model}`,
-                  assetId: a.assetId,
-                })
-              }
-            >
-              Xoá
-            </Button>
-          </Actions>
-        </Td>
-      )}
-    </Tr>
-  ))
-}
-
 function EquipmentTable({
   data,
   items,
   assets,
-  editable,
-  open,
 }: {
   data: ContractedEquipmentView
   items: ContractedEquipmentItemView[]
-  assets: AssetView[] | null
-  editable: boolean
-  open: (d: Dialog) => void
+  /** null thì không có cột "Có serial" */
+  assets: readonly RecordedAsset[] | null
 }) {
-  const lotsOf = (ids: (a: AssetView) => boolean) => (assets ?? []).filter(ids)
+  const serials = (match: (a: RecordedAsset) => boolean) =>
+    assets && <Td className="tnum text-right whitespace-nowrap">{formatQuantity(serialCount(assets, match))}</Td>
   return (
     <section aria-labelledby="contracted-equipment" className="space-y-2">
       <h3 id="contracted-equipment" className="text-body font-semibold text-fg">
@@ -137,67 +91,45 @@ function EquipmentTable({
             <Th>Sản phẩm</Th>
             <Th className="text-right">Hợp đồng</Th>
             <Th className="text-right">Đã lắp</Th>
+            {assets && <Th className="text-right">Có serial</Th>}
             <Th className="text-right">Chênh lệch</Th>
-            {editable && (
-              <Th>
-                <span className="sr-only">Thao tác</span>
-              </Th>
-            )}
           </tr>
         </thead>
         <tbody>
           {items.map((i) => (
-            <Fragment key={i.productId}>
-              <Tr>
-                <Td>
-                  <ProductName name={i.name} sub={[i.brand, i.model].filter(Boolean).join(' ')} />
-                </Td>
-                <Td className="tnum text-right whitespace-nowrap">{qty(i.contractedQuantity, i.unit)}</Td>
-                <Td className="tnum text-right whitespace-nowrap">
-                  {qty(i.actualQuantity ?? i.installedQuantity, i.unit)}
-                </Td>
-                <Td className="text-right whitespace-nowrap">
-                  <Difference value={i.quantityDifference} unit={i.unit} flagged={i.approvalRelevant} />
-                </Td>
-                {editable && <Td />}
-              </Tr>
-              <LotRows
-                lots={lotsOf((a) => a.productId === i.productId)}
-                unit={i.unit}
-                editable={editable}
-                colSpan={4}
-                open={open}
-              />
-            </Fragment>
+            <Tr key={i.productId}>
+              <Td>
+                <ProductName name={i.name} sub={[i.brand, i.model].filter(Boolean).join(' ')} />
+              </Td>
+              <Td className="tnum text-right whitespace-nowrap">{qty(i.contractedQuantity, i.unit)}</Td>
+              <Td className="tnum text-right whitespace-nowrap">
+                {qty(i.actualQuantity ?? i.installedQuantity, i.unit)}
+              </Td>
+              {serials((a) => a.productId === i.productId)}
+              <Td className="text-right whitespace-nowrap">
+                <Difference value={i.quantityDifference} unit={i.unit} flagged={i.approvalRelevant} />
+              </Td>
+            </Tr>
           ))}
           {data.uncontracted.map((u) => (
-            <Fragment key={`${u.productId}-${u.assetType}`}>
-              <Tr>
-                <Td>
-                  <ProductName
-                    name={`${u.manufacturer} ${u.model}`}
-                    sub={`${assetTypeLabel(u.assetType)}, ngoài hợp đồng`}
-                  />
-                </Td>
-                <Td className="tnum text-right whitespace-nowrap text-fg-3">0</Td>
-                <Td className="tnum text-right whitespace-nowrap">{formatQuantity(u.installedQuantity)}</Td>
-                <Td className="text-right whitespace-nowrap">
-                  <Difference
-                    value={u.installedQuantity}
-                    unit=""
-                    flagged={u.assetType === 'PANEL' || u.assetType === 'INVERTER'}
-                  />
-                </Td>
-                {editable && <Td />}
-              </Tr>
-              <LotRows
-                lots={lotsOf((a) => u.assetIds.includes(a.assetId))}
-                unit=""
-                editable={editable}
-                colSpan={4}
-                open={open}
-              />
-            </Fragment>
+            <Tr key={`${u.productId}-${u.assetType}`}>
+              <Td>
+                <ProductName
+                  name={`${u.manufacturer} ${u.model}`}
+                  sub={`${assetTypeLabel(u.assetType)}, ngoài hợp đồng`}
+                />
+              </Td>
+              <Td className="tnum text-right whitespace-nowrap text-fg-3">0</Td>
+              <Td className="tnum text-right whitespace-nowrap">{formatQuantity(u.installedQuantity)}</Td>
+              {serials((a) => u.assetIds.includes(a.assetId))}
+              <Td className="text-right whitespace-nowrap">
+                <Difference
+                  value={u.installedQuantity}
+                  unit=""
+                  flagged={u.assetType === 'PANEL' || u.assetType === 'INVERTER'}
+                />
+              </Td>
+            </Tr>
           ))}
         </tbody>
       </Table>
@@ -352,12 +284,15 @@ function ContractedEquipmentBody({
   assets,
   revision,
   editable,
+  blocked = null,
 }: {
   data: ContractedEquipmentView
-  /** Các dòng thiết bị đã ghi (kỹ thuật viên); null thì không hiện từng lô */
-  assets: AssetView[] | null
+  /** Các dòng thiết bị đã ghi; null thì không đếm serial */
+  assets: readonly RecordedAsset[] | null
   revision: number
   editable: boolean
+  /** Lý do backend chưa cho ghi (chỉ hiện cho kỹ thuật viên) */
+  blocked?: string | null
 }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const equipment = data.items.filter((i) => i.trackingKind !== 'MATERIAL')
@@ -367,15 +302,16 @@ function ContractedEquipmentBody({
       new Set([...data.items.map((i) => i.productId), ...(data.uncontractedMaterials ?? []).map((m) => m.productId)]),
     [data],
   )
-  const blocked = assets ? modifyBlockedText(data.modifyBlockedReason) : null
+  const coverage = useMemo(() => (assets ? serialCoverage(data.items, assets) : []), [data.items, assets])
   const close = () => setDialog(null)
 
   return (
     <div className="space-y-6">
       {blocked && <Notice tone="info">{blocked}</Notice>}
       {(equipment.length > 0 || data.uncontracted.length > 0) && (
-        <EquipmentTable data={data} items={equipment} assets={assets} editable={editable} open={setDialog} />
+        <EquipmentTable data={data} items={equipment} assets={assets} />
       )}
+      <SerialSummary coverage={coverage} />
       {(editable || materials.length > 0 || (data.uncontractedMaterials ?? []).length > 0) && (
         <MaterialTable data={data} items={materials} editable={editable} open={setDialog} />
       )}
@@ -401,18 +337,6 @@ function ContractedEquipmentBody({
           onClose={close}
         />
       )}
-      {dialog?.kind === 'remove-asset' && (
-        <RemoveDialog
-          projectId={data.projectId}
-          revision={revision}
-          subject={dialog.subject}
-          target={{ kind: 'asset', assetId: dialog.assetId }}
-          onClose={close}
-        />
-      )}
-      {dialog?.kind === 'asset' && (
-        <AssetCorrectionDialog projectId={data.projectId} revision={revision} asset={dialog.asset} onClose={close} />
-      )}
     </div>
   )
 }
@@ -433,7 +357,7 @@ function Frame({ data, children }: { data?: ContractedEquipmentView; children: R
   )
 }
 
-/** Kỹ thuật viên phụ trách: xem, ghi vật tư, sửa / xoá dòng thiết bị ghi nhầm */
+/** Kỹ thuật viên phụ trách: xem, đếm serial, ghi / sửa / bỏ ghi vật tư */
 export function TechContractedEquipment({ view }: { view: InstallationTechnicianView }) {
   const query = useContractedEquipmentQuery(view.projectId)
   const data = query.data
@@ -453,14 +377,21 @@ export function TechContractedEquipment({ view }: { view: InstallationTechnician
           assets={view.assets}
           revision={Math.max(view.revision, data.revision)}
           editable={data.canModifyAssets}
+          blocked={modifyBlockedText(data.modifyBlockedReason)}
         />
       )}
     </Frame>
   )
 }
 
-/** Quản lý / quản trị: chỉ xem */
-export function StaffContractedEquipment({ projectId }: { projectId: string }) {
+/** Quản lý / quản trị: chỉ xem. Có `assets` (thiết bị kỹ thuật viên đã ghi) thì đếm thêm serial */
+export function StaffContractedEquipment({
+  projectId,
+  assets = null,
+}: {
+  projectId: string
+  assets?: readonly RecordedAsset[] | null
+}) {
   const query = useStaffContractedEquipmentQuery(projectId)
   const data = query.data
   return (
@@ -474,7 +405,7 @@ export function StaffContractedEquipment({ projectId }: { projectId: string }) {
           onRetry={() => void query.refetch()}
         />
       ) : (
-        <ContractedEquipmentBody data={data} assets={null} revision={data.revision} editable={false} />
+        <ContractedEquipmentBody data={data} assets={assets} revision={data.revision} editable={false} />
       )}
     </Frame>
   )

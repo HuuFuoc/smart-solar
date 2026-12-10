@@ -358,8 +358,8 @@ export function QuotationPaymentPanel({
         ) : state === 'ONLINE_IN_PROGRESS' ? (
           <QrBlock view={view} checking={query.isFetching} onCheck={() => void query.refetch()} />
         ) : state === 'AWAITING_CASH_CONFIRMATION' ? (
-          <Notice tone="info" title="Chờ quản lý xác nhận thu tiền mặt">
-            Nộp tiền và phiếu thu cho quản lý. Bạn không tự xác nhận được; hợp đồng lập khi quản lý ghi đã thu đủ.
+          <Notice tone="info" title="Chờ kinh doanh xác nhận thu tiền mặt">
+            Nộp tiền và phiếu thu cho kinh doanh. Bạn không tự xác nhận được; hợp đồng lập khi kinh doanh ghi đã thu đủ.
           </Notice>
         ) : state === 'AWAITING_PAYMENT' && outdated ? (
           <Notice tone="warn" title="Hệ thống chưa cập nhật hợp đồng 30/70">

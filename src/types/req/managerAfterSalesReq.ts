@@ -47,9 +47,37 @@ export type DuplicateRequest = {
   reason?: string | null
 }
 
+export type OffSiteOutcomeRequest = {
+  repairOutcome?: string | null
+  /** Format: date-time */
+  receivedBackAt?: string | null
+  note?: string | null
+  /** Format: uuid */
+  evidenceFileId?: string | null
+  originalDisposition?: string | null
+}
+
+export type OffSiteTrackingRequest = {
+  manufacturerReference?: string | null
+  /** Format: date-time */
+  expectedReturnAt?: string | null
+  /** Format: int32 */
+  expectedRevision?: number
+}
+
 export type PackageCancellationDecisionRequest = {
   approve?: boolean
   note?: string | null
+}
+
+export type ReplacementApprovalRequest = {
+  manufacturer?: string | null
+  model?: string | null
+  serialNumber?: string | null
+  specifications?: string | null
+  reason?: string | null
+  /** Format: uuid */
+  evidenceFileId?: string | null
 }
 
 export type ScheduleVisitRequest = {
@@ -64,6 +92,7 @@ export type ScheduleVisitRequest = {
   expectedRevision?: number
   crossZoneAuthorized?: boolean
   companyCaused?: boolean
+  afterHoursAuthorized?: boolean
 }
 
 export type StopWorkRequest = {

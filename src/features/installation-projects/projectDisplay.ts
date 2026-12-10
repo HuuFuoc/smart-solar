@@ -68,7 +68,16 @@ export function assignmentStatusMeta(status: string): { label: string; tone: Ton
 }
 
 export function checklistItemLabel(item: Pick<ChecklistItemView, 'code' | 'title'>) {
-  return CHECKLIST_ITEMS[item.code] ?? item.title
+  return CHECKLIST_ITEMS[item.code]?.title ?? item.title
+}
+
+/** Việc cần làm (Chưa xong) hoặc điều đã xác minh (Đã đạt) của mục mặc định; mục khác hay Không áp dụng thì không có */
+export function checklistItemText(item: Pick<ChecklistItemView, 'code' | 'status'>) {
+  const known = CHECKLIST_ITEMS[item.code]
+  if (!known) return null
+  if (item.status === 'SATISFIED') return known.done
+  if (item.status === 'PENDING') return known.todo
+  return null
 }
 
 export function checklistStatusLabel(status: string) {

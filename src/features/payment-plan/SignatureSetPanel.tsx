@@ -624,7 +624,7 @@ export function SignatureSetPanel({
         {waitingDeposit ? (
           <p className="text-body text-fg-2">
             {writer
-              ? 'Chỗ tải ảnh các trang hiện ở đây khi khoản 30% đã được xác minh (PayOS báo đã nhận, hoặc quản lý xác nhận tiền mặt). Lúc đó in hợp đồng cho khách ký rồi chụp từng trang.'
+              ? 'Chỗ tải ảnh các trang hiện ở đây khi khoản 30% đã được xác minh (PayOS báo đã nhận, hoặc kinh doanh xác nhận tiền mặt). Lúc đó in hợp đồng cho khách ký rồi chụp từng trang.'
               : 'Khách ký bản giấy sau khi khoản 30% được xác minh. Trước đó khách đọc đầy đủ điều khoản ở mục Nội dung.'}
           </p>
         ) : current?.status === 'FINALIZED' ? (

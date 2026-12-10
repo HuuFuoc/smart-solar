@@ -67,6 +67,7 @@ import {
   usePublishContractMutation,
   useSurveyRequestContractsQuery,
 } from '@/hooks/useContracts'
+import { EquipmentLookup } from '@/features/equipment-lookup/EquipmentLookup'
 import { ROUTES, withId } from '@/routes/paths'
 import { isFeatureUnavailable, pendingMigrationsOf } from '@/services/api/errors'
 import type { ContractView } from '@/types/res/customerContractsRes'
@@ -442,6 +443,7 @@ function PlanContract({
           )}
           {can.canManageSchedule && isSchedulableContract(c) && <StaffContractSchedulePanel contract={c} />}
           <ContractSnapshotPanel contract={c} />
+          {viewer !== 'technician' && <EquipmentLookup scope={{ contractId: c.contractId }} hideWhenEmpty />}
           <ContentPanel contract={c} />
         </div>
         <PlanAside contract={c} plan={plan} />
@@ -525,6 +527,7 @@ function ContractPage({ viewer }: { viewer: ContractViewer }) {
                 {canWriteContract(viewer) && (
                   <AmendmentPanel contract={c} versions={list} viewer={viewer as 'manager' | 'admin'} />
                 )}
+                {viewer !== 'technician' && <EquipmentLookup scope={{ contractId: c.contractId }} hideWhenEmpty />}
                 <ContentPanel contract={c} />
               </div>
               <ContractAside contract={c} viewer={viewer} />
