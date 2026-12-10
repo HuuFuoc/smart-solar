@@ -388,7 +388,7 @@ describe('đường dẫn và câu lỗi', () => {
       '/technicians/me/after-sales/visits/v1/pickup-receipts',
     )
     assert.equal(ENDPOINTS.managerAfterSales.pickupOutcome('p1'), '/manager/after-sales/pickup-items/p1/outcome')
-    assert.equal(ENDPOINTS.staffEquipment, '/staff/equipment')
+    assert.equal(ENDPOINTS.staffEquipment.list, '/staff/equipment')
   })
   test('lỗi của phiếu nhận có câu tiếng Việt', () => {
     for (const code of [

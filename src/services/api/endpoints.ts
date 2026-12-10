@@ -399,8 +399,6 @@ export const ENDPOINTS = {
     pickupReplacement: (pickupItemId: string) =>
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/replacement`,
   },
-  /** Tra cứu thiết bị đã lắp (kỹ thuật viên, kinh doanh, quản lý, quản trị; chỉ đọc, phân trang, cần ít nhất một điều kiện) */
-  staffEquipment: '/staff/equipment',
   // Bàn thu tiền: mọi lần thanh toán (lọc cách trả, trạng thái, ngày), xác nhận tiền mặt theo lần thanh toán
   managerPayments: {
     base: '/manager/payments',

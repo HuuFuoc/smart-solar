@@ -201,7 +201,7 @@ export async function listProjectWarrantyExtensions(projectId: string) {
 export async function listRequestEquipment(requestId: string) {
   const rows: EquipmentRecordView[] = []
   for (let page = 1; page <= EQUIPMENT_MAX_PAGES; page++) {
-    const result = await get<EquipmentPage>(ENDPOINTS.staffEquipment, {
+    const result = await get<EquipmentPage>(ENDPOINTS.staffEquipment.list, {
       params: { requestId, page, pageSize: EQUIPMENT_PAGE_SIZE },
     })
     rows.push(...result.items)
