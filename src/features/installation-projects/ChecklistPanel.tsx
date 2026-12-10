@@ -26,8 +26,8 @@ import { useChecklistItemMutation } from '@/hooks/useManagerInstallations'
 import type { ChecklistItemView, ChecklistStatus, InstallationStaffView } from '@/types/res/managerInstallationsRes'
 
 // Checklist trước khi thi công (chỉ quản lý / quản trị). Mỗi lần lưu gửi đủ isRequired, status, note vì backend ghi đè cả mục;
-// `revision` là revision của dự án. "Đã đạt" cần một tài liệu PROJECT_DOCUMENT đã xác minh: chọn tệp mới thì tải lên lúc Lưu,
-// không chọn thì giữ tài liệu đang gắn
+// `revision` là revision của dự án. "Đã đạt" là xác nhận của nhân viên, tài liệu PROJECT_DOCUMENT không bắt buộc (backend 26cf594):
+// chọn tệp mới thì tải lên lúc Lưu, không chọn thì giữ tài liệu đang gắn, bấm bỏ thì gửi null
 
 const NOTE_MAX = 1000
 const DOCUMENT = 'PROJECT_DOCUMENT'
@@ -61,17 +61,19 @@ function ChecklistDialog({
   const [documentError, setDocumentError] = useState<string | null>(null)
   // Tài liệu mới đã tải và xác minh: lưu lỗi (vd. 409) thì lần lưu sau không tải lại
   const [uploadedId, setUploadedId] = useState<string | null>(null)
+  // Bỏ tài liệu đang gắn khỏi hạng mục (không xoá tệp)
+  const [detached, setDetached] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = useChecklistItemMutation(project.projectId)
   const upload = useFileUpload(DOCUMENT)
   const busy = upload.uploading || save.isPending
-  const hasDocument = item.evidenceFileId !== null
+  const hasDocument = item.evidenceFileId !== null && !detached
   const satisfied = status === CHECKLIST_STATUSES.satisfied
   const unchanged =
     isRequired === item.isRequired &&
     status === item.status &&
     note.trim() === (item.note ?? '') &&
-    (!satisfied || chosen === null)
+    (!satisfied || (chosen === null && !detached))
 
   function pick(files: File[]) {
     const file = files[0]!
@@ -81,15 +83,18 @@ function ChecklistDialog({
     setError(null)
   }
 
+  function dropDocument() {
+    setChosen(null)
+    setUploadedId(null)
+    setDocumentError(null)
+    if (item.evidenceFileId !== null) setDetached(true)
+  }
+
   async function submit() {
     setError(null)
-    if (satisfied && !chosen && !hasDocument) {
-      setDocumentError('Chọn giấy phép hoặc văn bản chấp thuận của hạng mục này.')
-      return
-    }
     if (satisfied && documentError) return
     try {
-      let evidenceFileId = satisfied ? item.evidenceFileId : null
+      let evidenceFileId = satisfied && hasDocument ? item.evidenceFileId : null
       if (satisfied && chosen) {
         evidenceFileId = uploadedId ?? (await upload.upload(chosen)).fileId
         setUploadedId(evidenceFileId)
@@ -121,7 +126,7 @@ function ChecklistDialog({
     {
       value: 'SATISFIED',
       label: checklistStatusLabel('SATISFIED'),
-      description: 'Kèm giấy phép hoặc văn bản chấp thuận.',
+      description: 'Đã kiểm tra hồ sơ thực tế. Có thể kèm giấy phép hoặc văn bản chấp thuận.',
     },
   ]
   const uploadPercent = upload.progress === null ? null : Math.round(upload.progress * 100)
@@ -160,12 +165,7 @@ function ChecklistDialog({
         {satisfied && (
           <section aria-labelledby="checklist-document" className="space-y-2">
             <h3 id="checklist-document" className="text-body font-medium text-fg">
-              Tài liệu
-              {!hasDocument && (
-                <span aria-hidden className="text-fg-2">
-                  {' *'}
-                </span>
-              )}
+              Tài liệu minh chứng (không bắt buộc khi xác nhận hoàn thành)
             </h3>
             <p className="text-body text-fg-2">
               {chosen ? (
@@ -173,15 +173,22 @@ function ChecklistDialog({
                   Tải lên khi lưu: <span className="font-medium text-fg">{chosen.name}</span>
                   <span className="tnum">, {formatFileSize(chosen.size)}</span>.
                 </>
-              ) : item.evidenceFileId ? (
+              ) : hasDocument && item.evidenceFileId ? (
                 <CurrentDocument fileId={item.evidenceFileId} />
               ) : (
                 'Chưa có tài liệu.'
               )}
             </p>
-            <FileButton size="sm" icon="upload_file" accept={acceptFor(DOCUMENT)} disabled={busy} onFiles={pick}>
-              {chosen || hasDocument ? 'Chọn tệp khác' : 'Chọn tệp'}
-            </FileButton>
+            <div className="flex flex-wrap gap-2">
+              <FileButton size="sm" icon="upload_file" accept={acceptFor(DOCUMENT)} disabled={busy} onFiles={pick}>
+                {chosen || hasDocument ? 'Chọn tệp khác' : 'Chọn tệp'}
+              </FileButton>
+              {(chosen || hasDocument) && (
+                <Button size="sm" variant="danger" icon="link_off" disabled={busy} onClick={dropDocument}>
+                  Bỏ tài liệu
+                </Button>
+              )}
+            </div>
             {uploadPercent !== null && <Progress value={uploadPercent} label="Đang tải tài liệu lên" />}
             {documentError ? (
               <p className="text-meta text-danger" role="alert">
