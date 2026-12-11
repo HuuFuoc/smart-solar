@@ -426,6 +426,9 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Phiếu thu tiền mặt của khoản này đang chờ kinh doanh duyệt nên chưa huỷ, đổi cách trả hay xác nhận trực tiếp được.',
   PAYMENT_CASH_RECEIPT_NOT_REVIEWABLE: 'Phiếu thu này đã được xác nhận hoặc đã yêu cầu bổ sung. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_STALE: 'Phiếu thu vừa thay đổi ở nơi khác. Đã tải lại, xem lại rồi quyết định.',
+  // Backend 1cc8805: đơn mua gói riêng trả tiền mặt chỉ trả qua phiếu thu kỹ thuật viên gửi, kinh doanh xác nhận trong hàng chờ
+  PAYMENT_CASH_RECEIPT_REQUIRED:
+    'Đơn mua gói dịch vụ trả tiền mặt chỉ được xác nhận qua phiếu thu kỹ thuật viên gửi. Xét duyệt ở mục Phiếu thu tiền mặt.',
   // Lịch thi công đã thống nhất với khách
   INSTALLATION_SCHEDULE_NOT_FOUND: 'Không tìm thấy lịch thi công này.',
   INSTALLATION_SCHEDULE_CONTRACT_NOT_FOUND:

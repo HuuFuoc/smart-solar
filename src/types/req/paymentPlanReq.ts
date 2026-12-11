@@ -26,7 +26,7 @@ export type CashReceiptRejectRequest = { revision: number; reason: string }
 /** Bộ lọc của GET /api/manager/payments/cash-receipts; bỏ `status` là mọi trạng thái */
 export type CashReceiptQuery = {
   status?: string | null
-  kind?: 'INSTALLMENT' | 'SERVICE_QUOTATION' | null
+  kind?: 'INSTALLMENT' | 'SERVICE_QUOTATION' | 'SERVICE_PACKAGE' | null
   page: number
   pageSize: number
 }

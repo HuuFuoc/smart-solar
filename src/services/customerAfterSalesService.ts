@@ -10,6 +10,7 @@ import type {
 } from '@/types/req/customerAfterSalesReq'
 import type {
   NotificationView,
+  PackagePaymentView,
   PackageView,
   PanelEligibilityView,
   PaymentAttemptView,
@@ -67,6 +68,14 @@ export function cancelSubscription(subscriptionId: string, body: AfterSalesReaso
 /** GET .../payments/{attemptId}: trạng thái một link thanh toán, backend tự đối soát với PayOS khi link còn mở */
 export function getPayment(attemptId: string) {
   return get<PaymentAttemptView>(ENDPOINTS.customerAfterSales.payment(attemptId))
+}
+
+/**
+ * GET .../package-payments/{attemptId} (backend 1cc8805): đơn mua gói riêng trả tiền mặt, gồm các gói, trạng thái thu tiền và trạng
+ * thái phiếu thu. Lần thanh toán không phải đơn gói trả tiền mặt (PayOS, gồm tiền hợp đồng) thì 404 PAYMENT_ATTEMPT_NOT_FOUND
+ */
+export function getPackagePayment(attemptId: string) {
+  return get<PackagePaymentView>(ENDPOINTS.customerAfterSales.packagePayment(attemptId))
 }
 
 // Bảo hành, sửa chữa, bảo trì lẻ. Chỉ làm được trên công trình đã bàn giao; mọi thao tác ghi trả về yêu cầu mới nhất

@@ -79,7 +79,8 @@ export function finishOnSite(visitId: string, body: FinishOnSiteRequest) {
  * backend lấy giá danh mục, chụp lại sản phẩm, tính hỗ trợ thiên tai rồi gửi khách. Bản đang mở bị thay
  */
 export function issueRepairQuotation(requestId: string, body: TechnicianQuotationRequest) {
-  return post<unknown>(api.quotations(requestId), body)
+  // Backend trả yêu cầu bản nhân viên, có cả báo giá vừa lập (dòng, số tiền, hỗ trợ thiên tai) để trình bày cho khách
+  return post<ServiceRequestView>(api.quotations(requestId), body)
 }
 
 export function addSupplementaryItem(visitId: string, body: DiagnosedItemRequest) {

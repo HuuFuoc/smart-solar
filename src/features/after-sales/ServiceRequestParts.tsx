@@ -1,21 +1,56 @@
 import { Badge } from '@/components/common/ui/badge'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import {
+  componentKey,
+  componentKindLabel,
+  componentUnit,
   coverageLabel,
   formatVnd,
+  isCustomComponent,
   itemStatusMeta,
   quotationStatusMeta,
   visitPurposeLabel,
   visitStatusMeta,
 } from '@/features/after-sales/serviceDisplay'
+import { assetTypeLabel } from '@/features/installations/installationDisplay'
 import { formatQuantity } from '@/features/quotations/quotationDisplay'
 import { formatAppointment, formatMoment } from '@/features/scheduling/schedulingDisplay'
-import type { ServiceItemView, ServiceQuotationView, ServiceVisitView } from '@/types/res/customerAfterSalesRes'
+import type {
+  InstalledAssetView,
+  ServiceItemView,
+  ServiceQuotationView,
+  ServiceVisitView,
+} from '@/types/res/customerAfterSalesRes'
 
 // Các khối chỉ để xem của một yêu cầu bảo hành, sửa chữa, bảo trì; khách và nhân viên dùng chung
 
 /** Hạng mục kỹ thuật viên chẩn đoán, ai chịu chi phí và kết quả làm */
-export function ServiceItemList({ items }: { items: ServiceItemView[] }) {
+type ItemAsset = Pick<
+  InstalledAssetView,
+  'assetId' | 'assetType' | 'manufacturer' | 'model' | 'serialNumber' | 'positionCode' | 'quantity'
+> &
+  // Chỉ thiết bị của buổi hẹn kỹ thuật viên có hai trường này: thiết bị mới ghi thiết bị cũ nó thay (backend 5c63168)
+  Partial<Pick<InstalledAssetView, 'replacesAssetId' | 'status'>>
+
+/** Trạng thái thiết bị thay thế: chờ khách nghiệm thu xong mới hoạt động */
+const REPLACEMENT_STATUS: Record<string, string> = {
+  PENDING_ACCEPTANCE: 'chờ khách nghiệm thu',
+  ACTIVE: 'đang hoạt động',
+  REPLACED: 'đã được thay tiếp',
+}
+
+/** Thiết bị gắn với hạng mục: loại, hãng, mẫu, serial (lô không serial thì số thiết bị), vị trí */
+function itemAssetText(asset: ItemAsset) {
+  const serial = asset.serialNumber ? `serial ${asset.serialNumber}` : `${asset.quantity} thiết bị, không ghi serial`
+  const position = asset.positionCode ? `, vị trí ${asset.positionCode}` : ''
+  return `${assetTypeLabel(asset.assetType)} ${asset.manufacturer} ${asset.model}, ${serial}${position}`
+}
+
+/** `assets`: thiết bị của công trình, để in thiết bị (serial) của từng hạng mục; không có thì bỏ dòng thiết bị */
+export function ServiceItemList({ items, assets = [] }: { items: ServiceItemView[]; assets?: ItemAsset[] }) {
+  const byId = new Map(assets.map((a) => [a.assetId, a]))
+  // Thiết bị mới thay một thiết bị cũ, theo mã thiết bị cũ
+  const replacedBy = (assetId: string) => assets.filter((a) => a.replacesAssetId === assetId)
   return (
     <ul className="divide-y divide-line">
       {items.map((item) => {
@@ -27,6 +62,16 @@ export function ServiceItemList({ items }: { items: ServiceItemView[] }) {
               <Badge tone={status.tone}>{status.label}</Badge>
               {item.isSupplementary && <Badge tone="neutral">Phát sinh khi sửa</Badge>}
             </div>
+            {item.assetId && byId.has(item.assetId) && (
+              <p className="text-body text-fg-2">Thiết bị: {itemAssetText(byId.get(item.assetId)!)}</p>
+            )}
+            {item.assetId &&
+              replacedBy(item.assetId).map((n) => (
+                <p key={n.assetId} className="text-body text-fg">
+                  Đã thay bằng: {itemAssetText(n)}
+                  {n.status && REPLACEMENT_STATUS[n.status] ? ` (${REPLACEMENT_STATUS[n.status]})` : ''}
+                </p>
+              ))}
             <p className="text-body text-fg-2">Chẩn đoán: {item.diagnosis}</p>
             {item.requiredParts && <p className="text-body text-fg-2">Vật tư cần: {item.requiredParts}</p>}
             <p className="text-body text-fg-2">
@@ -109,9 +154,12 @@ export function QuotationDetail({ quotation }: { quotation: ServiceQuotationView
                 {line.description}
                 {line.components && line.components.length > 0 && (
                   <ul className="mt-1 space-y-0.5 text-meta text-fg-2">
-                    {line.components.map((c) => (
-                      <li key={c.productId} className="tnum">
-                        {c.name}: {formatQuantity(c.quantity)} {c.unit} × {formatVnd(c.unitPrice)}
+                    {line.components.map((c, i) => (
+                      <li key={componentKey(c, i)} className="tnum">
+                        {c.name}
+                        {isCustomComponent(c) && ` (tự nhập, ${componentKindLabel(c.kind).toLowerCase()})`}:{' '}
+                        {formatQuantity(c.quantity)}
+                        {componentUnit(c)} × {formatVnd(c.unitPrice)} = {formatVnd(c.amount)}
                       </li>
                     ))}
                   </ul>

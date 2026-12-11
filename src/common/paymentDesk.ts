@@ -7,6 +7,7 @@ export const PAYMENT_ITEM_TYPES: Record<string, string> = {
   CONTRACT: 'Hợp đồng lắp đặt',
   MAINTENANCE_PACKAGE: 'Gói bảo trì',
   DISASTER_PACKAGE: 'Gói bảo vệ thiên tai',
+  WARRANTY_EXTENSION_PACKAGE: 'Gói gia hạn bảo hành',
   REPAIR_QUOTATION: 'Báo giá sửa chữa',
   MAINTENANCE_QUOTATION: 'Báo giá bảo trì lẻ',
   // Báo giá lắp đặt khách đồng ý tại công trình, trả trước khi có hợp đồng; áp xong thì hợp đồng tự lập

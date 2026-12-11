@@ -12,11 +12,22 @@ export type QuotationComponentRequest = {
   quantity?: number | null
 }
 
+/** Thành phần kỹ thuật viên tự nhập ngoài danh mục (backend 5c63168): tên, số lượng, đơn giá VND nguyên, PARTS | LABOR */
+export type CustomComponentRequest = {
+  name?: string | null
+  /** Format: double */
+  quantity?: number | null
+  /** Format: double */
+  unitPrice?: number | null
+  kind?: string | null
+}
+
 export type TechnicianQuotationLineRequest = {
   /** Format: uuid */
   itemId?: string | null
   components?: QuotationComponentRequest[] | null
   description?: string | null
+  customComponents?: CustomComponentRequest[] | null
 }
 
 export type TechnicianQuotationRequest = {

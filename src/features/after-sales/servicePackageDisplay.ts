@@ -106,6 +106,8 @@ export function purchaseBlockText(block: PurchaseBlock, kind: string) {
       return `Chưa mua thêm được ${label} lúc này: công trình đang có ${label} áp dụng cho toàn bộ hệ thống, hoặc ${label} đi kèm hợp đồng đang chờ đối soát.`
     case 'sold-out':
       return `Mọi tấm pin của công trình đã có ${label} trong thời gian này.`
+    case 'partly-held':
+      return `Một số tấm pin của hợp đồng đang có ${label} còn hiệu lực hoặc đang chờ thanh toán. Gói mới bảo vệ toàn bộ tấm pin của hợp đồng nên chưa mua được lúc này; gói đang có vẫn giữ nguyên quyền lợi.`
   }
 }
 
@@ -144,4 +146,40 @@ export function panelPurchaseErrorMessage(error: unknown) {
     return (error.code && PANEL_ERROR_OVERRIDES[error.code]) ?? messageForCode(error.code) ?? error.message
   }
   return error instanceof Error ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.'
+}
+
+/** Số tấm pin backend gửi kèm lỗi mua gói thiên tai cả hợp đồng (`details.contractedUnits`, `details.installedUnits`) */
+function unitDetails(details: unknown): { contracted: number | null; installed: number | null } {
+  const d = typeof details === 'object' && details !== null ? (details as Record<string, unknown>) : {}
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  return { contracted: num(d.contractedUnits), installed: num(d.installedUnits) }
+}
+
+/**
+ * Câu lỗi khi mua gói bảo vệ thiên tai cho toàn bộ hợp đồng (backend 1cc8805). Số tấm theo hợp đồng và số tấm đã lắp lấy từ
+ * `details` backend trả; FE không tự thử lại với số lượng hay cách tính giá khác
+ */
+export function fullContractPurchaseErrorMessage(error: unknown) {
+  if (!isApiError(error)) return panelPurchaseErrorMessage(error)
+  const label = 'gói bảo vệ thiên tai'
+  switch (error.code) {
+    case 'AFTER_SALES_INVALID_STATE': {
+      const { contracted, installed } = unitDetails(error.details)
+      if (installed !== null && contracted === null && /contracted panel quantity/i.test(error.serverMessage ?? ''))
+        return `Hợp đồng chưa ghi số tấm pin đã ký nên chưa mua được ${label}. Smart Solar cần cập nhật số tấm pin của hợp đồng trước (hiện ghi nhận ${installed} tấm đã lắp).`
+      if (installed !== null && contracted !== null)
+        return `Hợp đồng ghi ${contracted} tấm pin nhưng công trình đang ghi nhận ${installed} tấm đã lắp. Smart Solar cần đối chiếu lại thiết bị đã lắp trước khi bán ${label}.`
+      return `Chưa mua được ${label}: hợp đồng cần được thanh toán đủ và công trình đã bàn giao. Thông tin đã được tải lại.`
+    }
+    case 'SERVICE_PACKAGE_PRICING_UNIT_VALIDATION_FAILED':
+      return `Gói này không còn bán theo cách tính giá hiện tại. Gói bảo vệ thiên tai giờ chỉ bán theo từng tấm pin cho toàn bộ hợp đồng; danh sách gói đã được tải lại.`
+    case 'SERVICE_PANEL_SELECTION_VALIDATION_FAILED':
+      return /no active installed panel/i.test(error.serverMessage ?? '')
+        ? 'Công trình chưa có tấm pin nào đang hoạt động để bảo vệ.'
+        : 'Gói bảo vệ thiên tai mới phải bảo vệ toàn bộ tấm pin của hợp đồng. Thông tin tấm pin đã được tải lại, kiểm tra rồi thử lại.'
+    case 'SERVICE_SUBSCRIPTION_OVERLAP':
+      return `Hợp đồng đã có ${label} đang áp dụng, đã thanh toán chờ bắt đầu hoặc đang chờ thanh toán trùng thời gian với gói mới. Nếu còn đơn chờ thanh toán, mở lại đơn đó ở mục Gói của bạn.`
+    default:
+      return panelPurchaseErrorMessage(error)
+  }
 }

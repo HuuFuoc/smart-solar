@@ -302,7 +302,7 @@ function AfterSalesRequestPage({
                       description={`${r.items.length} hạng mục`}
                     />
                     <PanelBody>
-                      <ServiceItemList items={r.items} />
+                      <ServiceItemList items={r.items} assets={project.data?.assets} />
                     </PanelBody>
                   </Panel>
                 </div>

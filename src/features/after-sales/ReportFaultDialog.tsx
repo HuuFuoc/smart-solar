@@ -11,6 +11,7 @@ import {
   disasterTypesOf,
   FAULT_DESCRIPTION_MAX,
   faultDescriptionError,
+  fullContractTerm,
   incidentTimeError,
   needsDamagedPanel,
   termCoveringPanel,
@@ -22,8 +23,10 @@ import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
 import type { InstalledAssetView, SubscriptionView } from '@/types/res/customerAfterSalesRes'
 
-// Khách báo lỗi trên công trình đã bàn giao. Gửi xong mở trang yêu cầu để theo dõi. Lỗi do thiên tai trên công trình chỉ có gói
-// bảo vệ theo tấm pin thì phải chọn tấm pin bị hư hại (gửi làm `suspectedAssetId`); backend xét hỗ trợ theo kỳ bảo vệ tấm đó
+// Khách báo lỗi trên công trình đã bàn giao. Gửi xong mở trang yêu cầu để theo dõi. Lỗi do thiên tai không bắt chọn tấm pin bị hư
+// hại: kỹ thuật viên xác định thiết bị khi kiểm tra; thiết bị nghi bị lỗi (nếu khách chọn) gửi làm `suspectedAssetId`. Backend xét hỗ
+// trợ: gói cả công trình và gói bảo vệ toàn bộ tấm pin (1cc8805) không cần tấm pin; gói cũ chỉ bảo vệ một số tấm mà không có tấm thì
+// yêu cầu hỗ trợ là không đủ điều kiện. Gửi báo lỗi không phải là đã được duyệt hỗ trợ
 
 export function ReportFaultDialog({
   open,
@@ -79,35 +82,30 @@ function FaultForm({
   const [incidentTime, setIncidentTime] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [incidentError, setIncidentError] = useState<string | null>(null)
-  const [panelError, setPanelError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Kỳ gói có thể hết khi form đang mở (dữ liệu tải lại khi quay về trang): lúc đó gửi như lỗi thường
   const disasterTerm = disasterTerms[0]
   const disaster = disasterTerm ? disasterType : ''
-  // Chỉ có kỳ theo tấm pin: lỗi do thiên tai phải chỉ ra tấm pin bị hư hại
-  const panelMode = Boolean(disaster) && needsDamagedPanel(disasterTerms)
-  const panels = assets.filter((a) => a.assetType === 'PANEL' && a.status === 'ACTIVE')
-  const pickedPanel = panelMode ? panels.find((a) => a.assetId === assetId) : undefined
-  const covering = pickedPanel ? termCoveringPanel(disasterTerms, pickedPanel.assetId) : null
-  // Mốc bảo vệ để báo trước: kỳ cả công trình, hoặc kỳ đang bảo vệ tấm đã chọn (tấm chưa có kỳ thì để backend xét)
-  const coverageStartsAt = panelMode ? (covering?.coverageStartsAt ?? null) : (disasterTerm?.coverageStartsAt ?? null)
+  // Mốc bảo vệ để báo trước: kỳ cả công trình; với kỳ theo tấm pin là kỳ đang bảo vệ thiết bị đã chọn, hoặc kỳ bảo vệ toàn bộ tấm
+  // pin (không xác định được kỳ thì để backend xét)
+  const covering = assetId ? termCoveringPanel(disasterTerms, assetId) : null
+  const coverageStartsAt = needsDamagedPanel(disasterTerms)
+    ? (covering?.coverageStartsAt ?? fullContractTerm(disasterTerms, assets)?.coverageStartsAt ?? null)
+    : (disasterTerm?.coverageStartsAt ?? null)
 
   async function submit() {
     const incidentAt = incidentDate && incidentTime ? vnTimestamp(incidentDate, incidentTime) : ''
     const descriptionProblem = faultDescriptionError(description, null)
     const incidentProblem = disaster ? incidentTimeError(incidentAt, coverageStartsAt) : null
-    const panelProblem =
-      panelMode && !pickedPanel ? 'Chọn tấm pin bị hư hại để xét hỗ trợ của gói bảo vệ thiên tai theo tấm pin.' : null
     setFieldError(descriptionProblem)
     setIncidentError(incidentProblem)
-    setPanelError(panelProblem)
-    if (descriptionProblem || incidentProblem || panelProblem) return
+    if (descriptionProblem || incidentProblem) return
     setError(null)
     try {
       const request = await create.mutateAsync({
         projectId,
         description: description.trim(),
-        suspectedAssetId: panelMode ? (pickedPanel?.assetId ?? null) : assetId || null,
+        suspectedAssetId: assetId || null,
         disasterType: disaster || null,
         incidentOccurredAt: disaster ? incidentAt : null,
       })
@@ -143,57 +141,25 @@ function FaultForm({
             onChange={(e) => setDescription(e.target.value)}
           />
         </Field>
-        {panelMode ? (
+        {assets.length > 0 && (
           <Field
-            label="Tấm pin bị hư hại"
-            htmlFor="fault-panel"
-            required
-            error={panelError ?? undefined}
-            hint={
-              pickedPanel
-                ? covering
-                  ? `Thuộc ${covering.packageName}${covering.coverageStartsAt ? `, bảo vệ từ ${formatMoment(covering.coverageStartsAt)}` : ''}.`
-                  : 'Tấm pin này không nằm trong gói bảo vệ thiên tai đang hiệu lực; Smart Solar vẫn nhận báo lỗi và xét theo hợp đồng.'
-                : undefined
-            }
+            label="Thiết bị nghi bị lỗi"
+            htmlFor="fault-asset"
+            optional
+            hint={(() => {
+              const picked = assets.find((asset) => asset.assetId === assetId)
+              return picked ? `${equipmentWarrantyText(picked)}.` : undefined
+            })()}
           >
-            <Select
-              id="fault-panel"
-              aria-required
-              aria-invalid={panelError ? true : undefined}
-              value={pickedPanel?.assetId ?? ''}
-              onChange={(e) => setAssetId(e.target.value)}
-            >
-              <option value="">Chọn tấm pin</option>
-              {panels.map((asset) => (
+            <Select id="fault-asset" value={assetId} onChange={(e) => setAssetId(e.target.value)}>
+              <option value="">Không rõ</option>
+              {assets.map((asset) => (
                 <option key={asset.assetId} value={asset.assetId}>
                   {assetName(asset)}
-                  {asset.positionCode ? `, vị trí ${asset.positionCode}` : ''}
                 </option>
               ))}
             </Select>
           </Field>
-        ) : (
-          assets.length > 0 && (
-            <Field
-              label="Thiết bị nghi bị lỗi"
-              htmlFor="fault-asset"
-              optional
-              hint={(() => {
-                const picked = assets.find((asset) => asset.assetId === assetId)
-                return picked ? `${equipmentWarrantyText(picked)}.` : undefined
-              })()}
-            >
-              <Select id="fault-asset" value={assetId} onChange={(e) => setAssetId(e.target.value)}>
-                <option value="">Không rõ</option>
-                {assets.map((asset) => (
-                  <option key={asset.assetId} value={asset.assetId}>
-                    {assetName(asset)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )
         )}
         {disasterTerm && (
           <Field
@@ -216,7 +182,13 @@ function FaultForm({
           </Field>
         )}
         {disaster && (
-          <Field label="Xảy ra lúc" htmlFor="fault-incident-date" required error={incidentError ?? undefined}>
+          <Field
+            label="Xảy ra lúc"
+            htmlFor="fault-incident-date"
+            required
+            error={incidentError ?? undefined}
+            hint="Smart Solar xét hỗ trợ của gói sau khi kỹ thuật viên kiểm tra; gửi báo lỗi chưa phải là đã được duyệt hỗ trợ."
+          >
             <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
               <DateField
                 id="fault-incident-date"

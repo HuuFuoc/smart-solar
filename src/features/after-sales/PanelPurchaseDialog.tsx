@@ -3,12 +3,17 @@ import { PURCHASE_METHODS } from '@/common/afterSales'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Checkbox, Field, Input, Select } from '@/components/common/ui/field'
-import { Notice } from '@/components/common/ui/lists'
+import { KeyValueList, Notice } from '@/components/common/ui/lists'
 import { Segmented } from '@/components/common/ui/segmented'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { PackageFacts } from '@/features/after-sales/PackageList'
 import {
+  fullContractBlock,
+  fullContractEstimate,
+  fullContractPurchaseBody,
+  fullContractUnits,
   hasSelectionErrors,
+  isFullContractKind,
   kindCapacity,
   panelAvailable,
   panelHeld,
@@ -21,19 +26,24 @@ import {
 import {
   bundledKindLabel,
   formatUnitPrice,
+  fullContractPurchaseErrorMessage,
   panelLabel,
   panelPurchaseErrorMessage,
   purchaseBlockText,
 } from '@/features/after-sales/servicePackageDisplay'
 import { contractStatusLabel } from '@/features/contracts/contractDisplay'
+import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { usePanelCoverageQuery, usePurchaseMutation } from '@/hooks/useCustomerAfterSales'
 import { useMyContractsQuery } from '@/hooks/useCustomerContracts'
 import { isApiError } from '@/services/api/errors'
 import type { PackageView, PanelAssetView, PaymentAttemptView } from '@/types/res/customerAfterSalesRes'
+import { formatMoney } from '@/utils/format'
 
 // Mua gói tính theo tấm pin sau bàn giao (backend 763cb0b): chọn hợp đồng, chọn tấm pin cần bảo vệ, chọn cách trả. Loại gói và gói đã
 // chọn ở thẻ gói. Tấm còn mua được, lý do chưa mua được là số backend trả (GET …/panel-coverage); FE chỉ cộng số tấm đã chọn. Trả
-// 100% trước bằng một link riêng, không gộp với hợp đồng; gói chỉ được ghi nhận khi backend báo đã nhận tiền
+// 100% trước bằng một link riêng, không gộp với hợp đồng; gói chỉ được ghi nhận khi backend báo đã nhận tiền. Gói bảo vệ thiên tai
+// mua mới (backend 1cc8805) bảo vệ toàn bộ tấm pin của hợp đồng: không chọn tấm, không nhập số lượng, chi phí dự kiến = đơn giá ×
+// tổng số tấm; số tiền thật là của lần thanh toán backend tạo
 
 type Method = (typeof PURCHASE_METHODS)[number]['value']
 
@@ -135,9 +145,10 @@ export function PanelPurchaseDialog({
   const coverage = usePanelCoverageQuery(contractId || null, { enabled: pkg !== null })
   const view = coverage.data && coverage.data.contractId === contractId ? coverage.data : undefined
   const kind = pkg?.kind ?? ''
-  const block = view ? purchaseBlock(view, kind) : null
+  const full = isFullContractKind(kind)
+  const block = view ? (full ? fullContractBlock(view, kind) : purchaseBlock(view, kind)) : null
   const errors = view ? selectionErrors(view, kind, selection) : { rows: {}, total: null }
-  const units = selectionUnits(selection)
+  const units = full ? (view ? fullContractUnits(view, kind) : 0) : selectionUnits(selection)
   const busy = purchase.isPending
 
   function reset() {
@@ -158,16 +169,19 @@ export function PanelPurchaseDialog({
     if (!pkg || !view || busy || block) return
     setChecked(true)
     setError(null)
-    if (hasSelectionErrors(errors)) return
+    if (!full && hasSelectionErrors(errors)) return
     try {
       const result = await purchase.mutateAsync(
-        panelPurchaseBody({ contractId, kind, packageId: pkg.packageId, selection, paymentMethod: method }),
+        full
+          ? fullContractPurchaseBody({ contractId, packageId: pkg.packageId, paymentMethod: method })
+          : panelPurchaseBody({ contractId, kind, packageId: pkg.packageId, selection, paymentMethod: method }),
       )
       reset()
       onPurchased(result.checkout)
     } catch (e) {
-      setError(panelPurchaseErrorMessage(e))
-      if (isApiError(e) && e.code && RESELECT_ON.has(e.code)) setSelection({})
+      // Tấm pin, gói và hợp đồng được tải lại sau mọi lần mua (usePurchaseMutation); không tự thử lại với số lượng khác
+      setError(full ? fullContractPurchaseErrorMessage(e) : panelPurchaseErrorMessage(e))
+      if (!full && isApiError(e) && e.code && RESELECT_ON.has(e.code)) setSelection({})
     }
   }
 
@@ -185,8 +199,9 @@ export function PanelPurchaseDialog({
         <>
           <DialogTitle>Mua {pkg.name}</DialogTitle>
           <p className="mt-2 text-body text-fg-2">
-            {bundledKindLabel(kind)} tính theo tấm pin: {formatUnitPrice(pkg.price, 'PER_PANEL')}. Chọn tấm pin cần bảo
-            vệ; trả trước toàn bộ, không gộp với hợp đồng lắp đặt.
+            {full
+              ? `${bundledKindLabel(kind)} tính theo tấm pin: ${formatUnitPrice(pkg.price, 'PER_PANEL')}. Gói bảo vệ toàn bộ tấm pin đang hoạt động của hợp đồng; trả trước toàn bộ, không gộp với hợp đồng lắp đặt.`
+              : `${bundledKindLabel(kind)} tính theo tấm pin: ${formatUnitPrice(pkg.price, 'PER_PANEL')}. Chọn tấm pin cần bảo vệ; trả trước toàn bộ, không gộp với hợp đồng lắp đặt.`}
           </p>
           <PackageFacts pkg={pkg} className="mt-4" />
 
@@ -204,7 +219,7 @@ export function PanelPurchaseDialog({
                 Gói theo tấm pin mua cho công trình đã lắp đặt và bàn giao.
               </Notice>
             ) : (
-              <Field label="Hợp đồng" htmlFor="panel-purchase-contract" required>
+              <Field label={full ? 'Hợp đồng áp dụng' : 'Hợp đồng'} htmlFor="panel-purchase-contract" required>
                 <Select
                   id="panel-purchase-contract"
                   aria-required
@@ -240,6 +255,30 @@ export function PanelPurchaseDialog({
                 <Notice tone="warn" title="Chưa mua được gói này cho công trình">
                   {purchaseBlockText(block, kind)}
                 </Notice>
+              ) : full ? (
+                <div>
+                  <KeyValueList
+                    items={[
+                      {
+                        k: 'Công trình áp dụng',
+                        v: view.projectId ? `Công trình ${shortCode(view.projectId)}, đã bàn giao` : '—',
+                      },
+                      { k: 'Tổng số tấm pin được bảo vệ', v: <span className="tnum">{units} tấm</span> },
+                      { k: 'Đơn giá', v: <span className="tnum">{formatUnitPrice(pkg.price, 'PER_PANEL')}</span> },
+                      {
+                        k: 'Tổng chi phí dự kiến',
+                        v: (
+                          <span className="tnum font-semibold">
+                            {formatMoney(fullContractEstimate(pkg.price, units), 'VND')}
+                          </span>
+                        ),
+                      },
+                    ]}
+                  />
+                  <p className="mt-2 text-meta text-fg-2">
+                    Số tiền phải trả là số trên đơn thanh toán Smart Solar tạo sau khi bạn xác nhận.
+                  </p>
+                </div>
               ) : (
                 <fieldset>
                   <legend className="text-body font-medium text-fg">Tấm pin cần bảo vệ</legend>
@@ -281,7 +320,8 @@ export function PanelPurchaseDialog({
             )}
             {view && !block && method === 'CASH' && (
               <p className="text-body text-fg-2">
-                Bạn trả tiền mặt cho nhân viên Smart Solar. Gói chỉ được ghi nhận khi Smart Solar xác nhận đã thu tiền.
+                Bạn trả tiền mặt cho kỹ thuật viên Smart Solar và giữ phiếu thu. Gói chỉ được ghi nhận khi nhân viên kinh
+                doanh xác nhận phiếu thu.
               </p>
             )}
           </div>
@@ -304,9 +344,13 @@ export function PanelPurchaseDialog({
             >
               {busy
                 ? 'Đang gửi…'
-                : method === 'CASH'
-                  ? `Mua ${units} tấm, trả tiền mặt`
-                  : `Mua ${units} tấm và thanh toán`}
+                : full
+                  ? method === 'CASH'
+                    ? `Mua gói cho ${units} tấm, trả tiền mặt`
+                    : `Mua gói cho ${units} tấm và thanh toán`
+                  : method === 'CASH'
+                    ? `Mua ${units} tấm, trả tiền mặt`
+                    : `Mua ${units} tấm và thanh toán`}
             </Button>
           </DialogFooter>
         </>

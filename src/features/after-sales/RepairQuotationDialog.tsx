@@ -3,12 +3,17 @@ import { toast } from 'sonner'
 import { Button, IconButton } from '@/components/common/ui/button'
 import { Combobox } from '@/components/common/ui/combobox'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { Field, Input, Textarea, fieldMessageId } from '@/components/common/ui/field'
+import { Field, Input, Select, Textarea, fieldMessageId } from '@/components/common/ui/field'
+import { QuotationPresentation } from '@/features/after-sales/QuotationPresentation'
 import { formatVnd } from '@/features/after-sales/serviceDisplay'
 import {
+  REPAIR_QUOTE_CUSTOM_NAME_MAX,
   REPAIR_QUOTE_DESCRIPTION_MAX,
   REPAIR_QUOTE_NOTE_MAX,
   addComponent as addToLine,
+  customComponentEstimate,
+  type CustomComponentDraft,
+  latestIssuedQuotation,
   quotableItems,
   repairQuoteBody,
   repairQuoteErrors,
@@ -21,27 +26,76 @@ import { useCatalogPickerQuery } from '@/hooks/useProducts'
 import { useIssueRepairQuotationMutation } from '@/hooks/useTechnicianAfterSales'
 import { detailOf, errorMessage } from '@/services/api/errors'
 import type { ProductResponse } from '@/types/res/adminProductsRes'
+import type { ServiceQuotationView } from '@/types/res/customerAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Kỹ thuật viên lập báo giá sửa chữa / bảo trì lẻ đã kiểm tra: mỗi hạng mục khách phải trả chọn sản phẩm danh mục (vật tư) và
 // dịch vụ (nhân công, vận chuyển) cùng số lượng. Không có ô giá: backend lấy giá danh mục lúc gửi; số hiện ở đây chỉ để ước tính.
-// Sản phẩm chưa có giá thì backend từ chối cả báo giá (SERVICE_QUOTATION_PRICE_MISSING) và tô đỏ đúng dòng
+// Sản phẩm chưa có giá thì backend từ chối cả báo giá (SERVICE_QUOTATION_PRICE_MISSING) và tô đỏ đúng dòng. Ngoài danh mục,
+// kỹ thuật viên thêm được hạng mục tự nhập (tên, loại, số lượng, đơn giá; backend 5c63168), không tạo sản phẩm danh mục. Gửi xong thì hộp
+// chuyển sang trình bày báo giá backend vừa tính cho khách xem và ghi khách đồng ý / không đồng ý. Sửa báo giá là gửi bản mới
+// (`initial` điền sẵn từ bản đang chờ khách): backend thay bản đang mở, trừ khi khách đang quét QR hoặc phiếu thu đang chờ duyệt
 
 const productLabel = (p: ProductResponse) => (p.sku ? `${p.name} (${p.sku})` : (p.name ?? ''))
 
+// Khoá vẽ của dòng tự nhập (không gửi đi)
+let customKey = 0
+const nextCustomKey = () => `custom-${++customKey}`
+const emptyCustom = (): CustomComponentDraft => ({
+  key: nextCustomKey(),
+  name: '',
+  kind: 'PARTS',
+  quantity: '1',
+  unitPrice: '',
+})
+
 type Draft = RepairQuoteLine & { pickText: string; pickQty: string }
 
-export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVisitView; onClose: () => void }) {
+export function RepairQuotationDialog({
+  visit,
+  initial = null,
+  onClose,
+}: {
+  visit: TechnicianVisitView
+  /** Bản báo giá đang chờ khách để sửa: điền sẵn sản phẩm, số lượng, mô tả, ghi chú */
+  initial?: ServiceQuotationView | null
+  onClose: () => void
+}) {
   const issue = useIssueRepairQuotationMutation()
   const catalog = useCatalogPickerQuery()
   const items = quotableItems(visit.items)
   const [drafts, setDrafts] = useState<Draft[]>(() =>
-    items.map((i) => ({ itemId: i.itemId, description: '', components: [], pickText: '', pickQty: '1' })),
+    items.map((i) => {
+      const line = initial?.lines.find((l) => l.itemId === i.itemId)
+      const snapshots = line?.components ?? []
+      return {
+        itemId: i.itemId,
+        description: line?.description ?? '',
+        components: snapshots.flatMap((c) =>
+          c.source !== 'CUSTOM' && c.productId ? [{ productId: c.productId, quantity: c.quantity }] : [],
+        ),
+        customComponents: snapshots
+          .filter((c) => c.source === 'CUSTOM')
+          .map((c) => ({
+            key: nextCustomKey(),
+            name: c.name,
+            kind: c.kind === 'LABOR' ? ('LABOR' as const) : ('PARTS' as const),
+            quantity: String(c.quantity),
+            unitPrice: String(c.unitPrice),
+          })),
+        pickText: '',
+        pickQty: '1',
+      }
+    }),
   )
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(initial?.note ?? '')
+  // Đã có bản gửi khách (sửa từ bản đang chờ, hoặc quay lại từ màn trình bày): gửi lần nữa là bản mới thay bản cũ
+  const [editing, setEditing] = useState(initial !== null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [missing, setMissing] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
+  // Báo giá vừa gửi, đang trình bày cho khách
+  const [presenting, setPresenting] = useState<ServiceQuotationView | null>(null)
   const busy = issue.isPending
 
   const products = useMemo(() => {
@@ -74,8 +128,17 @@ export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVis
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== d.itemId)))
   }
 
+  const setCustom = (d: Draft, key: string, patch: Partial<CustomComponentDraft>) =>
+    update(d.itemId, {
+      customComponents: (d.customComponents ?? []).map((c) => (c.key === key ? { ...c, ...patch } : c)),
+    })
+
+  // Chỉ để xem: giá danh mục hiện tại và số lượng × đơn giá của dòng tự nhập; backend tính lại khi gửi
   const estimate = drafts.reduce(
-    (sum, d) => sum + d.components.reduce((s, c) => s + c.quantity * (byId.get(c.productId)?.unitPrice ?? 0), 0),
+    (sum, d) =>
+      sum +
+      d.components.reduce((s, c) => s + c.quantity * (byId.get(c.productId)?.unitPrice ?? 0), 0) +
+      (d.customComponents ?? []).reduce((s, c) => s + (customComponentEstimate(c) ?? 0), 0),
     0,
   )
 
@@ -90,9 +153,11 @@ export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVis
     setErrors(next)
     if (Object.keys(next).length > 0) return
     try {
-      await issue.mutateAsync({ requestId: visit.requestId, body: repairQuoteBody(ready, note) })
+      const view = await issue.mutateAsync({ requestId: visit.requestId, body: repairQuoteBody(ready, note) })
       toast.success('Đã gửi báo giá cho khách.')
-      onClose()
+      const issued = latestIssuedQuotation(view)
+      if (issued) setPresenting(issued)
+      else onClose()
     } catch (e) {
       const rows = detailOf(e, 'items')
       if (Array.isArray(rows))
@@ -101,18 +166,38 @@ export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVis
     }
   }
 
+  if (presenting)
+    return (
+      <ModalDialog
+        open
+        onOpenChange={(o) => !o && onClose()}
+        className="max-w-2xl"
+        aria-label={`Trình bày báo giá bản ${presenting.version} cho khách`}
+      >
+        <QuotationPresentation
+          quotation={presenting}
+          onDone={onClose}
+          onClose={onClose}
+          onEdit={() => {
+            setPresenting(null)
+            setEditing(true)
+          }}
+        />
+      </ModalDialog>
+    )
+
   return (
     <ModalDialog
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       dismissible={!busy}
       className="max-w-3xl"
-      aria-label="Lập báo giá cho khách"
+      aria-label={editing ? 'Sửa báo giá' : 'Lập báo giá cho khách'}
     >
-      <DialogTitle>Lập báo giá cho khách</DialogTitle>
+      <DialogTitle>{editing ? 'Sửa báo giá' : 'Lập báo giá cho khách'}</DialogTitle>
       <p className="mt-2 text-body text-fg-2">
         Yêu cầu {visit.requestNumber}. Chọn vật tư và dịch vụ cho từng hạng mục khách phải trả; giá lấy theo danh mục
-        lúc gửi.
+        lúc gửi.{editing ? ' Gửi lại thành bản mới thay bản khách đang xem.' : ''}
       </p>
 
       <div className="mt-4 space-y-6">
@@ -189,6 +274,87 @@ export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVis
                   Thêm
                 </Button>
               </div>
+              {(d.customComponents ?? []).length > 0 && (
+                <ul className="space-y-3">
+                  {(d.customComponents ?? []).map((c, row) => {
+                    const amount = customComponentEstimate(c)
+                    const id = `rq-custom-${d.itemId}-${c.key}`
+                    return (
+                      <li
+                        key={c.key}
+                        className="grid gap-3 rounded-container border border-line p-3 sm:grid-cols-[minmax(0,1fr)_10rem_6rem_9rem_auto] sm:items-end"
+                      >
+                        <Field label={`Tên hạng mục tự nhập ${row + 1}`} htmlFor={`${id}-name`}>
+                          <Input
+                            id={`${id}-name`}
+                            maxLength={REPAIR_QUOTE_CUSTOM_NAME_MAX}
+                            value={c.name}
+                            disabled={busy}
+                            onChange={(e) => setCustom(d, c.key, { name: e.target.value })}
+                          />
+                        </Field>
+                        <Field label="Loại" htmlFor={`${id}-kind`}>
+                          <Select
+                            id={`${id}-kind`}
+                            value={c.kind}
+                            disabled={busy}
+                            onChange={(e) =>
+                              setCustom(d, c.key, { kind: e.target.value === 'LABOR' ? 'LABOR' : 'PARTS' })
+                            }
+                          >
+                            <option value="PARTS">Vật tư</option>
+                            <option value="LABOR">Nhân công, dịch vụ</option>
+                          </Select>
+                        </Field>
+                        <Field label="Số lượng" htmlFor={`${id}-qty`}>
+                          <Input
+                            id={`${id}-qty`}
+                            inputMode="decimal"
+                            className="tnum"
+                            value={c.quantity}
+                            disabled={busy}
+                            onChange={(e) => setCustom(d, c.key, { quantity: e.target.value })}
+                          />
+                        </Field>
+                        <Field label="Đơn giá (VNĐ)" htmlFor={`${id}-price`}>
+                          <Input
+                            id={`${id}-price`}
+                            inputMode="numeric"
+                            className="tnum"
+                            value={c.unitPrice}
+                            disabled={busy}
+                            onChange={(e) => setCustom(d, c.key, { unitPrice: e.target.value })}
+                          />
+                        </Field>
+                        <IconButton
+                          icon="delete"
+                          label={`Bỏ hạng mục tự nhập ${row + 1}`}
+                          variant="danger-quiet"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            update(d.itemId, {
+                              customComponents: (d.customComponents ?? []).filter((x) => x.key !== c.key),
+                            })
+                          }
+                        />
+                        <p className="tnum text-meta text-fg-2 sm:col-span-5">
+                          Thành tiền: {amount !== null ? formatVnd(Math.round(amount)) : '—'}
+                        </p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              <Button
+                icon="add"
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => update(d.itemId, { customComponents: [...(d.customComponents ?? []), emptyCustom()] })}
+              >
+                Thêm hạng mục tự nhập
+              </Button>
               <Field label="Mô tả cho khách" htmlFor={`rq-desc-${d.itemId}`} optional>
                 <Input
                   id={`rq-desc-${d.itemId}`}
@@ -214,7 +380,7 @@ export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVis
           />
         </Field>
         <p className="tnum text-body text-fg-2">
-          Ước tính theo giá danh mục hiện tại:{' '}
+          Ước tính theo giá danh mục hiện tại và đơn giá tự nhập:{' '}
           <span className="font-semibold text-fg">{formatVnd(Math.round(estimate))}</span>. Thuế, hỗ trợ thiên tai và số
           khách trả do hệ thống tính khi gửi.
         </p>
@@ -226,7 +392,7 @@ export function RepairQuotationDialog({ visit, onClose }: { visit: TechnicianVis
           Đóng
         </Button>
         <Button icon="send" variant="primary" disabled={busy} onClick={() => void submit()}>
-          {busy ? 'Đang gửi…' : 'Gửi báo giá cho khách'}
+          {busy ? 'Đang gửi…' : editing ? 'Gửi bản mới và trình bày' : 'Gửi và trình bày cho khách'}
         </Button>
       </DialogFooter>
     </ModalDialog>

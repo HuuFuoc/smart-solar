@@ -1,5 +1,6 @@
 import type {
   EntitlementView,
+  InstalledAssetView,
   ServiceRequestView,
   ServiceVisitView,
   SubscriptionView,
@@ -214,6 +215,25 @@ export function needsDamagedPanel(terms: Pick<SubscriptionView, 'coverageScope'>
 export function termCoveringPanel<T extends DisasterTerm>(terms: T[], assetId: string): T | null {
   return (
     terms.find((t) => t.coverageScope === 'PANEL' && (t.coveredPanels ?? []).some((a) => a.assetId === assetId)) ?? null
+  )
+}
+
+/**
+ * Kỳ PANEL đang hiệu lực giữ đủ số tấm của mọi tấm pin đang hoạt động của công trình (gói thiên tai cả hợp đồng, backend 1cc8805
+ * FullContractTermAsync): báo sự cố không cần chỉ ra tấm pin, kỹ thuật viên xác định thiết bị bị hư hại khi kiểm tra. Không đủ dữ
+ * liệu để khẳng định thì null: không coi là được bảo vệ, khách vẫn báo lỗi được và backend xét
+ */
+export function fullContractTerm<T extends DisasterTerm>(
+  terms: T[],
+  assets: Pick<InstalledAssetView, 'assetId' | 'assetType' | 'status' | 'quantity'>[],
+): T | null {
+  const active = assets.filter((a) => a.assetType === 'PANEL' && a.status === 'ACTIVE')
+  if (active.length === 0) return null
+  const held = (t: T, assetId: string) =>
+    (t.coveredPanels ?? []).filter((p) => p.assetId === assetId).reduce((sum, p) => sum + p.unitCount, 0)
+  return (
+    terms.find((t) => t.coverageScope === 'PANEL' && active.every((a) => held(t, a.assetId) >= a.quantity)) ??
+    null
   )
 }
 

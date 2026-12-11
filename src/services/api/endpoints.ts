@@ -122,6 +122,8 @@ export const ENDPOINTS = {
     cancelSubscription: (subscriptionId: string) =>
       `/customers/me/after-sales/subscriptions/${encode(subscriptionId)}/cancel`,
     payment: (attemptId: string) => `/customers/me/after-sales/payments/${encode(attemptId)}`,
+    /** Đơn mua gói riêng trả tiền mặt: trạng thái thu tiền và phiếu thu (backend 1cc8805) */
+    packagePayment: (attemptId: string) => `/customers/me/after-sales/package-payments/${encode(attemptId)}`,
     // Bảo hành, sửa chữa, bảo trì lẻ
     warranty: (projectId: string) => `/customers/me/after-sales/installations/${encode(projectId)}/warranty`,
     faultRequests: '/customers/me/after-sales/fault-requests',
@@ -403,7 +405,7 @@ export const ENDPOINTS = {
   managerPayments: {
     base: '/manager/payments',
     cashConfirm: (attemptId: string) => `/manager/payments/${encode(attemptId)}/cash/confirm`,
-    // Hàng đợi phiếu thu kỹ thuật viên gửi (?status=&kind=&page=&pageSize=), chung cho khoản 30/70 và báo giá hậu mãi
+    // Hàng đợi phiếu thu kỹ thuật viên gửi (?status=&kind=&page=&pageSize=), chung cho khoản 30/70, báo giá hậu mãi và mua gói dịch vụ
     cashReceipts: '/manager/payments/cash-receipts',
     cashReceipt: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}`,
     cashReceiptEvidenceUrl: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}/evidence/url`,

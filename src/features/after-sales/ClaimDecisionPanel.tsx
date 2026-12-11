@@ -16,6 +16,7 @@ import {
   canDecideClaim,
   claimReasonError,
   coverageDecisionAhead,
+  technicianReported,
 } from '@/features/after-sales/managerAfterSalesRules'
 import { formatVnd } from '@/features/after-sales/serviceDisplay'
 import { claimReasonText } from '@/features/after-sales/servicePackageDisplay'
@@ -51,9 +52,12 @@ function DecisionForm({ request }: { request: ServiceRequestView }) {
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [error, setError] = useState<string | null>(null)
   const again = request.claim?.status === 'RECONSIDERATION_REQUESTED'
+  // Chưa có báo cáo của kỹ thuật viên thì chưa có căn cứ để duyệt / từ chối
+  const locked = !technicianReported(request)
+  const busy = decide.isPending || locked
 
   async function submit(approve: boolean) {
-    if (decide.isPending) return
+    if (busy) return
     const problem = claimReasonError(approve, reason)
     setFieldError(problem)
     setError(null)
@@ -71,6 +75,11 @@ function DecisionForm({ request }: { request: ServiceRequestView }) {
 
   return (
     <div className="space-y-4">
+      {locked && (
+        <Notice tone="warn">
+          Chờ kỹ thuật viên gửi báo cáo kiểm tra đầu tiên rồi mới duyệt hoặc từ chối hỗ trợ được.
+        </Notice>
+      )}
       {again && (
         <Notice tone="info">
           Khách xin xét lại sau lần từ chối trước. Đây là lần xét lại duy nhất; quyết định lần này là cuối cùng.
@@ -87,7 +96,7 @@ function DecisionForm({ request }: { request: ServiceRequestView }) {
           rows={3}
           maxLength={CLAIM_REASON_MAX}
           value={reason}
-          disabled={decide.isPending}
+          disabled={busy}
           onChange={(e) => {
             setReason(e.target.value)
             setFieldError(undefined)
@@ -100,10 +109,10 @@ function DecisionForm({ request }: { request: ServiceRequestView }) {
         </div>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button icon="verified" variant="primary" disabled={decide.isPending} onClick={() => void submit(true)}>
+        <Button icon="verified" variant="primary" disabled={busy} onClick={() => void submit(true)}>
           {decide.isPending ? 'Đang gửi…' : 'Duyệt hỗ trợ'}
         </Button>
-        <Button icon="block" variant="danger" disabled={decide.isPending} onClick={() => void submit(false)}>
+        <Button icon="block" variant="danger" disabled={busy} onClick={() => void submit(false)}>
           Từ chối
         </Button>
       </div>

@@ -405,7 +405,7 @@ export function TechAfterSalesVisitPage() {
                       <Panel>
                         <PanelHeader title="Hạng mục" description={`${v.items.length} hạng mục`} />
                         <PanelBody className="space-y-4">
-                          <ServiceItemList items={v.items} />
+                          <ServiceItemList items={v.items} assets={v.assets} />
                           {canQuoteRepair(v) && (
                             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
                               <Button icon="request_quote" variant="soft" onClick={() => setDialog('quote')}>

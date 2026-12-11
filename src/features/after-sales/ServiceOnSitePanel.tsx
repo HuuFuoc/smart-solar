@@ -10,6 +10,8 @@ import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
+import { QuotationPresentationDialog } from '@/features/after-sales/QuotationPresentation'
+import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
 import { ServiceCashReceipt } from '@/features/after-sales/ServiceCashReceipt'
 import { formatVnd, quotationStatusMeta } from '@/features/after-sales/serviceDisplay'
 import { receiptStep } from '@/features/payments/cashReceiptRules'
@@ -17,6 +19,7 @@ import {
   COMPLETION_PHOTOS_MAX,
   ON_SITE_NOTE_MAX,
   canConfirmCompletionOnSite,
+  canQuoteRepair,
   confirmedOnSite,
   onSiteNoteError,
   serviceQuoteStage,
@@ -29,11 +32,13 @@ import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import {
   useCancelServicePaymentMutation,
   useConfirmCompletionOnSiteMutation,
+  useKnownQuotation,
   useServiceQuotationDecisionMutation,
   useServiceQuotationPaymentQuery,
   useStartServicePaymentMutation,
 } from '@/hooks/useTechnicianAfterSales'
 import { errorMessage, isApiError } from '@/services/api/errors'
+import type { ServiceQuotationView } from '@/types/res/customerAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Hậu mãi tại công trình: kỹ thuật viên trình bày báo giá sửa chữa / bảo trì mình lập, ghi khách đồng ý / không (khách không vào
@@ -123,12 +128,24 @@ function DeclineDialog({ quotationId, onClose }: { quotationId: string; onClose:
   )
 }
 
-function QuotationBlock({ quotationId }: { quotationId: string }) {
+function QuotationBlock({
+  quotationId,
+  visit,
+  onEdit,
+}: {
+  quotationId: string
+  visit: TechnicianVisitView
+  /** Mở hộp sửa (gửi bản mới) với bản này điền sẵn nếu đã biết chi tiết */
+  onEdit: (known: ServiceQuotationView | null) => void
+}) {
   const query = useServiceQuotationPaymentQuery(quotationId)
   const decide = useServiceQuotationDecisionMutation()
   const start = useStartServicePaymentMutation()
   const cancel = useCancelServicePaymentMutation()
   const [declining, setDeclining] = useState(false)
+  const [presenting, setPresenting] = useState(false)
+  // Chi tiết báo giá chỉ có trong phiên đã lập / ghi quyết định (kỹ thuật viên không đọc lại được báo giá)
+  const known = useKnownQuotation(quotationId)
   const [error, setError] = useState<string | null>(null)
   const busy = decide.isPending || start.isPending || cancel.isPending
   const starting = start.isPending ? start.variables?.method : null
@@ -186,6 +203,16 @@ function QuotationBlock({ quotationId }: { quotationId: string }) {
             Đưa báo giá cho khách xem trên máy này rồi ghi khách đồng ý hay không. Khách không cần vào ứng dụng.
           </p>
           <div className="flex flex-wrap gap-3">
+            {known && (
+              <Button icon="present_to_all" variant="info" disabled={busy} onClick={() => setPresenting(true)}>
+                Trình bày cho khách
+              </Button>
+            )}
+            {canQuoteRepair(visit) && (
+              <Button icon="edit" variant="soft" disabled={busy} onClick={() => onEdit(known ?? null)}>
+                Sửa báo giá
+              </Button>
+            )}
             <Button
               icon="check_circle"
               variant="primary"
@@ -310,6 +337,20 @@ function QuotationBlock({ quotationId }: { quotationId: string }) {
         </div>
       )}
       {declining && <DeclineDialog quotationId={quotationId} onClose={() => setDeclining(false)} />}
+      {presenting && known && stage === 'decide' && (
+        <QuotationPresentationDialog
+          quotation={known}
+          onClose={() => setPresenting(false)}
+          onEdit={
+            canQuoteRepair(visit)
+              ? () => {
+                  setPresenting(false)
+                  onEdit(known)
+                }
+              : undefined
+          }
+        />
+      )}
     </section>
   )
 }
@@ -317,17 +358,45 @@ function QuotationBlock({ quotationId }: { quotationId: string }) {
 /** Các báo giá của buổi hẹn (theo mã báo giá trên hạng mục); báo giá đã đóng chỉ còn một dòng trạng thái */
 export function ServiceQuotationsOnSite({ visit }: { visit: TechnicianVisitView }) {
   const ids = visitQuotationIds(visit)
+  // Hộp sửa nằm ở đây: gửi bản mới thì khối của bản cũ biến mất, hộp vẫn mở để trình bày bản mới
+  const [editing, setEditing] = useState<{ initial: ServiceQuotationView | null } | null>(null)
   if (ids.length === 0) return null
   return (
     <Panel id="service-quotation" className="scroll-mt-6">
       <PanelHeader title="Báo giá tại công trình" />
       <PanelBody className="space-y-4">
         {ids.map((id) => (
-          <QuotationBlock key={id} quotationId={id} />
+          <QuotationBlock key={id} quotationId={id} visit={visit} onEdit={(initial) => setEditing({ initial })} />
         ))}
       </PanelBody>
+      {editing && <RepairQuotationDialog visit={visit} initial={editing.initial} onClose={() => setEditing(null)} />}
     </Panel>
   )
+}
+
+// View buổi hẹn không có trạng thái yêu cầu: ghi khách xác nhận không kèm ảnh, hoặc backend báo yêu cầu không còn chờ xác nhận
+// (đã ghi trước đó, khách đã tự nghiệm thu / báo chưa đạt), thì tải lại trang không còn dấu hiệu nào. Nhớ kết quả trong trình duyệt
+// này theo mã yêu cầu; máy khác hoặc đã xoá dữ liệu trình duyệt thì vẫn hiện nút, bấm lại thì backend báo đã đóng
+type ConfirmOutcome = 'done' | 'closed'
+const CONFIRMED_KEY = (requestId: string) => `smart-solar:onsite-confirmed:${requestId}`
+
+function rememberOutcome(requestId: string, outcome: ConfirmOutcome) {
+  try {
+    localStorage.setItem(CONFIRMED_KEY(requestId), outcome)
+  } catch {
+    // Trình duyệt chặn lưu (chế độ riêng tư, hết chỗ): chỉ mất phần nhớ sau khi tải lại
+  }
+}
+
+function rememberedOutcome(requestId: string): ConfirmOutcome | null {
+  try {
+    const value = localStorage.getItem(CONFIRMED_KEY(requestId))
+    if (value === null) return null
+    // Bản trước lưu giờ ghi thay vì kết quả: là đã ghi thành công
+    return value === 'closed' ? 'closed' : 'done'
+  } catch {
+    return null
+  }
 }
 
 /** Khách kiểm tra kết quả cùng kỹ thuật viên: ghi chú bắt buộc, ảnh biên bản / kết quả không bắt buộc (≤ 10) */
@@ -340,7 +409,7 @@ export function CompletionConfirmation({ visit }: { visit: TechnicianVisitView }
   const [noteError, setNoteError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   if (!canConfirmCompletionOnSite(visit)) return null
-  const state = outcome ?? (confirmedOnSite(visit) ? 'done' : null)
+  const state = outcome ?? (confirmedOnSite(visit) ? 'done' : rememberedOutcome(visit.requestId))
 
   function pick(list: File[]) {
     const all = [...files, ...list].slice(0, COMPLETION_PHOTOS_MAX)
@@ -357,11 +426,13 @@ export function CompletionConfirmation({ visit }: { visit: TechnicianVisitView }
     try {
       await confirm.mutateAsync({ requestId: visit.requestId, note: note.trim(), files })
       toast.success('Đã ghi khách xác nhận hoàn thành. Yêu cầu đã đóng.')
+      rememberOutcome(visit.requestId, 'done')
       setOutcome('done')
       setOpen(false)
     } catch (e) {
       // View buổi hẹn không có trạng thái yêu cầu: chỉ biết yêu cầu đã thôi chờ xác nhận khi backend từ chối
       if (isApiError(e) && e.code === 'AFTER_SALES_INVALID_STATE') {
+        rememberOutcome(visit.requestId, 'closed')
         setOutcome('closed')
         setOpen(false)
         return

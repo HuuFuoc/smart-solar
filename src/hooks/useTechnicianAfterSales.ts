@@ -12,6 +12,7 @@ import type {
   WorkReportRequest,
 } from '@/types/req/technicianAfterSalesReq'
 import type { ServiceQuotationPaymentView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
+import type { ServiceQuotationView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@/types/res/equipmentPickupRes'
 import { serviceQuotationPollMs } from '@/features/after-sales/technicianVisitRules'
 import { pickupBody, returnBody, type PickupDraft, type SerialPhotosDraft } from '@/features/after-sales/pickupRules'
@@ -26,6 +27,27 @@ export const technicianAfterSalesKeys = {
   quotationPayment: (quotationId: string) =>
     [...technicianAfterSalesKeys.all, 'quotation-payment', quotationId] as const,
   pickups: (visitId: string) => [...technicianAfterSalesKeys.all, 'pickups', visitId] as const,
+  /** Báo giá đầy đủ (dòng, số tiền) lấy từ kết quả lập báo giá / ghi quyết định; kỹ thuật viên không có đường đọc riêng */
+  quotation: (quotationId: string) => [...technicianAfterSalesKeys.all, 'quotation', quotationId] as const,
+}
+
+/** Ghi mọi báo giá của yêu cầu backend vừa trả vào bộ nhớ đệm để trình bày cho khách */
+function rememberQuotations(queryClient: ReturnType<typeof useQueryClient>, view: ServiceRequestView | undefined) {
+  for (const q of view?.quotations ?? []) queryClient.setQueryData(technicianAfterSalesKeys.quotation(q.quotationId), q)
+}
+
+/**
+ * Báo giá đầy đủ đã biết trong phiên (từ lúc lập hoặc lúc ghi quyết định). Không gọi máy chủ: kỹ thuật viên không có đường đọc
+ * báo giá, nên tải lại trang thì không còn; nơi dùng phải có cách khác (trạng thái báo giá vẫn đọc bằng .../payment)
+ */
+export function useKnownQuotation(quotationId: string) {
+  return useQuery<ServiceQuotationView | null>({
+    queryKey: technicianAfterSalesKeys.quotation(quotationId),
+    queryFn: () => null,
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  }).data
 }
 
 /** `enabled`: menu chỉ gọi khi đã chắc là kỹ thuật viên */
@@ -101,8 +123,9 @@ export function useAbsenceMutation() {
 
 export function useIssueRepairQuotationMutation() {
   const queryClient = useQueryClient()
-  return useMutation<unknown, ApiError, { requestId: string; body: TechnicianQuotationRequest }>({
+  return useMutation<ServiceRequestView, ApiError, { requestId: string; body: TechnicianQuotationRequest }>({
     mutationFn: ({ requestId, body }) => visitService.issueRepairQuotation(requestId, body),
+    onSuccess: (view) => rememberQuotations(queryClient, view),
     onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visits() }),
   })
 }
@@ -129,10 +152,16 @@ function useOnSiteWrite<V, R>(write: (variables: V) => Promise<R>) {
 }
 
 export function useServiceQuotationDecisionMutation() {
-  return useOnSiteWrite(
-    ({ quotationId, decision, note }: { quotationId: string; decision: 'AGREED' | 'DECLINED'; note: string | null }) =>
-      visitService.recordQuotationDecision(quotationId, decision, note),
-  )
+  const queryClient = useQueryClient()
+  return useMutation<
+    ServiceRequestView,
+    ApiError,
+    { quotationId: string; decision: 'AGREED' | 'DECLINED'; note: string | null }
+  >({
+    mutationFn: ({ quotationId, decision, note }) => visitService.recordQuotationDecision(quotationId, decision, note),
+    onSuccess: (view) => rememberQuotations(queryClient, view),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
+  })
 }
 
 /** Mở / huỷ thanh toán: backend cho 5 lần / 10 phút, chỉ gọi khi bấm */

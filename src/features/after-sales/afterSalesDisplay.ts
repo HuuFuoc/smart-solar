@@ -26,6 +26,21 @@ export function paymentStatusMeta(status: string, method?: string | null): { lab
   return PAYMENT_ATTEMPT_STATUSES[status] ?? { label: status, tone: 'neutral' }
 }
 
+/**
+ * Nhãn trạng thái đơn mua gói trả tiền mặt theo `paymentState` + `receiptStatus` của backend (1cc8805). Phiếu thu đã gửi chưa phải
+ * đã thanh toán: chỉ PAID mới là đã thanh toán. Trạng thái khác dùng nhãn của lần thanh toán tiền mặt
+ */
+export function packagePaymentMeta(paymentState: string, receiptStatus: string | null): { label: string; tone: Tone } {
+  if (paymentState === 'PAID') return { label: 'Đã thanh toán', tone: 'ok' }
+  if (paymentState === 'AWAITING_CASH_CONFIRMATION') {
+    if (receiptStatus === 'SUBMITTED')
+      return { label: 'Đã gửi phiếu thu, chờ nhân viên kinh doanh xác nhận', tone: 'info' }
+    if (receiptStatus === 'REJECTED') return { label: 'Phiếu thu cần được kiểm tra lại', tone: 'warn' }
+    return { label: 'Chờ kỹ thuật viên thu tiền và gửi phiếu thu', tone: 'warn' }
+  }
+  return paymentStatusMeta(paymentState, 'CASH')
+}
+
 /** Gói khách đã đặt mua nhưng chưa trả tiền */
 export const awaitsPayment = (s: { status: string }) => s.status === 'AWAITING_PAYMENT'
 

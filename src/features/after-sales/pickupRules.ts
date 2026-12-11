@@ -85,6 +85,32 @@ export function isWarrantyExtensionRejected(error: unknown) {
   )
 }
 
+// Backend 1cc8805 (ServiceManagerHandlers.DisasterCoverageProblemAsync): hỗ trợ thiên tai đã duyệt chỉ áp cho thiết bị mà chính kỳ
+// gói của yêu cầu bảo vệ, xét lại theo loại thiên tai, thời gian chờ và thời điểm xảy ra. Lỗi trả bằng mã trạng thái chung kèm câu gốc
+const DISASTER_COVERAGE_REASONS: [RegExp, string][] = [
+  [/no disaster-protection term of this customer/i, 'Yêu cầu hỗ trợ đã duyệt không gắn với gói bảo vệ thiên tai nào của công trình này.'],
+  [/not a paid term that has started/i, 'Gói bảo vệ thiên tai của yêu cầu hỗ trợ chưa được thanh toán hoặc chưa bắt đầu.'],
+  [/protection term has not started/i, 'Gói bảo vệ thiên tai của yêu cầu hỗ trợ chưa bắt đầu bảo vệ.'],
+  [/is not covered by the package/i, 'Loại thiên tai của sự cố không nằm trong quyền lợi của gói.'],
+  [/before coverage started/i, 'Sự cố xảy ra trước khi gói bắt đầu bảo vệ (trong thời gian chờ hoặc trước kỳ gói).'],
+  [/after the protection term ended/i, 'Sự cố xảy ra hoặc được báo sau khi kỳ gói đã kết thúc.'],
+  [/equipment does not belong to this installation/i, 'Thiết bị của hạng mục không thuộc công trình này.'],
+  [/link the item to the damaged panel/i, 'Gói bảo vệ theo tấm pin chỉ áp cho tấm pin được bảo vệ: hạng mục cần gắn với tấm pin bị hư hại.'],
+  [/not covered by the disaster-protection term/i, 'Thiết bị của hạng mục không nằm trong gói bảo vệ thiên tai của yêu cầu hỗ trợ này.'],
+]
+
+/**
+ * Câu báo khi backend từ chối áp gói bảo vệ thiên tai cho một hạng mục (409 AFTER_SALES_INVALID_STATE, nhận ra qua câu gốc); null khi
+ * không phải lỗi này. Không tự đổi cách tính chi phí: quản lý chọn lại
+ */
+export function disasterCoverageRejection(error: unknown): string | null {
+  const e = error as { code?: unknown; serverMessage?: unknown } | null
+  if (e?.code !== 'AFTER_SALES_INVALID_STATE' || typeof e.serverMessage !== 'string') return null
+  const message = e.serverMessage
+  const reason = DISASTER_COVERAGE_REASONS.find(([pattern]) => pattern.test(message))?.[1]
+  return reason ? `${reason} Chọn cách tính chi phí khác cho hạng mục này.` : null
+}
+
 /** Hạng mục bảo hành (không tính tiền khách): chỉ những hạng mục này được duyệt thiết bị thay thế */
 export const isWarrantyCoverage = (coverage: string) =>
   coverage === 'INSTALLATION_WARRANTY' || coverage === 'REPAIR_WARRANTY' || coverage === 'MANUFACTURER_WARRANTY'

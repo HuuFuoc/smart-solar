@@ -20,7 +20,7 @@ import {
 import { CashReceiptStatusBadge } from '@/features/cash-receipts/CashReceiptStatusBadge'
 import { readErrorText } from '@/features/cash-receipts/cashReceiptDisplay'
 import { receiptContractPath, receiptQueuePath, type ReceiptPortal } from '@/features/cash-receipts/cashReceiptRoutes'
-import { canReview, receiptContextLabel } from '@/features/cash-receipts/cashReceiptRules'
+import { canReview, isPackageReceipt, receiptContextLabel } from '@/features/cash-receipts/cashReceiptRules'
 import { canWriteCash } from '@/features/contracts/contractRules'
 import { formatVnd } from '@/features/payment-plan/paymentPlanDisplay'
 import { Facts } from '@/features/pre-surveys/Facts'
@@ -191,7 +191,13 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
 
         {lines.length > 0 && (
           <Panel aria-labelledby="receipt-lines">
-            <PanelHeader title={<span id="receipt-lines">Khoản của lần thanh toán</span>} />
+            <PanelHeader
+              title={
+                <span id="receipt-lines">
+                  {isPackageReceipt(row) ? `Gói trong đơn (${lines.length})` : 'Khoản của lần thanh toán'}
+                </span>
+              }
+            />
             <ul className="space-y-1">
               {lines.map((l, i) => {
                 const status = PAYMENT_ITEM_STATUSES[l.status]

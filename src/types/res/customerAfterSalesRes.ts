@@ -1,3 +1,4 @@
+import type { CashReceiptView } from '@/types/res/cashReceiptsRes'
 import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
 // Viết tay vì swagger của tag CustomerAfterSales chỉ khai "200 OK". Theo record C# của backend `main` (6025bc1):
@@ -244,6 +245,39 @@ export type PurchaseView = {
   subscriptionIds: string[]
 }
 
+/** Một gói của đơn mua gói trả tiền mặt (PackagePaymentLineView, backend 1cc8805) */
+export type PackagePaymentLineView = {
+  subscriptionId: string
+  kind: ServicePackageKind
+  packageName: string
+  price: number
+  /** Số tấm pin được bảo vệ; null với gói cũ tính cả công trình */
+  coveredUnits: number | null
+}
+
+/**
+ * PackagePaymentState: AWAITING_CASH_CONFIRMATION (chờ thu tiền / chờ xác nhận phiếu thu), PAID, hoặc trạng thái của lần thanh toán
+ * khi nó kết thúc theo cách khác (CANCELLED, EXPIRED…)
+ */
+export type PackagePaymentState = 'AWAITING_CASH_CONFIRMATION' | 'PAID' | (string & {})
+
+/**
+ * GET /api/customers/me/after-sales/package-payments/{attemptId} (backend 1cc8805): đơn mua gói riêng trả tiền mặt. `receiptStatus`
+ * là trạng thái phiếu thu mới nhất (SUBMITTED, REJECTED, ACCEPTED) hoặc null khi kỹ thuật viên chưa gửi. Khách không thấy phiếu thu:
+ * `currentCashReceipt` và `cashReceipts` luôn null ở đường của khách
+ */
+export type PackagePaymentView = {
+  paymentAttemptId: string
+  contractId: string
+  amount: number
+  paymentState: PackagePaymentState
+  receiptStatus: string | null
+  payment: PaymentAttemptView
+  packages: PackagePaymentLineView[]
+  currentCashReceipt: CashReceiptView | null
+  cashReceipts: CashReceiptView[] | null
+}
+
 // Yêu cầu bảo hành, sửa chữa, bảo trì. Khách, kinh doanh và quản lý dùng chung ServiceRequestView; chỉ nhân viên có `history`
 
 /** ServiceRequestKinds: báo lỗi, lượt bảo trì của gói, bảo trì lẻ */
@@ -355,15 +389,19 @@ export type ServiceVisitView = {
 /** Một dòng báo giá (backend lưu dạng JSON) */
 /** Sản phẩm danh mục của một dòng báo giá kỹ thuật viên lập (bản chụp lúc gửi, backend 8f70cb2). `kind`: PARTS | LABOR */
 export type ServiceQuotationComponent = {
-  productId: string
-  sku: string
+  /** null với dòng kỹ thuật viên tự nhập (`source` CUSTOM, backend 5c63168) */
+  productId: string | null
+  sku: string | null
   name: string
-  productType: string
+  productType: string | null
+  /** UNIT với dòng tự nhập */
   unit: string
   unitPrice: number
   quantity: number
   amount: number
   kind: string
+  /** CATALOG: sản phẩm danh mục; CUSTOM: kỹ thuật viên tự nhập. Thiếu là bản cũ, luôn là danh mục */
+  source?: 'CATALOG' | 'CUSTOM' | (string & {})
 }
 
 export type ServiceQuotationLine = {

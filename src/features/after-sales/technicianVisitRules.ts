@@ -3,8 +3,9 @@ import type {
   DiagnosedItemRequest,
   FinishOnSiteRequest,
   InspectionReportRequest,
+  ReplacementRequest,
 } from '@/types/req/technicianAfterSalesReq'
-import type { ServiceItemView } from '@/types/res/customerAfterSalesRes'
+import type { InstalledAssetView, ServiceItemView } from '@/types/res/customerAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 import { ON_SITE_CONFIRMATION_CAPTION } from '../../common/afterSales.ts'
 
@@ -23,7 +24,21 @@ export const FINISH_NOTE_MAX = 500
 export const ESTIMATE_MIN = 1
 export const ESTIMATE_MAX = 480
 
-export type ItemDraft = { assetId: string; description: string; diagnosis: string; requiredParts: string }
+export type ItemDraft = {
+  assetId: string
+  description: string
+  diagnosis: string
+  requiredParts: string
+  /**
+   * Chỉ form kiểm tra: các thiết bị bị lỗi giống nhau của hạng mục (vd nhiều tấm pin cùng hỏng). Backend nhận một thiết bị mỗi
+   * hạng mục nên khi gửi tách thành một hạng mục cho mỗi thiết bị, cùng tên, chẩn đoán, vật tư; quản lý xét bảo hành từng thiết bị
+   */
+  assetIds?: string[]
+}
+
+/** Thiết bị của một hạng mục nháp: danh sách đã chọn, không có thì thiết bị đơn lẻ (rỗng là không gắn thiết bị) */
+export const itemAssetIds = (i: Pick<ItemDraft, 'assetId' | 'assetIds'>) =>
+  i.assetIds && i.assetIds.length > 0 ? i.assetIds : i.assetId ? [i.assetId] : []
 
 export const emptyItemDraft = (): ItemDraft => ({ assetId: '', description: '', diagnosis: '', requiredParts: '' })
 
@@ -67,6 +82,8 @@ export function inspectionError(d: InspectionDraft): string | null {
     const problem = itemDraftError(item)
     if (problem) return problem
   }
+  const ids = d.items.flatMap(itemAssetIds)
+  if (new Set(ids).size !== ids.length) return 'Mỗi thiết bị chỉ ghi ở một hạng mục.'
   return null
 }
 
@@ -82,7 +99,13 @@ export function inspectionBody(d: InspectionDraft): InspectionReportRequest {
   return {
     report: d.report.trim(),
     noFaultFound: d.noFault,
-    items: d.noFault ? [] : d.items.map(itemBody),
+    // Mỗi thiết bị một hạng mục, theo thứ tự đã chọn; hạng mục không gắn thiết bị gửi một dòng
+    items: d.noFault
+      ? []
+      : d.items.flatMap((i) => {
+          const ids = itemAssetIds(i)
+          return ids.length > 0 ? ids.map((assetId) => itemBody({ ...i, assetId })) : [itemBody(i)]
+        }),
     stayOnSite: !d.noFault && d.stayOnSite,
   }
 }
@@ -197,6 +220,7 @@ export const REPAIR_QUOTE_MAX_COMPONENTS = 20
 export const REPAIR_QUOTE_MAX_QUANTITY = 10_000
 export const REPAIR_QUOTE_DESCRIPTION_MAX = 300
 export const REPAIR_QUOTE_NOTE_MAX = 1000
+export const REPAIR_QUOTE_CUSTOM_NAME_MAX = 200
 
 /** Hạng mục khách phải trả (quản lý đã xét là CHARGEABLE / DISASTER_PROTECTION) và chưa được duyệt làm: phải có trong báo giá */
 export const quotableItems = <T extends Pick<ServiceItemView, 'coverage' | 'status'>>(items: T[]) =>
@@ -210,23 +234,80 @@ export const quotableItems = <T extends Pick<ServiceItemView, 'coverage' | 'stat
 export const canQuoteRepair = (v: Pick<TechnicianVisitView, 'requestKind' | 'status' | 'items'>) =>
   v.requestKind !== 'MAINTENANCE' && v.status !== 'DECLINED' && quotableItems(v.items).length > 0
 
+export type CustomComponentKind = 'PARTS' | 'LABOR'
+
+/**
+ * Dòng kỹ thuật viên tự nhập ngoài danh mục (backend 5c63168): không có sản phẩm, không tạo sản phẩm danh mục. Số lượng, đơn giá giữ
+ * dạng chữ đang gõ; `key` chỉ để vẽ và xoá dòng trên form
+ */
+export type CustomComponentDraft = {
+  key: string
+  name: string
+  kind: CustomComponentKind
+  quantity: string
+  unitPrice: string
+}
+
 export type RepairQuoteLine = {
   itemId: string
   description: string
   components: { productId: string; quantity: number }[]
+  /** Thiếu là không có dòng tự nhập */
+  customComponents?: CustomComponentDraft[]
 }
 
-/** Lỗi theo hạng mục (khoá itemId): mỗi hạng mục 1–20 sản phẩm khác nhau, số lượng > 0 và ≤ 10.000, mô tả ≤ 300 */
+/** Số lượng gõ tay: dấu phẩy hay chấm thập phân đều được; không phải số thì NaN */
+export function readCustomQuantity(text: string) {
+  const t = text.trim().replace(',', '.')
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN
+}
+
+/** Đơn giá VND gõ tay: chỉ chữ số, cho phép dấu chấm / khoảng trắng ngăn nghìn (150.000); khác thì NaN */
+export function readVnd(text: string) {
+  const t = text.trim()
+  return /^\d[\d.\s]*$/.test(t) ? Number(t.replace(/[.\s]/g, '')) : Number.NaN
+}
+
+/** Lỗi của một dòng tự nhập theo luật backend; null là hợp lệ */
+export function customComponentError(c: CustomComponentDraft): string | null {
+  const name = c.name.trim()
+  if (!name) return 'Ghi tên hạng mục tự nhập.'
+  if (name.length > REPAIR_QUOTE_CUSTOM_NAME_MAX) return `Tên tối đa ${REPAIR_QUOTE_CUSTOM_NAME_MAX} ký tự.`
+  if (c.kind !== 'PARTS' && c.kind !== 'LABOR') return 'Chọn loại vật tư hoặc nhân công, dịch vụ.'
+  const quantity = readCustomQuantity(c.quantity)
+  if (!(quantity > 0) || quantity > REPAIR_QUOTE_MAX_QUANTITY)
+    return `Số lượng lớn hơn 0 và tối đa ${REPAIR_QUOTE_MAX_QUANTITY.toLocaleString('vi-VN')}.`
+  const price = readVnd(c.unitPrice)
+  if (!Number.isSafeInteger(price) || price <= 0) return 'Đơn giá là số tiền VND nguyên, lớn hơn 0.'
+  return null
+}
+
+/** Thành tiền ước tính của dòng tự nhập (chỉ để xem; backend tính và làm tròn); null khi chưa đủ số */
+export function customComponentEstimate(c: Pick<CustomComponentDraft, 'quantity' | 'unitPrice'>) {
+  const quantity = readCustomQuantity(c.quantity)
+  const price = readVnd(c.unitPrice)
+  return quantity > 0 && price > 0 ? quantity * price : null
+}
+
+/**
+ * Lỗi theo hạng mục (khoá itemId): mỗi hạng mục 1–20 thành phần (sản phẩm danh mục khác nhau và dòng tự nhập), số lượng > 0 và
+ * ≤ 10.000, mô tả ≤ 300; dòng tự nhập có tên ≤ 200, loại PARTS / LABOR, đơn giá VND nguyên dương
+ */
 export function repairQuoteErrors(lines: RepairQuoteLine[], note: string) {
   const errors: Record<string, string> = {}
   for (const l of lines) {
-    if (l.components.length === 0) errors[l.itemId] = 'Thêm ít nhất một sản phẩm hoặc dịch vụ.'
-    else if (l.components.length > REPAIR_QUOTE_MAX_COMPONENTS)
-      errors[l.itemId] = `Tối đa ${REPAIR_QUOTE_MAX_COMPONENTS} sản phẩm mỗi hạng mục.`
+    const custom = l.customComponents ?? []
+    const count = l.components.length + custom.length
+    const customIndex = custom.findIndex((c) => customComponentError(c) !== null)
+    if (count === 0) errors[l.itemId] = 'Thêm ít nhất một sản phẩm, dịch vụ hoặc hạng mục tự nhập.'
+    else if (count > REPAIR_QUOTE_MAX_COMPONENTS)
+      errors[l.itemId] = `Tối đa ${REPAIR_QUOTE_MAX_COMPONENTS} sản phẩm và hạng mục tự nhập mỗi hạng mục.`
     else if (new Set(l.components.map((c) => c.productId)).size !== l.components.length)
       errors[l.itemId] = 'Mỗi sản phẩm chỉ một dòng; cộng số lượng vào dòng đã có.'
     else if (l.components.some((c) => !(c.quantity > 0) || c.quantity > REPAIR_QUOTE_MAX_QUANTITY))
       errors[l.itemId] = `Số lượng lớn hơn 0 và tối đa ${REPAIR_QUOTE_MAX_QUANTITY.toLocaleString('vi-VN')}.`
+    else if (customIndex >= 0)
+      errors[l.itemId] = `Dòng tự nhập ${customIndex + 1}: ${customComponentError(custom[customIndex]!)}`
     else if (l.description.trim().length > REPAIR_QUOTE_DESCRIPTION_MAX)
       errors[l.itemId] = `Mô tả tối đa ${REPAIR_QUOTE_DESCRIPTION_MAX} ký tự.`
   }
@@ -234,13 +315,29 @@ export function repairQuoteErrors(lines: RepairQuoteLine[], note: string) {
   return errors
 }
 
-/** Không gửi số tiền: backend lấy giá danh mục. Bảo hành phần sửa để trống là mặc định của hệ thống */
+/**
+ * Không gửi thành tiền hay tổng: backend lấy giá danh mục cho sản phẩm và tính tiền dòng tự nhập từ số lượng × đơn giá. Bảo hành
+ * phần sửa để trống là mặc định của hệ thống. Chỉ gửi `customComponents` khi hạng mục có dòng tự nhập
+ */
 export const repairQuoteBody = (lines: RepairQuoteLine[], note: string) => ({
-  lines: lines.map((l) => ({
-    itemId: l.itemId,
-    description: l.description.trim() || null,
-    components: l.components.map((c) => ({ productId: c.productId, quantity: c.quantity })),
-  })),
+  lines: lines.map((l) => {
+    const custom = l.customComponents ?? []
+    return {
+      itemId: l.itemId,
+      description: l.description.trim() || null,
+      components: l.components.map((c) => ({ productId: c.productId, quantity: c.quantity })),
+      ...(custom.length > 0
+        ? {
+            customComponents: custom.map((c) => ({
+              name: c.name.trim(),
+              quantity: readCustomQuantity(c.quantity),
+              unitPrice: readVnd(c.unitPrice),
+              kind: c.kind,
+            })),
+          }
+        : {}),
+    }
+  }),
   repairWarrantyMonths: null,
   note: note.trim() || null,
 })
@@ -321,3 +418,92 @@ export const canConfirmCompletionOnSite = (v: Pick<TechnicianVisitView, 'purpose
 /** Đã ghi khách xác nhận ở lần trước: chỉ biết được khi lần đó có kèm ảnh (ảnh mang chú thích backend tự gắn) */
 export const confirmedOnSite = (v: Pick<TechnicianVisitView, 'evidence'>) =>
   v.evidence.some((e) => e.caption === ON_SITE_CONFIRMATION_CAPTION)
+
+/** Báo giá đang chờ khách quyết định mới nhất trong yêu cầu backend vừa trả (sau khi lập báo giá), để trình bày cho khách */
+export const latestIssuedQuotation = <T extends { status: string; version: number }>(
+  view: { quotations: T[] } | null | undefined,
+): T | null => [...(view?.quotations ?? [])].filter((q) => q.status === 'ISSUED').sort((a, b) => b.version - a.version)[0] ?? null
+
+// ---------- Thiết bị thay thế trong báo cáo công việc (backend 5c63168, TechnicianServiceHandlers.AddReplacementsAsync) ----------
+
+export const REPLACEMENT_FIELD_MAX = 100
+export const REPLACEMENT_SPECIFICATIONS_MAX = 500
+
+/** Một thiết bị mới thay một thiết bị đang hoạt động của công trình; `key` chỉ để vẽ dòng trên form */
+export type WorkReplacementDraft = {
+  key: string
+  replacedAssetId: string
+  /** Ô chọn thiết bị mới: '' chưa chọn, 'same' cùng hãng / mẫu với thiết bị cũ, còn lại là mã sản phẩm danh mục */
+  choice: string
+  manufacturer: string
+  model: string
+  serialNumber: string
+  specifications: string
+}
+
+type ReplaceableAsset = Pick<
+  InstalledAssetView,
+  'assetId' | 'status' | 'quantity' | 'replacesAssetId' | 'serialNumber' | 'offSiteStatus'
+>
+
+/**
+ * Thiết bị thay được trong báo cáo: đang hoạt động và không ở nơi sửa (thiết bị mang đi sửa chỉ thay qua lần lắp lại đã xác minh,
+ * backend AFTER_SALES_EQUIPMENT_OFF_SITE)
+ */
+export const replaceableAssets = <T extends ReplaceableAsset>(assets: T[]) =>
+  assets.filter((a) => a.status === 'ACTIVE' && !a.offSiteStatus)
+
+/** Thiết bị mới đang chờ khách nghiệm thu của một thiết bị cũ (thay ở báo cáo trước) */
+export const pendingReplacements = <T extends ReplaceableAsset>(assets: T[], assetId: string) =>
+  assets.filter((a) => a.replacesAssetId === assetId && a.status === 'PENDING_ACCEPTANCE')
+
+/** Số lần còn thay được thiết bị cũ (số thiết bị của dòng trừ phần đang chờ nghiệm thu và các dòng khác đang chọn trong form) */
+export function replacementsLeft(
+  assets: ReplaceableAsset[],
+  drafts: Pick<WorkReplacementDraft, 'key' | 'replacedAssetId'>[],
+  assetId: string,
+  exceptKey?: string,
+) {
+  const asset = assets.find((a) => a.assetId === assetId)
+  if (!asset) return 0
+  const chosen = drafts.filter((d) => d.replacedAssetId === assetId && d.key !== exceptKey).length
+  return asset.quantity - pendingReplacements(assets, assetId).length - chosen
+}
+
+/** Lỗi từng dòng thay thế (khoá `key`), theo luật backend; rỗng là gửi được */
+export function replacementDraftErrors(drafts: WorkReplacementDraft[], assets: ReplaceableAsset[]) {
+  const errors: Record<string, string> = {}
+  const serials = new Set<string>()
+  for (const d of drafts) {
+    const manufacturer = d.manufacturer.trim()
+    const model = d.model.trim()
+    const serial = d.serialNumber.trim()
+    const key = `${manufacturer.toLowerCase()}\u0001${serial.toLowerCase()}`
+    let problem: string | null = null
+    if (!d.replacedAssetId) problem = 'Chọn thiết bị cũ được thay.'
+    else if (!replaceableAssets(assets).some((a) => a.assetId === d.replacedAssetId))
+      problem = 'Thiết bị cũ không còn hoạt động trên công trình, chọn lại.'
+    else if (replacementsLeft(assets, drafts, d.replacedAssetId, d.key) < 1)
+      problem = 'Thiết bị cũ này đã có thiết bị thay thế đang chờ khách nghiệm thu, không thay thêm được.'
+    else if (!manufacturer || !model) problem = 'Chọn thiết bị mới.'
+    else if (!serial) problem = 'Ghi serial của thiết bị mới.'
+    else if ([manufacturer, model, serial].some((t) => t.length > REPLACEMENT_FIELD_MAX))
+      problem = `Hãng, mẫu, serial tối đa ${REPLACEMENT_FIELD_MAX} ký tự.`
+    else if (d.specifications.trim().length > REPLACEMENT_SPECIFICATIONS_MAX)
+      problem = `Thông số tối đa ${REPLACEMENT_SPECIFICATIONS_MAX} ký tự.`
+    else if (serials.has(key)) problem = `Serial ${serial} của ${manufacturer} đã ghi ở dòng khác.`
+    if (manufacturer && serial) serials.add(key)
+    if (problem) errors[d.key] = problem
+  }
+  return errors
+}
+
+/** Dòng gửi đi: đã bỏ khoảng trắng hai đầu, thông số trống thì null */
+export const replacementsBody = (drafts: WorkReplacementDraft[]): ReplacementRequest[] =>
+  drafts.map((d) => ({
+    replacedAssetId: d.replacedAssetId,
+    manufacturer: d.manufacturer.trim(),
+    model: d.model.trim(),
+    serialNumber: d.serialNumber.trim(),
+    specifications: d.specifications.trim() || null,
+  }))

@@ -10,6 +10,7 @@ import {
   paidCancellationBlocker,
 } from '@/features/after-sales/managerAfterSalesRules'
 import {
+  disasterCoverageRejection,
   isWarrantyExtensionRejected,
   manufacturerWarrantyEnd,
   WARRANTY_EXTENSION_REJECTED,
@@ -167,7 +168,11 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
           confirmLabel="Lưu quyết định"
           icon="save"
           successText="Đã lưu quyết định bảo hành."
-          formatError={(e) => (isWarrantyExtensionRejected(e) ? WARRANTY_EXTENSION_REJECTED : errorMessage(e))}
+          formatError={(e) =>
+            isWarrantyExtensionRejected(e)
+              ? WARRANTY_EXTENSION_REJECTED
+              : (disasterCoverageRejection(e) ?? errorMessage(e))
+          }
           run={submit}
           onClose={() => setConfirming(false)}
         >

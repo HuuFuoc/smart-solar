@@ -235,3 +235,18 @@ export function requestTrackerSteps(r: ServiceRequestView): TrackerStep[] {
         : ['Gửi yêu cầu', 'Báo giá', 'Bảo trì', 'Nghiệm thu']
   return labels.map((label, i) => ({ label, state: now > i ? 'done' : now === i ? 'current' : 'todo' }))
 }
+
+/** Thành phần báo giá kỹ thuật viên tự nhập (backend 5c63168); thiếu `source` là bản cũ, luôn là sản phẩm danh mục */
+export const isCustomComponent = (c: { source?: string | null }) => c.source === 'CUSTOM'
+
+/** Loại của thành phần báo giá: PARTS vật tư, LABOR nhân công / dịch vụ */
+export const componentKindLabel = (kind: string) =>
+  kind === 'LABOR' ? 'Nhân công, dịch vụ' : kind === 'PARTS' ? 'Vật tư' : kind
+
+/** Khoá vẽ của thành phần báo giá: dòng tự nhập không có mã sản phẩm nên kèm vị trí */
+export const componentKey = (c: { productId: string | null; source?: string | null }, index: number) =>
+  `${c.source ?? 'CATALOG'}-${c.productId ?? 'custom'}-${index}`
+
+/** Đơn vị in cạnh số lượng: dòng tự nhập luôn UNIT, không in */
+export const componentUnit = (c: { unit: string; source?: string | null }) =>
+  isCustomComponent(c) || c.unit === 'UNIT' ? '' : ` ${c.unit}`

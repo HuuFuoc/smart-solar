@@ -118,7 +118,7 @@ export const ASSIGNMENT_STATUSES: Record<string, { label: string; tone: Tone }> 
 }
 
 // Tình trạng một mục checklist trước khi thi công. Mục bắt buộc còn PENDING thì kỹ thuật viên chưa bắt đầu được;
-// SATISFIED cần một tài liệu PROJECT_DOCUMENT đã xác minh
+// SATISFIED là xác nhận của quản lý / quản trị, tài liệu không bắt buộc (backend 26cf594)
 export const CHECKLIST_STATUSES = {
   pending: 'PENDING',
   satisfied: 'SATISFIED',

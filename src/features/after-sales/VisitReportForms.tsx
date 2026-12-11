@@ -4,15 +4,24 @@ import { FormActions } from '@/components/common/ui/form-actions'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { assetName } from '@/features/after-sales/serviceDisplay'
+import { assetMatchesProductType } from '@/features/installations/assetForm'
+import { useCatalogPickerQuery } from '@/hooks/useProducts'
 import {
   emptyItemDraft,
   inspectionBody,
   inspectionError,
+  itemAssetIds,
   ITEM_DESCRIPTION_MAX,
   ITEM_DIAGNOSIS_MAX,
   ITEM_PARTS_MAX,
+  REPLACEMENT_FIELD_MAX,
   REPORT_MAX,
+  replaceableAssets,
+  replacementDraftErrors,
+  replacementsBody,
+  replacementsLeft,
   type ItemDraft,
+  type WorkReplacementDraft,
 } from '@/features/after-sales/technicianVisitRules'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import { formatTime } from '@/features/scheduling/schedulingDisplay'
@@ -40,7 +49,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
   const [report, setReport] = useState('')
   const [noFault, setNoFault] = useState(false)
   const [stayOnSite, setStayOnSite] = useState(false)
-  const [items, setItems] = useState<ItemDraft[]>([emptyItemDraft()])
+  const [items, setItems] = useState<ItemDraft[]>(() => [{ ...emptyItemDraft(), assetIds: [] }])
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,6 +58,16 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
 
   const draft = { report, noFault, stayOnSite, items }
   const body = inspectionBody(draft)
+  // Thiết bị đã chọn ở hạng mục nào: một thiết bị chỉ ghi ở một hạng mục
+  const takenBy = new Map(items.flatMap((item, index) => itemAssetIds(item).map((id) => [id, index] as const)))
+  const toggleAsset = (index: number, assetId: string, on: boolean) =>
+    setItems((all) =>
+      all.map((item, i) => {
+        if (i !== index) return item
+        const ids = itemAssetIds(item).filter((id) => id !== assetId)
+        return { ...item, assetId: '', assetIds: on ? [...ids, assetId] : ids }
+      }),
+    )
 
   function ask() {
     const problem = inspectionError(draft)
@@ -101,20 +120,6 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                     onChange={(e) => setItem(index, { description: e.target.value })}
                   />
                 </Field>
-                <Field label="Thiết bị" htmlFor={`item-asset-${index}`}>
-                  <Select
-                    id={`item-asset-${index}`}
-                    value={item.assetId}
-                    onChange={(e) => setItem(index, { assetId: e.target.value })}
-                  >
-                    <option value="">Không gắn thiết bị</option>
-                    {visit.assets.map((asset) => (
-                      <option key={asset.assetId} value={asset.assetId}>
-                        {assetName(asset)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
                 <Field label="Chẩn đoán" htmlFor={`item-diagnosis-${index}`} required>
                   <Input
                     id={`item-diagnosis-${index}`}
@@ -123,7 +128,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                     onChange={(e) => setItem(index, { diagnosis: e.target.value })}
                   />
                 </Field>
-                <Field label="Vật tư cần" htmlFor={`item-parts-${index}`}>
+                <Field label="Vật tư cần" htmlFor={`item-parts-${index}`} className="sm:col-span-2">
                   <Input
                     id={`item-parts-${index}`}
                     maxLength={ITEM_PARTS_MAX}
@@ -131,10 +136,43 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                     onChange={(e) => setItem(index, { requiredParts: e.target.value })}
                   />
                 </Field>
+                {visit.assets.length > 0 && (
+                  <fieldset className="sm:col-span-2">
+                    <legend className="text-body font-medium text-fg">Thiết bị bị lỗi</legend>
+                    <p className="tnum mt-1 text-meta text-fg-2">
+                      {itemAssetIds(item).length === 0
+                        ? 'Chưa chọn thiết bị nào, hạng mục không gắn thiết bị.'
+                        : `Đã chọn ${itemAssetIds(item).length} thiết bị, mỗi thiết bị thành một dòng để quản lý xét bảo hành.`}
+                    </p>
+                    <ul className="mt-2 max-h-64 divide-y divide-line overflow-y-auto rounded-control border border-line px-3">
+                      {visit.assets.map((asset) => {
+                        const owner = takenBy.get(asset.assetId)
+                        const elsewhere = owner !== undefined && owner !== index
+                        return (
+                          <li key={asset.assetId} className="py-2">
+                            <Checkbox
+                              label={assetName(asset)}
+                              description={
+                                elsewhere
+                                  ? `Đã chọn ở hạng mục ${owner + 1}`
+                                  : asset.positionCode
+                                    ? `Vị trí ${asset.positionCode}`
+                                    : undefined
+                              }
+                              checked={owner === index}
+                              disabled={elsewhere}
+                              onChange={(e) => toggleAsset(index, asset.assetId, e.target.checked)}
+                            />
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </fieldset>
+                )}
               </div>
             </div>
           ))}
-          <Button variant="soft" size="sm" icon="add" onClick={() => setItems((all) => [...all, emptyItemDraft()])}>
+          <Button variant="soft" size="sm" icon="add" onClick={() => setItems((all) => [...all, { ...emptyItemDraft(), assetIds: [] }])}>
             Thêm hạng mục
           </Button>
           <Checkbox
@@ -165,7 +203,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           run={() => send.mutateAsync({ visitId: visit.visitId, body })}
           onClose={() => setConfirming(false)}
         >
-          <p>{noFault ? 'Không phát hiện lỗi.' : `${items.length} hạng mục hỏng.`} Gửi rồi không sửa được.</p>
+          <p>{noFault ? 'Không phát hiện lỗi.' : `${body.items?.length ?? 0} hạng mục hỏng.`} Gửi rồi không sửa được.</p>
         </ContractConfirmDialog>
       )}
     </div>
@@ -174,9 +212,23 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
 
 type ResultDraft = { workResult: string; partsUsed: string }
 
+// Khoá vẽ của dòng thiết bị thay thế (không gửi đi)
+let replacementKey = 0
+const emptyReplacement = (): WorkReplacementDraft => ({
+  key: `replacement-${++replacementKey}`,
+  replacedAssetId: '',
+  choice: '',
+  manufacturer: '',
+  model: '',
+  serialNumber: '',
+  specifications: '',
+})
+
 /**
  * Buổi sửa, bảo trì, làm lại: việc đã làm và kết quả từng hạng mục được phép làm. Hạng mục có thiết bị đang mang đi sửa
- * báo kết quả ở buổi lắp lại; phiếu nhận còn chờ khách xác nhận thì chưa gửi được
+ * báo kết quả ở buổi lắp lại; phiếu nhận còn chờ khách xác nhận thì chưa gửi được. Thiết bị thay thế (không bắt buộc, nhiều
+ * thiết bị một lần, backend 5c63168): thiết bị mới chờ khách nghiệm thu, nghiệm thu xong mới hoạt động và thiết bị cũ mới thành
+ * đã thay; web không tự đổi trạng thái hay serial nào
  */
 export function WorkReportForm({
   visit,
@@ -194,8 +246,37 @@ export function WorkReportForm({
   const [report, setReport] = useState('')
   const [results, setResults] = useState<Record<string, ResultDraft>>({})
   const [findingNote, setFindingNote] = useState('')
+  const [replacements, setReplacements] = useState<WorkReplacementDraft[]>([])
+  const [replacementErrors, setReplacementErrors] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const replaceable = replaceableAssets(visit.assets)
+  // Thay ở báo cáo trước, đang chờ khách nghiệm thu
+  const waitingAcceptance = visit.assets.filter((a) => a.status === 'PENDING_ACCEPTANCE' && a.replacesAssetId)
+  const setReplacement = (key: string, change: Partial<WorkReplacementDraft>) =>
+    setReplacements((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)))
+  // Thiết bị mới chọn từ danh mục: sản phẩm đang bán cùng loại với thiết bị cũ, có hãng và mẫu
+  const catalog = useCatalogPickerQuery()
+  const productsFor = (assetType: string) =>
+    (catalog.data?.items ?? []).filter(
+      (p): p is typeof p & { id: string; brand: string } =>
+        Boolean(p.id && p.brand?.trim() && (p.model?.trim() || p.name?.trim())) &&
+        (!p.status || p.status.trim().toUpperCase() === 'ACTIVE') &&
+        assetMatchesProductType(assetType, p.productType),
+    )
+  /** Đổi ô chọn thiết bị mới: chép hãng, mẫu của thiết bị cũ hoặc của sản phẩm danh mục */
+  function choose(r: WorkReplacementDraft, choice: string, oldAssetId = r.replacedAssetId) {
+    const old = visit.assets.find((a) => a.assetId === oldAssetId)
+    if (choice === 'same' && old)
+      return setReplacement(r.key, { replacedAssetId: oldAssetId, choice, manufacturer: old.manufacturer, model: old.model })
+    const product = old ? productsFor(old.assetType).find((p) => p.id === choice) : undefined
+    setReplacement(r.key, {
+      replacedAssetId: oldAssetId,
+      choice: product ? choice : '',
+      manufacturer: product?.brand.trim() ?? '',
+      model: (product?.model?.trim() || product?.name?.trim()) ?? '',
+    })
+  }
 
   const resultOf = (itemId: string) => results[itemId] ?? { workResult: '', partsUsed: '' }
   const setResult = (itemId: string, change: Partial<ResultDraft>) =>
@@ -203,6 +284,9 @@ export function WorkReportForm({
 
   function ask() {
     if (!report.trim()) return setError('Ghi việc bạn đã làm.')
+    const problems = replacementDraftErrors(replacements, visit.assets)
+    setReplacementErrors(problems)
+    if (Object.keys(problems).length > 0) return setError('Kiểm tra lại các dòng thiết bị thay thế.')
     setError(null)
     setConfirming(true)
   }
@@ -217,7 +301,7 @@ export function WorkReportForm({
           workResult: resultOf(item.itemId).workResult.trim() || null,
           partsUsed: resultOf(item.itemId).partsUsed.trim() || null,
         })),
-        replacements: [],
+        replacements: replacementsBody(replacements),
         findingNote: findingNote.trim() || null,
       },
     })
@@ -265,6 +349,119 @@ export function WorkReportForm({
           {away} hạng mục có thiết bị đang mang đi sửa: báo kết quả khi lắp lại ở buổi sau.
         </p>
       )}
+      {(replaceable.length > 0 || waitingAcceptance.length > 0) && (
+        <fieldset className="space-y-3">
+          <legend className="text-body font-medium text-fg">
+            Thiết bị thay thế <span className="font-normal text-fg-2">(không bắt buộc)</span>
+          </legend>
+          {waitingAcceptance.length > 0 && (
+            <ul className="space-y-1 text-body text-fg-2">
+              {waitingAcceptance.map((a) => {
+                const old = visit.assets.find((x) => x.assetId === a.replacesAssetId)
+                return (
+                  <li key={a.assetId} className="tnum">
+                    {old ? assetName(old) : 'Thiết bị cũ'} thay bằng {a.manufacturer} {a.model}
+                    {a.serialNumber ? `, serial ${a.serialNumber}` : ''}: chờ khách nghiệm thu
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {replacements.map((r, row) => (
+            <div key={r.key} className="space-y-3 rounded-container border border-line p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-body text-fg-2">Thiết bị thay thế {row + 1}</p>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  icon="delete"
+                  disabled={send.isPending}
+                  onClick={() => setReplacements((all) => all.filter((x) => x.key !== r.key))}
+                >
+                  Bỏ
+                </Button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Thiết bị cũ" htmlFor={`${r.key}-old`} required className="sm:col-span-2">
+                  <Select
+                    id={`${r.key}-old`}
+                    value={r.replacedAssetId}
+                    disabled={send.isPending}
+                    onChange={(e) => choose(r, e.target.value ? 'same' : '', e.target.value)}
+                  >
+                    <option value="">Chọn thiết bị được thay</option>
+                    {replaceable.map((asset) => (
+                      <option
+                        key={asset.assetId}
+                        value={asset.assetId}
+                        disabled={
+                          asset.assetId !== r.replacedAssetId &&
+                          replacementsLeft(visit.assets, replacements, asset.assetId, r.key) < 1
+                        }
+                      >
+                        {assetName(asset)}
+                        {asset.positionCode ? `, vị trí ${asset.positionCode}` : ''}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {(() => {
+                  const old = visit.assets.find((a) => a.assetId === r.replacedAssetId)
+                  return (
+                    <Field label="Thiết bị mới" htmlFor={`${r.key}-new`} required>
+                      <Select
+                        id={`${r.key}-new`}
+                        value={r.choice}
+                        disabled={send.isPending || !old}
+                        onChange={(e) => choose(r, e.target.value)}
+                      >
+                        <option value="">{old ? 'Chọn thiết bị mới' : 'Chọn thiết bị cũ trước'}</option>
+                        {old && (
+                          <option value="same">
+                            Cùng loại thiết bị cũ: {old.manufacturer} {old.model}
+                          </option>
+                        )}
+                        {old &&
+                          productsFor(old.assetType).map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.brand} {p.model?.trim() || p.name}
+                              {p.sku ? ` (${p.sku})` : ''}
+                            </option>
+                          ))}
+                      </Select>
+                    </Field>
+                  )
+                })()}
+                <Field label="Serial mới" htmlFor={`${r.key}-serial`} required>
+                  <Input
+                    id={`${r.key}-serial`}
+                    maxLength={REPLACEMENT_FIELD_MAX}
+                    value={r.serialNumber}
+                    disabled={send.isPending}
+                    onChange={(e) => setReplacement(r.key, { serialNumber: e.target.value })}
+                  />
+                </Field>
+              </div>
+              {replacementErrors[r.key] && (
+                <p className="text-meta text-danger" role="alert">
+                  {replacementErrors[r.key]}
+                </p>
+              )}
+            </div>
+          ))}
+          {replaceable.length > 0 && (
+            <Button
+              variant="soft"
+              size="sm"
+              icon="add"
+              disabled={send.isPending}
+              onClick={() => setReplacements((all) => [...all, emptyReplacement()])}
+            >
+              Thêm thiết bị thay thế
+            </Button>
+          )}
+        </fieldset>
+      )}
       <Field
         label="Phát hiện thêm"
         htmlFor="work-finding"
@@ -299,7 +496,12 @@ export function WorkReportForm({
           run={submit}
           onClose={() => setConfirming(false)}
         >
-          <p>Gửi rồi không sửa được.</p>
+          <p>
+            {replacements.length > 0
+              ? `${replacements.length} thiết bị thay thế, chờ khách nghiệm thu mới hoạt động. `
+              : ''}
+            Gửi rồi không sửa được.
+          </p>
         </ContractConfirmDialog>
       )}
     </div>

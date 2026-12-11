@@ -5,10 +5,7 @@ import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Checkbox, Field, Radio, Textarea } from '@/components/common/ui/field'
-import { FileButton } from '@/components/common/ui/file-button'
-import { Progress } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
-import { acceptFor, fileProblem, fileTypesText, maxSizeText } from '@/features/files/fileDisplay'
 import { ErrorLine } from '@/features/installation-projects/formParts'
 import { SurveyDetailDialog } from '@/features/installation-projects/SurveyDetailDialog'
 import { SurveyFeasibility } from '@/features/installation-projects/SurveyFeasibility'
@@ -16,33 +13,25 @@ import {
   checklistItemLabel,
   checklistItemText,
   checklistStatusLabel,
-  formatFileSize,
   installationErrorMessage,
   isFinal,
 } from '@/features/installation-projects/projectDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
-import { useFileQuery, useFileUpload } from '@/hooks/useFiles'
 import { useChecklistItemMutation } from '@/hooks/useManagerInstallations'
+import { isApiError } from '@/services/api/errors'
 import type { ChecklistItemView, ChecklistStatus, InstallationStaffView } from '@/types/res/managerInstallationsRes'
 
 // Checklist trước khi thi công (chỉ quản lý / quản trị). Mỗi lần lưu gửi đủ isRequired, status, note vì backend ghi đè cả mục;
-// `revision` là revision của dự án. "Đã đạt" là xác nhận của nhân viên, tài liệu PROJECT_DOCUMENT không bắt buộc (backend 26cf594):
-// chọn tệp mới thì tải lên lúc Lưu, không chọn thì giữ tài liệu đang gắn, bấm bỏ thì gửi null
+// `revision` là revision của dự án. "Đã đạt" là xác nhận của nhân viên, không tải tài liệu (backend 26cf594 bỏ điều kiện tài liệu).
+// Tài liệu đã gắn từ trước thì giữ nguyên khi mục vẫn Đã đạt / Không áp dụng, về Chưa xong thì backend tự bỏ
 
 const NOTE_MAX = 1000
-const DOCUMENT = 'PROJECT_DOCUMENT'
 
-// Tên tài liệu đang gắn (GET /api/files/{id}); không đọc được thì chỉ ghi là có tài liệu
-function CurrentDocument({ fileId }: { fileId: string }) {
-  const file = useFileQuery(fileId)
-  if (!file.data) return <>Đang gắn một tài liệu đã xác minh.</>
-  const size = formatFileSize(file.data.sizeBytes)
-  return (
-    <>
-      Đang gắn <span className="font-medium text-fg">{file.data.originalFileName}</span>
-      {size ? <span className="tnum">, {size}</span> : null}.
-    </>
-  )
+/** Máy chủ chưa có 26cf594 vẫn đòi tài liệu; mã này dùng chung với báo cáo hoàn thành nên câu mặc định nói về ảnh thi công */
+function saveErrorMessage(error: unknown) {
+  if (isApiError(error) && error.code === 'INSTALLATION_EVIDENCE_REQUIRED')
+    return 'Máy chủ vẫn đòi tài liệu cho mục Đã đạt: bản backend bỏ điều kiện này chưa được triển khai.'
+  return installationErrorMessage(error)
 }
 
 function ChecklistDialog({
@@ -57,62 +46,28 @@ function ChecklistDialog({
   const [isRequired, setIsRequired] = useState(item.isRequired)
   const [status, setStatus] = useState<ChecklistStatus>(item.status)
   const [note, setNote] = useState(item.note ?? '')
-  const [chosen, setChosen] = useState<File | null>(null)
-  const [documentError, setDocumentError] = useState<string | null>(null)
-  // Tài liệu mới đã tải và xác minh: lưu lỗi (vd. 409) thì lần lưu sau không tải lại
-  const [uploadedId, setUploadedId] = useState<string | null>(null)
-  // Bỏ tài liệu đang gắn khỏi hạng mục (không xoá tệp)
-  const [detached, setDetached] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = useChecklistItemMutation(project.projectId)
-  const upload = useFileUpload(DOCUMENT)
-  const busy = upload.uploading || save.isPending
-  const hasDocument = item.evidenceFileId !== null && !detached
-  const satisfied = status === CHECKLIST_STATUSES.satisfied
-  const unchanged =
-    isRequired === item.isRequired &&
-    status === item.status &&
-    note.trim() === (item.note ?? '') &&
-    (!satisfied || (chosen === null && !detached))
-
-  function pick(files: File[]) {
-    const file = files[0]!
-    setChosen(file)
-    setUploadedId(null)
-    setDocumentError(fileProblem(file, DOCUMENT))
-    setError(null)
-  }
-
-  function dropDocument() {
-    setChosen(null)
-    setUploadedId(null)
-    setDocumentError(null)
-    if (item.evidenceFileId !== null) setDetached(true)
-  }
+  const busy = save.isPending
+  const unchanged = isRequired === item.isRequired && status === item.status && note.trim() === (item.note ?? '')
 
   async function submit() {
     setError(null)
-    if (satisfied && documentError) return
     try {
-      let evidenceFileId = satisfied && hasDocument ? item.evidenceFileId : null
-      if (satisfied && chosen) {
-        evidenceFileId = uploadedId ?? (await upload.upload(chosen)).fileId
-        setUploadedId(evidenceFileId)
-      }
       await save.mutateAsync({
         itemId: item.itemId,
         body: {
           revision: project.revision,
           isRequired,
           status,
-          evidenceFileId,
+          evidenceFileId: status === CHECKLIST_STATUSES.pending ? null : item.evidenceFileId,
           note: note.trim() || null,
         },
       })
       toast.success(`Đã lưu hạng mục ${checklistItemLabel(item)}.`)
       onClose()
     } catch (e) {
-      setError(installationErrorMessage(e))
+      setError(saveErrorMessage(e))
     }
   }
 
@@ -126,10 +81,9 @@ function ChecklistDialog({
     {
       value: 'SATISFIED',
       label: checklistStatusLabel('SATISFIED'),
-      description: 'Đã kiểm tra hồ sơ thực tế. Có thể kèm giấy phép hoặc văn bản chấp thuận.',
+      description: 'Đã kiểm tra và xác nhận hạng mục đạt yêu cầu.',
     },
   ]
-  const uploadPercent = upload.progress === null ? null : Math.round(upload.progress * 100)
 
   return (
     <ModalDialog
@@ -162,45 +116,6 @@ function ChecklistDialog({
             />
           ))}
         </fieldset>
-        {satisfied && (
-          <section aria-labelledby="checklist-document" className="space-y-2">
-            <h3 id="checklist-document" className="text-body font-medium text-fg">
-              Tài liệu minh chứng (không bắt buộc khi xác nhận hoàn thành)
-            </h3>
-            <p className="text-body text-fg-2">
-              {chosen ? (
-                <>
-                  Tải lên khi lưu: <span className="font-medium text-fg">{chosen.name}</span>
-                  <span className="tnum">, {formatFileSize(chosen.size)}</span>.
-                </>
-              ) : hasDocument && item.evidenceFileId ? (
-                <CurrentDocument fileId={item.evidenceFileId} />
-              ) : (
-                'Chưa có tài liệu.'
-              )}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <FileButton size="sm" icon="upload_file" accept={acceptFor(DOCUMENT)} disabled={busy} onFiles={pick}>
-                {chosen || hasDocument ? 'Chọn tệp khác' : 'Chọn tệp'}
-              </FileButton>
-              {(chosen || hasDocument) && (
-                <Button size="sm" variant="danger" icon="link_off" disabled={busy} onClick={dropDocument}>
-                  Bỏ tài liệu
-                </Button>
-              )}
-            </div>
-            {uploadPercent !== null && <Progress value={uploadPercent} label="Đang tải tài liệu lên" />}
-            {documentError ? (
-              <p className="text-meta text-danger" role="alert">
-                {documentError}
-              </p>
-            ) : (
-              <p className="text-meta text-fg-3">
-                {fileTypesText(DOCUMENT)}, tối đa {maxSizeText(DOCUMENT)}.
-              </p>
-            )}
-          </section>
-        )}
         <Field label="Ghi chú" htmlFor="checklist-note" optional hint="Tối đa 1.000 ký tự.">
           <Textarea
             id="checklist-note"
@@ -217,7 +132,7 @@ function ChecklistDialog({
           Huỷ
         </Button>
         <Button icon="save" variant="primary" disabled={unchanged || busy} onClick={() => void submit()}>
-          {uploadPercent !== null ? `Đang tải tài liệu ${uploadPercent}%` : save.isPending ? 'Đang lưu…' : 'Lưu'}
+          {save.isPending ? 'Đang lưu…' : 'Lưu'}
         </Button>
       </DialogFooter>
     </ModalDialog>

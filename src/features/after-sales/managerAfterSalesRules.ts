@@ -35,6 +35,14 @@ type ClaimHolder = Pick<ServiceRequestView, 'claim'>
 export const canDecideClaim = (r: ClaimHolder) =>
   r.claim?.status === 'SUBMITTED' || r.claim?.status === 'RECONSIDERATION_REQUESTED'
 
+/**
+ * Kỹ thuật viên đã gửi báo cáo đầu tiên của yêu cầu: chỉ khi đó quản lý mới duyệt / từ chối hỗ trợ thiên tai, vì quyết định dựa
+ * trên ảnh và báo cáo của kỹ thuật viên. Buổi kiểm tra gửi kèm "ở lại sửa luôn" chỉ có `report`, chưa có `reportedAt` (backend
+ * ghi giờ khi đóng buổi), nên xét cả hai; đã có hạng mục chẩn đoán cũng là đã báo cáo
+ */
+export const technicianReported = (r: Pick<ServiceRequestView, 'visits' | 'items'>) =>
+  r.items.length > 0 || r.visits.some((v) => Boolean(v.reportedAt) || Boolean(v.report?.trim()))
+
 /** Từ chối bắt buộc lý do (khách đọc được) */
 export function claimReasonError(approve: boolean, reason: string) {
   if (!approve && !reason.trim()) return 'Ghi lý do từ chối để khách biết.'

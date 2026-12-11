@@ -381,13 +381,18 @@ export const canReview = (row: Pick<StaffCashReceiptView, 'receipt' | 'paymentSt
 
 // ---------- Hàng chờ của quản lý ----------
 
-/** Nhãn ngữ cảnh của một dòng: đợt của hợp đồng 30/70 hoặc báo giá hậu mãi */
+/** Phiếu thu của đơn mua gói dịch vụ riêng (backend 1cc8805): có hợp đồng, không có khoản 30/70, báo giá hay yêu cầu hậu mãi */
+export const isPackageReceipt = (row: Pick<StaffCashReceiptView, 'context'> & { receipt?: { kind?: string } }) =>
+  row.context === 'AFTER_SALES_PACKAGE' || row.receipt?.kind === 'SERVICE_PACKAGE'
+
+/** Nhãn ngữ cảnh của một dòng: đợt của hợp đồng 30/70, báo giá hậu mãi hoặc mua gói dịch vụ */
 export function receiptContextLabel(
   row: Pick<
     StaffCashReceiptView,
     'context' | 'installmentSequence' | 'installmentKind' | 'serviceRequestNumber' | 'quotationVersion'
-  >,
+  > & { receipt?: { kind?: string } },
 ) {
+  if (isPackageReceipt(row)) return 'Mua gói dịch vụ'
   if (row.context === 'AFTER_SALES_QUOTATION') {
     const version = row.quotationVersion ? `, báo giá lần ${row.quotationVersion}` : ''
     return `Hậu mãi ${row.serviceRequestNumber ?? ''}${version}`.trim()
@@ -395,6 +400,22 @@ export function receiptContextLabel(
   if (row.context === 'INSTALLATION_BALANCE' || row.installmentKind === 'BALANCE' || row.installmentSequence === 2)
     return 'Đợt 2 (70%)'
   return 'Đợt 1 (30%)'
+}
+
+/**
+ * Lần thanh toán tiền mặt chỉ gồm gói dịch vụ (không có hợp đồng, mọi dòng là gói): chỉ trả được qua phiếu thu kỹ thuật viên gửi và
+ * kinh doanh xác nhận trong hàng chờ phiếu thu; backend từ chối xác nhận trực tiếp bằng 409 PAYMENT_CASH_RECEIPT_REQUIRED
+ */
+export function isPackageOnlyCash(row: {
+  attempt: { contractId: string | null; method: string }
+  lines: { subscriptionId?: string | null }[]
+}) {
+  return (
+    row.attempt.method === 'CASH' &&
+    !row.attempt.contractId &&
+    row.lines.length > 0 &&
+    row.lines.every((l) => Boolean(l.subscriptionId))
+  )
 }
 
 /** Phiếu mới vào hàng chờ trong phiên (lần đọc đầu `seen` null thì không báo) */

@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
 import { receiptDetailPath } from '@/features/cash-receipts/cashReceiptRoutes'
+import { isPackageOnlyCash } from '@/features/cash-receipts/cashReceiptRules'
 import { CashConfirmDialog } from '@/features/contracts/CashConfirmDialog'
 import { canWriteCash } from '@/features/contracts/contractRules'
 import { unappliedReasonText } from '@/features/payments/paymentDeskDisplay'
@@ -182,6 +183,8 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                     const installment = isInstallment(row)
                     const cashPending = a.method === 'CASH' && a.status === 'PENDING'
                     const receipt = cashPending ? underReview.get(a.paymentAttemptId) : undefined
+                    // Đơn mua gói trả tiền mặt chỉ trả qua phiếu thu kỹ thuật viên gửi (backend 1cc8805): không xác nhận trực tiếp
+                    const needsReceipt = cashPending && isPackageOnlyCash(row)
                     return (
                       <Tr key={a.paymentAttemptId}>
                         <Td label="Lần thanh toán">
@@ -204,6 +207,9 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                               Kỹ thuật viên đã gửi phiếu thu {receipt.receiptNumber}
                             </p>
                           )}
+                          {needsReceipt && !receipt && (
+                            <p className="text-meta text-fg-2">Chờ kỹ thuật viên thu tiền và gửi phiếu thu</p>
+                          )}
                         </Td>
                         <Td label="Số tiền" className="tnum xl:text-right">
                           {formatMoney(a.amount, a.currency)}
@@ -221,7 +227,8 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                               </ButtonLink>
                             ) : (
                               cashPending &&
-                              canWrite && (
+                              canWrite &&
+                              !needsReceipt && (
                                 <Button size="sm" icon="task_alt" variant="soft" onClick={() => setConfirming(row)}>
                                   Xác nhận đã thu
                                 </Button>

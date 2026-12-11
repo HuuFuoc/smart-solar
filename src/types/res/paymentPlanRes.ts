@@ -214,12 +214,19 @@ export type InstallmentPaymentView = {
  */
 export type CashReceiptStatus = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | (string & {})
 
-/** CashReceiptKinds: khoản 30/70 của hợp đồng lắp đặt, hoặc báo giá hậu mãi (backend f176ef9) */
-export type CashReceiptKind = 'INSTALLMENT' | 'SERVICE_QUOTATION' | (string & {})
+/**
+ * CashReceiptKinds: khoản 30/70 của hợp đồng lắp đặt, báo giá hậu mãi (backend f176ef9), hoặc đơn mua gói dịch vụ riêng trả tiền mặt
+ * (SERVICE_PACKAGE, backend 1cc8805: chỉ có `contractId`, không có khoản / báo giá / yêu cầu)
+ */
+export type CashReceiptKind = 'INSTALLMENT' | 'SERVICE_QUOTATION' | 'SERVICE_PACKAGE' | (string & {})
 
 /** CashReceiptContexts: nhãn ngữ cảnh của dòng trong hàng chờ */
 export type CashReceiptContext =
-  'INSTALLATION_DEPOSIT' | 'INSTALLATION_BALANCE' | 'AFTER_SALES_QUOTATION' | (string & {})
+  | 'INSTALLATION_DEPOSIT'
+  | 'INSTALLATION_BALANCE'
+  | 'AFTER_SALES_QUOTATION'
+  | 'AFTER_SALES_PACKAGE'
+  | (string & {})
 
 /**
  * CashReceiptView (Modules.Payments.CashReceiptEntities): một lần gửi phiếu thu. Ảnh phiếu thu (`evidenceFileId`) chỉ xem qua link
@@ -228,8 +235,9 @@ export type CashReceiptContext =
 export type CashReceiptView = {
   cashReceiptId: string
   paymentAttemptId: string
-  /** null với phiếu thu hậu mãi */
+  /** null với phiếu thu báo giá hậu mãi; có với phiếu mua gói (SERVICE_PACKAGE) */
   contractId: string | null
+  /** Chỉ có với khoản 30/70 */
   contractInstallmentId: string | null
   /** Số tiền của lần thanh toán lúc gửi (đúng số phải thu) */
   amount: number
@@ -256,7 +264,7 @@ export type CashReceiptView = {
 /** StaffCashReceiptView: một dòng hàng chờ của quản lý / quản trị */
 export type StaffCashReceiptView = {
   receipt: CashReceiptView
-  /** Rỗng với phiếu thu hậu mãi */
+  /** Rỗng với phiếu thu báo giá hậu mãi */
   contractNumber: string
   /** 1 = 30%, 2 = 70%; null với phiếu thu hậu mãi */
   installmentSequence: number | null

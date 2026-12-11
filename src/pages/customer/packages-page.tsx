@@ -38,6 +38,11 @@ const PAYMENT_PARAM = 'thanh-toan'
 // bảo vệ thiên tai và bảo trì định kỳ (mua cho một hợp đồng), đặt lịch từng lượt bảo trì của gói đang hiệu lực. Gói theo tấm pin mua
 // cho các tấm đã chọn sau bàn giao; gói theo hệ thống mua như trước. Cả hai trả 100% trước, không gộp vào khoản 30/70
 
+// Gói bảo vệ thiên tai chỉ còn bán theo tấm pin cho toàn bộ hợp đồng (backend 1cc8805 từ chối gói tính cả công trình); gói cũ đã
+// mua vẫn hiện ở Gói của bạn với quyền lợi ban đầu
+const sellable = (kind: ServicePackageKind, pkg: PackageView) =>
+  kind !== SERVICE_PACKAGE_KINDS.disasterProtection || isPerPanelPackage(pkg)
+
 function OnSale({ kind, onBuy }: { kind: ServicePackageKind; onBuy: (pkg: PackageView) => void }) {
   const packages = usePackagesQuery(kind)
   const label = packageKindLabel(kind)
@@ -50,9 +55,10 @@ function OnSale({ kind, onBuy }: { kind: ServicePackageKind; onBuy: (pkg: Packag
         onRetry={() => void packages.refetch()}
       />
     )
+  const items = packages.data.filter((pkg) => sellable(kind, pkg))
   // Loại gói chưa có gói nào đang bán thì không chiếm chỗ
-  if (packages.data.length === 0) return null
-  return <PackageList items={packages.data} onBuy={onBuy} />
+  if (items.length === 0) return null
+  return <PackageList items={items} onBuy={onBuy} />
 }
 
 export function CustomerPackagesPage() {
@@ -71,10 +77,18 @@ export function CustomerPackagesPage() {
   const [cancelling, setCancelling] = useState<SubscriptionView | null>(null)
   const [renewing, setRenewing] = useState<SubscriptionView | null>(null)
 
-  // Sang ngay trang PayOS trong tab này; PayOS chưa trả link (hoặc trả tiền mặt) thì mở hộp thanh toán để khách kiểm tra lại
+  // Sang ngay trang PayOS trong tab này; PayOS chưa trả link (hoặc trả tiền mặt) thì mở hộp thanh toán để khách kiểm tra lại. Ghi
+  // mã lần thanh toán lên đường dẫn để tải lại trang vẫn mở lại đúng đơn (tiền mặt chờ kỹ thuật viên thu có thể mất vài ngày)
   function payNow(attempt: PaymentAttemptView) {
     const back = `${ROUTES.customer.packages}?${PAYMENT_PARAM}=${attempt.paymentAttemptId}`
-    if (!redirect.go(attempt, back)) setPayingAttemptId(attempt.paymentAttemptId)
+    if (redirect.go(attempt, back)) return
+    setPayingAttemptId(attempt.paymentAttemptId)
+    setParams({ [PAYMENT_PARAM]: attempt.paymentAttemptId }, { replace: true })
+  }
+
+  function openPayment(attemptId: string) {
+    setPayingAttemptId(attemptId)
+    setParams({ [PAYMENT_PARAM]: attemptId }, { replace: true })
   }
 
   const mine = subscriptions.data ?? []
@@ -108,7 +122,7 @@ export function CustomerPackagesPage() {
                   <SubscriptionList
                     items={page}
                     contractNumbers={contractNumbers}
-                    onPay={setPayingAttemptId}
+                    onPay={openPayment}
                     onCancel={setCancelling}
                     onBook={(entitlement, subscription) => setBooking({ entitlement, subscription })}
                     onRenew={setRenewing}

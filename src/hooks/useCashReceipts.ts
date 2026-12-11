@@ -8,6 +8,7 @@ import {
 } from '@/features/cash-receipts/cashReceiptRules'
 import { adminFinanceKeys } from '@/hooks/useAdminFinance'
 import { cashReceiptKeys } from '@/hooks/cashReceiptKeys'
+import { managerAfterSalesKeys } from '@/hooks/useManagerAfterSales'
 import { paymentPlanKeys } from '@/hooks/paymentPlanKeys'
 import { useRefreshContractWorld } from '@/hooks/usePaymentPlan'
 import type { ApiError } from '@/services/api/errors'
@@ -50,6 +51,8 @@ function useRefreshReceiptWorld() {
         refreshContract(),
         queryClient.invalidateQueries({ queryKey: cashReceiptKeys.all }),
         queryClient.invalidateQueries({ queryKey: adminFinanceKeys.all }),
+        // Phiếu thu báo giá hậu mãi / mua gói dịch vụ: yêu cầu hậu mãi và gói đã bán đổi theo lần thanh toán
+        queryClient.invalidateQueries({ queryKey: managerAfterSalesKeys.all }),
       ]),
     [queryClient, refreshContract],
   )

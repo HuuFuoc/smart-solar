@@ -5,14 +5,14 @@
 /** SUBMITTED: chờ duyệt; ACCEPTED: đã duyệt, lần thanh toán thành PAID; REJECTED: yêu cầu bổ sung; WITHDRAWN: chỉ còn trong lịch sử */
 export type CashReceiptStatus = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | (string & {})
 
-/** INSTALLMENT: khoản 30/70 của hợp đồng; SERVICE_QUOTATION: báo giá hậu mãi */
-export type CashReceiptKind = 'INSTALLMENT' | 'SERVICE_QUOTATION' | (string & {})
+/** INSTALLMENT: khoản 30/70 của hợp đồng; SERVICE_QUOTATION: báo giá hậu mãi; SERVICE_PACKAGE: đơn mua gói dịch vụ riêng (1cc8805) */
+export type CashReceiptKind = 'INSTALLMENT' | 'SERVICE_QUOTATION' | 'SERVICE_PACKAGE' | (string & {})
 
 export type CashReceiptView = {
   cashReceiptId: string
   paymentAttemptId: string
   kind: CashReceiptKind
-  /** Chỉ có với khoản 30/70 */
+  /** Có với khoản 30/70 và đơn mua gói dịch vụ */
   contractId: string | null
   contractInstallmentId: string | null
   /** Chỉ có với báo giá hậu mãi */
