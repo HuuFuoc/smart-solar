@@ -42,6 +42,14 @@ const DETAIL: Record<Viewer, string> = {
   admin: ROUTES.admin.contract,
 }
 
+/** Trang ký trên ứng dụng của hợp đồng 30/70 */
+const SIGNING: Record<Viewer, string> = {
+  sales: ROUTES.ops.contractSigning,
+  technician: ROUTES.tech.contractSigning,
+  manager: ROUTES.manage.contractSigning,
+  admin: ROUTES.admin.contractSigning,
+}
+
 const PAGE_SIZE = 20
 
 /** Hợp đồng cũ còn ở bước nháp / ký (chưa ký xong) */
@@ -200,10 +208,10 @@ function Kpis({
   )
 }
 
-function DirectoryRow({ item, detail }: { item: ContractDirectoryItem; detail: string }) {
+function DirectoryRow({ item, viewer }: { item: ContractDirectoryItem; viewer: Viewer }) {
   const plan = item.paymentPlan !== null
   const status = rowStatus(item)
-  const to = withId(detail, item.contractId)
+  const to = withId(DETAIL[viewer], item.contractId)
   return (
     <Tr>
       <Td label="Hợp đồng">
@@ -265,6 +273,18 @@ function DirectoryRow({ item, detail }: { item: ContractDirectoryItem; detail: s
         <ButtonLink to={to} size="sm" variant="secondary" icon="visibility" className="max-lg:w-full">
           Xem chi tiết
         </ButtonLink>
+        {plan && !isClosed(item) && (
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-meta lg:justify-end">
+            {viewer === 'technician' && (
+              <Link className="ui-link" to={withId(ROUTES.tech.contractReview, item.contractId)}>
+                Duyệt kỹ thuật
+              </Link>
+            )}
+            <Link className="ui-link" to={withId(SIGNING[viewer], item.contractId)}>
+              Tình trạng ký
+            </Link>
+          </p>
+        )}
       </Td>
     </Tr>
   )
@@ -530,7 +550,7 @@ function ContractsPage({ viewer }: { viewer: Viewer }) {
                   </thead>
                   <tbody>
                     {data.items.map((item) => (
-                      <DirectoryRow key={item.contractId} item={item} detail={DETAIL[viewer]} />
+                      <DirectoryRow key={item.contractId} item={item} viewer={viewer} />
                     ))}
                   </tbody>
                 </Table>

@@ -396,7 +396,15 @@ function AssignPanel({ dispatch: d }: { dispatch: DispatchStaffView }) {
 }
 
 /** Đề xuất đang chờ khách: nhân viên rút được nếu cần đổi giờ */
-function LiveProposalPanel({ dispatch: d, proposal: p }: { dispatch: DispatchStaffView; proposal: StaffProposalView }) {
+function LiveProposalPanel({
+  dispatch: d,
+  proposal: p,
+  canWithdraw,
+}: {
+  dispatch: DispatchStaffView
+  proposal: StaffProposalView
+  canWithdraw: boolean
+}) {
   const withdraw = useWithdrawProposalMutation()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -417,17 +425,19 @@ function LiveProposalPanel({ dispatch: d, proposal: p }: { dispatch: DispatchSta
       <PanelHeader
         title="Đề xuất đang chờ khách"
         action={
-          <Button
-            size="sm"
-            variant="danger"
-            icon="undo"
-            onClick={() => {
-              setError(null)
-              setOpen(true)
-            }}
-          >
-            Rút đề xuất
-          </Button>
+          canWithdraw && (
+            <Button
+              size="sm"
+              variant="danger"
+              icon="undo"
+              onClick={() => {
+                setError(null)
+                setOpen(true)
+              }}
+            >
+              Rút đề xuất
+            </Button>
+          )
         }
       />
       <PanelBody>
@@ -492,7 +502,7 @@ function WantItem({ icon, label, children }: { icon: string; label: string; chil
   )
 }
 
-// Chi tiết một yêu cầu điều phối cho quản lý / quản trị
+// Chi tiết một yêu cầu điều phối: quản trị xếp người, rút đề xuất, đóng yêu cầu; quản lý chỉ xem
 function DispatchRequestPage() {
   const { id } = useParams()
   const query = useDispatchRequestQuery(id)
@@ -513,7 +523,15 @@ function DispatchRequestPage() {
         const r = d.request
         const status = dispatchStatusMeta(r.status)
         const active = isActiveDispatch(r.status)
-        const { steps, next } = tracker(d)
+        const { steps, next: adminNext } = tracker(d)
+        const next: TrackerNext =
+          isAdmin || r.status !== 'OPEN'
+            ? adminNext
+            : {
+                tone: 'info',
+                title: 'Chờ quản trị xếp kỹ thuật viên',
+                body: `Hạn phản hồi ${formatMoment(r.sla.reviewDueAt)}.`,
+              }
 
         async function confirmResolve(reason: string) {
           if (!resolving) return
@@ -552,7 +570,7 @@ function DispatchRequestPage() {
                   </span>
                 }
                 actions={
-                  active ? (
+                  active && isAdmin ? (
                     <>
                       <Button variant="warn" icon="block" onClick={() => openResolve('unserviceable')}>
                         Không phục vụ được
@@ -622,20 +640,22 @@ function DispatchRequestPage() {
                   )}
               </section>
 
-              {r.status === 'OPEN' && (
+              {isAdmin && r.status === 'OPEN' && (
                 <div className="sv-card">
                   <AssignPanel key={r.dispatchRequestId} dispatch={d} />
                 </div>
               )}
               {r.status === 'PROPOSAL_PENDING' && r.liveProposal && (
                 <div className="sv-card">
-                  <LiveProposalPanel dispatch={d} proposal={r.liveProposal} />
+                  <LiveProposalPanel dispatch={d} proposal={r.liveProposal} canWithdraw={isAdmin} />
                 </div>
               )}
 
-              <div className="sv-card">
-                <SurveyStaffPanel surveyRequestId={r.surveyRequestId} canChangeSales={isAdmin} />
-              </div>
+              {isAdmin && (
+                <div className="sv-card">
+                  <SurveyStaffPanel surveyRequestId={r.surveyRequestId} />
+                </div>
+              )}
 
               {d.proposals.length > 0 && (
                 <div className="sv-card">

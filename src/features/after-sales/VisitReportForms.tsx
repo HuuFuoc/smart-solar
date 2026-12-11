@@ -3,11 +3,14 @@ import { Button } from '@/components/common/ui/button'
 import { FormActions } from '@/components/common/ui/form-actions'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
+import { FaultFields, withAssets } from '@/features/after-sales/FaultFields'
 import { assetName } from '@/features/after-sales/serviceDisplay'
 import { assetMatchesProductType } from '@/features/installations/assetForm'
 import { useCatalogPickerQuery } from '@/hooks/useProducts'
 import {
+  approvedReplacements,
   emptyItemDraft,
+  faultErrors,
   inspectionBody,
   inspectionError,
   itemAssetIds,
@@ -25,6 +28,7 @@ import {
 } from '@/features/after-sales/technicianVisitRules'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import { formatTime } from '@/features/scheduling/schedulingDisplay'
+import { useActiveFaultsQuery, useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
 import { useInspectionReportMutation, useWorkReportMutation } from '@/hooks/useTechnicianAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
@@ -46,11 +50,13 @@ function ErrorNotice({ message }: { message: string | null }) {
  */
 export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) {
   const send = useInspectionReportMutation()
+  const faults = useActiveFaultsQuery()
   const [report, setReport] = useState('')
   const [noFault, setNoFault] = useState(false)
   const [stayOnSite, setStayOnSite] = useState(false)
   const [items, setItems] = useState<ItemDraft[]>(() => [{ ...emptyItemDraft(), assetIds: [] }])
   const [confirming, setConfirming] = useState(false)
+  const [checked, setChecked] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const setItem = (index: number, change: Partial<ItemDraft>) =>
@@ -65,11 +71,13 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
       all.map((item, i) => {
         if (i !== index) return item
         const ids = itemAssetIds(item).filter((id) => id !== assetId)
-        return { ...item, assetId: '', assetIds: on ? [...ids, assetId] : ids }
+        const chosen = on ? [...ids, assetId] : ids
+        return { ...item, ...withAssets(item, chosen, visit.assets, faults.data), assetId: '', assetIds: chosen }
       }),
     )
 
   function ask() {
+    setChecked(true)
     const problem = inspectionError(draft)
     setError(problem)
     if (!problem) setConfirming(true)
@@ -170,6 +178,16 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                   </fieldset>
                 )}
               </div>
+              <FaultFields
+                idPrefix={`item-${index}`}
+                visitId={visit.visitId}
+                draft={item}
+                assetIds={itemAssetIds(item)}
+                assets={visit.assets}
+                errors={checked ? faultErrors(item) : {}}
+                disabled={send.isPending}
+                onChange={(change) => setItem(index, change)}
+              />
             </div>
           ))}
           <Button variant="soft" size="sm" icon="add" onClick={() => setItems((all) => [...all, { ...emptyItemDraft(), assetIds: [] }])}>
@@ -250,7 +268,9 @@ export function WorkReportForm({
   const [replacementErrors, setReplacementErrors] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const replaceable = replaceableAssets(visit.assets)
+  // Yêu cầu có mã lỗi chỉ thay thiết bị quản lý đã chốt cách sửa là thay; chưa đọc được thì để backend kiểm
+  const context = useWarrantyContextQuery(visit.visitId)
+  const replaceable = approvedReplacements(replaceableAssets(visit.assets), context.data?.items ?? [])
   // Thay ở báo cáo trước, đang chờ khách nghiệm thu
   const waitingAcceptance = visit.assets.filter((a) => a.status === 'PENDING_ACCEPTANCE' && a.replacesAssetId)
   const setReplacement = (key: string, change: Partial<WorkReplacementDraft>) =>
@@ -408,7 +428,12 @@ export function WorkReportForm({
                 {(() => {
                   const old = visit.assets.find((a) => a.assetId === r.replacedAssetId)
                   return (
-                    <Field label="Thiết bị mới" htmlFor={`${r.key}-new`} required>
+                    <Field
+                      label="Thiết bị mới"
+                      htmlFor={`${r.key}-new`}
+                      required
+                      hint="Khách trả tiền thay thì chọn sản phẩm danh mục để thiết bị mới có bảo hành."
+                    >
                       <Select
                         id={`${r.key}-new`}
                         value={r.choice}

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Icon } from '@/components/common/stitch-ui/Icon'
 import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
@@ -11,6 +12,7 @@ import { isCustomerTodo, latestPerContract } from '@/features/contracts/customer
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useMyRequestsQuery } from '@/hooks/useBooking'
 import { useMyContractsQuery } from '@/hooks/useCustomerContracts'
+import { ROUTES, withId } from '@/routes/paths'
 import { isFeatureUnavailable, pendingMigrationsOf } from '@/services/api/errors'
 import type { ContractView } from '@/types/res/customerContractsRes'
 
@@ -24,6 +26,26 @@ const isClosed = (c: ContractView) =>
 const isFullyPaid = (c: ContractView) => (c.paymentPlan ? c.paymentPlan.fullyPaid : c.paymentCompleted)
 
 const paidOf = (c: ContractView) => (c.paymentPlan ? c.paymentPlan.paid : c.paymentCompleted ? c.totalAmount : 0)
+
+/** Hợp đồng 30/70 còn hiệu lực: xem bảo hành, điều kiện ký và bản đã ký. Bảng hợp đồng dùng chung nên đường dẫn nằm riêng ở đây */
+function SigningLinks({ list }: { list: ContractView[] }) {
+  const live = latestPerContract(list).filter((c) => c.paymentPlan && !isClosed(c))
+  if (live.length === 0) return null
+  return (
+    <div className="ct-card">
+      <h2 className="text-body font-bold">Ký trên ứng dụng và bảo hành</h2>
+      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+        {live.map((c) => (
+          <li key={c.contractId}>
+            <Link className="ui-link" to={withId(ROUTES.customer.contractSigning, c.contractId)}>
+              {c.contractNumber}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 function CustomerKpis({ list }: { list: ContractView[] }) {
   // Mỗi hợp đồng một dòng (bản mới nhất), bỏ bản đã huỷ để không cộng trùng giá trị
@@ -140,6 +162,7 @@ export function CustomerContractsPage() {
           ) : (
             <>
               <CustomerKpis list={rows} />
+              <SigningLinks list={rows} />
               <CustomerContractTables contracts={rows} propertyNames={names} />
             </>
           )

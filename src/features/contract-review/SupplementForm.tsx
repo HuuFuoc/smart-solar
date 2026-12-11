@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Button, IconButton } from '@/components/common/ui/button'
+import { Combobox } from '@/components/common/ui/combobox'
+import { Field, Input, fieldMessageId } from '@/components/common/ui/field'
+import { FormActions } from '@/components/common/ui/form-actions'
+import { Notice } from '@/components/common/ui/lists'
+import { Panel, PanelHeader } from '@/components/common/ui/panel'
+import {
+  SUPPLEMENT_LIMITS,
+  SUPPLEMENT_SUGGESTIONS,
+  supplementBody,
+  supplementErrors,
+  supplementRows,
+  type SupplementRow,
+} from '@/features/contract-review/reviewDisplay'
+import { FormError } from '@/features/warranty/FormError'
+import { useSaveSupplementMutation } from '@/hooks/useContractSigning'
+import type { ContractTechnicalReviewView } from '@/types/res/contractSigningRes'
+
+type Row = SupplementRow & { key: number }
+let seed = 0
+const withKey = (row: SupplementRow): Row => ({ ...row, key: ++seed })
+
+/**
+ * Kỹ thuật viên ghi thêm thông tin còn thiếu của hợp đồng. Lưu là thay cả danh sách. Sửa sau khi đã duyệt thì hợp đồng phải duyệt lại
+ */
+export function SupplementForm({ review: c }: { review: ContractTechnicalReviewView }) {
+  const save = useSaveSupplementMutation(c.contractId)
+  const [rows, setRows] = useState<Row[]>(() => supplementRows(c.supplement).map(withKey))
+  const [checked, setChecked] = useState(false)
+  const errors = checked ? supplementErrors(rows, c.customer) : {}
+  const change = (next: Row[]) => {
+    setRows(next)
+    if (save.isError) save.reset()
+  }
+  const patch = (key: number, p: Partial<SupplementRow>) =>
+    change(rows.map((r) => (r.key === key ? { ...r, ...p } : r)))
+
+  async function submit() {
+    setChecked(true)
+    if (save.isPending || Object.keys(supplementErrors(rows, c.customer)).length > 0) return
+    try {
+      await save.mutateAsync({ revision: c.revision, supplement: supplementBody(rows) })
+      toast.success('Đã lưu thông tin bổ sung')
+    } catch {
+      // Lỗi hiện dưới form, giữ nội dung đã nhập
+    }
+  }
+
+  return (
+    <Panel>
+      <PanelHeader
+        title="Thông tin bổ sung"
+        description="Ghi phần hợp đồng còn thiếu. Giá, số lượng và điều khoản bảo hành không sửa ở đây."
+      />
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        {c.review.status === 'APPROVED' && (
+          <Notice tone="warn">Hợp đồng đã được duyệt. Lưu thay đổi thì phải gửi quản lý duyệt lại.</Notice>
+        )}
+        {rows.length === 0 && <p className="text-body text-fg-2">Chưa có mục nào.</p>}
+        {rows.map((row, i) => {
+          const id = `supplement-${row.key}`
+          return (
+            <div key={row.key} className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+              <Field label="Tên mục" htmlFor={id} error={errors[i]}>
+                <Combobox
+                  id={id}
+                  value={row.label}
+                  onChange={(label) => patch(row.key, { label })}
+                  options={Object.values(SUPPLEMENT_SUGGESTIONS)}
+                  listLabel="Mục thường gặp"
+                  emptyText="Không có gợi ý khớp, giữ chữ đã gõ."
+                  invalid={Boolean(errors[i])}
+                  describedBy={fieldMessageId(id)}
+                />
+              </Field>
+              <Field label="Nội dung" htmlFor={`${id}-value`}>
+                <Input
+                  id={`${id}-value`}
+                  maxLength={SUPPLEMENT_LIMITS.value}
+                  value={row.value}
+                  onChange={(e) => patch(row.key, { value: e.target.value })}
+                />
+              </Field>
+              <IconButton
+                className="sm:mt-7"
+                variant="secondary"
+                icon="delete"
+                label={`Bỏ mục ${row.label || i + 1}`}
+                onClick={() => change(rows.filter((r) => r.key !== row.key))}
+              />
+            </div>
+          )
+        })}
+        <FormError error={save.error} />
+        <FormActions>
+          <Button
+            icon="add"
+            variant="soft"
+            disabled={rows.length >= SUPPLEMENT_LIMITS.entries}
+            onClick={() => change([...rows, withKey({ label: '', value: '' })])}
+          >
+            Thêm mục
+          </Button>
+          <Button icon="save" type="submit" variant="secondary" disabled={save.isPending}>
+            {save.isPending ? 'Đang lưu…' : 'Lưu thông tin'}
+          </Button>
+        </FormActions>
+      </form>
+    </Panel>
+  )
+}

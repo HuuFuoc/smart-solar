@@ -32,6 +32,7 @@ import { PreferredTimeDialog } from '@/features/after-sales/PreferredTimeDialog'
 import { ReconsiderationDialog } from '@/features/after-sales/ReconsiderationDialog'
 import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
+import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
 import { ServicePhotos } from '@/features/after-sales/ServicePhotos'
 import { QuotationDetail, ServiceItemList, ServiceVisitList } from '@/features/after-sales/ServiceRequestParts'
 import {
@@ -437,7 +438,7 @@ export function CustomerAfterSalesRequestPage() {
             <div className="space-y-6">
               <ProgressTracker steps={requestTrackerSteps(r)} next={next} />
               <ConfirmVisitPanel request={r} />
-              <CustomerPickupPanel receipts={r.equipmentPickups ?? []} />
+              <CustomerPickupPanel requestId={r.requestId} receipts={r.equipmentPickups ?? []} />
               {quotation && <CustomerQuotationPanel quotation={quotation} />}
               {r.status === 'PENDING_CUSTOMER_ACCEPTANCE' && (
                 <AcceptancePanel request={r} onReject={() => setDialog('reject-work')} />
@@ -457,6 +458,7 @@ export function CustomerAfterSalesRequestPage() {
                   </PanelBody>
                 </Panel>
               )}
+              <RepairWarranties viewer="customer" requestId={r.requestId} />
               {r.visits.length > 0 && (
                 <Panel>
                   <PanelHeader title="Buổi hẹn" />

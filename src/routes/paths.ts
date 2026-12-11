@@ -36,6 +36,8 @@ export const ROUTES = {
     /** Hợp đồng lắp đặt: ký (gửi bản ký tay), thanh toán PayOS */
     contracts: '/customer/contracts',
     contract: '/customer/contracts/:id',
+    /** Ký trên ứng dụng: theo dõi, tải bản cuối, trả lời yêu cầu ký lại; kèm bảng bảo hành chi tiết */
+    contractSigning: '/customer/contracts/:id/signing',
     /** Gói bảo vệ thiên tai, bảo trì định kỳ: mua, thanh toán PayOS, huỷ trước khi hiệu lực, đặt lượt bảo trì */
     packages: '/customer/packages',
     /** Thông báo trong ứng dụng của bảo hành, sửa chữa, gói dịch vụ */
@@ -58,6 +60,7 @@ export const ROUTES = {
     contracts: '/ops/contracts',
     /** Một phiên bản hợp đồng lắp đặt, chỉ xem */
     contract: '/ops/contracts/:id',
+    contractSigning: '/ops/contracts/:id/signing',
     /** Bàn thu tiền và phiếu thu tiền mặt: dùng chung trang với quản lý / quản trị; kinh doanh xác nhận, duyệt */
     payments: '/ops/payments',
     cashReceipts: '/ops/cash-receipts',
@@ -68,6 +71,8 @@ export const ROUTES = {
     /** Việc báo giá sửa chữa, bảo trì, việc nhắc khách; chi tiết theo mã yêu cầu */
     afterSales: '/ops/after-sales',
     afterSalesRequest: '/ops/after-sales/:id',
+    /** Hoàn tiền khi thiết bị khách đã trả tiền sửa mà không sửa được */
+    refunds: '/ops/refunds',
     products: '/ops/products',
     product: '/ops/products/:id',
   },
@@ -89,6 +94,9 @@ export const ROUTES = {
     /** Danh sách mọi hợp đồng (chỉ đọc); hợp đồng 30/70 của công trình mình khảo sát thì thu tiền và tải trang ký ở đây */
     contracts: '/tech/contracts',
     contract: '/tech/contracts/:id',
+    contractSigning: '/tech/contracts/:id/signing',
+    /** Bổ sung thông tin kỹ thuật và gửi quản lý duyệt (chỉ người đã khảo sát) */
+    contractReview: '/tech/contracts/:id/technical-review',
     /** Buổi hẹn bảo hành, sửa chữa, bảo trì; chi tiết theo mã buổi hẹn */
     afterSales: '/tech/after-sales',
     afterSalesVisit: '/tech/after-sales/:id',
@@ -109,10 +117,16 @@ export const ROUTES = {
     /** Dự án thi công + hợp đồng chờ tạo dự án (quản lý dùng chung trang với quản trị) */
     installations: '/manage/installations',
     installation: '/manage/installations/:id',
+    /** Điều kiện kỹ thuật trước khi thi công */
+    installationReadiness: '/manage/installations/:id/readiness',
     /** Danh sách mọi hợp đồng, lọc và tìm ở server */
     contracts: '/manage/contracts',
     /** Một phiên bản hợp đồng: soạn, phát hành, gửi ký, duyệt bản ký, xác nhận tiền mặt (dùng chung trang với quản trị) */
     contract: '/manage/contracts/:id',
+    contractSigning: '/manage/contracts/:id/signing',
+    /** Hợp đồng chờ duyệt kỹ thuật */
+    contractReviews: '/manage/contract-reviews',
+    contractReview: '/manage/contract-reviews/:id',
     /** Lịch thi công kỹ thuật viên đã thống nhất với khách: cần hẹn lại, xác nhận lại, huỷ */
     installationSchedules: '/manage/installation-schedules',
     /** Yêu cầu bảo hành, sửa chữa, bảo trì (quản lý dùng chung trang với quản trị) */
@@ -134,6 +148,10 @@ export const ROUTES = {
     cashReceipt: '/manage/cash-receipts/:id',
     collections: '/manage/collections',
     collection: '/manage/collections/:id',
+    businessReadiness: '/manage/business-readiness',
+    diagnosticFaults: '/manage/diagnostic-faults',
+    /** Chính sách bảo hành: quản lý đọc và kích hoạt */
+    warrantyPolicies: '/manage/warranty-policies',
   },
 
   admin: {
@@ -147,9 +165,11 @@ export const ROUTES = {
     product: '/admin/products/:id',
     installations: '/admin/installations',
     installation: '/admin/installations/:id',
+    installationReadiness: '/admin/installations/:id/readiness',
     contracts: '/admin/contracts',
     /** Một phiên bản hợp đồng: soạn, phát hành, gửi ký, duyệt bản ký, xác nhận tiền mặt */
     contract: '/admin/contracts/:id',
+    contractSigning: '/admin/contracts/:id/signing',
     installationSchedules: '/admin/installation-schedules',
     payments: '/admin/payments',
     cashReceipts: '/admin/cash-receipts',
@@ -162,6 +182,12 @@ export const ROUTES = {
     subscriptions: '/admin/subscriptions',
     afterSales: '/admin/after-sales',
     afterSalesRequest: '/admin/after-sales/:id',
+    refunds: '/admin/refunds',
+    /** Cấu hình còn thiếu cho duyệt kỹ thuật, ký trên ứng dụng, bảo hành theo mã lỗi */
+    businessReadiness: '/admin/business-readiness',
+    contractSignatories: '/admin/contract-signatories',
+    diagnosticFaults: '/admin/diagnostic-faults',
+    warrantyPolicies: '/admin/warranty-policies',
     dispatch: '/admin/dispatch',
     dispatchRequest: '/admin/dispatch/:id',
     settings: '/admin/settings',

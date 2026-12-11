@@ -528,6 +528,54 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Tài khoản còn lịch khảo sát sắp tới hoặc yêu cầu khảo sát đang xử lý. Chuyển các việc này cho người khác trước.',
   ADMIN_USER_DELETED: 'Tài khoản đã bị xoá nên không sửa được.',
   ADMIN_RECOVERY_NOT_ALLOWED: 'Tài khoản đang tạm khoá hoặc bị vô hiệu: kích hoạt lại trước khi gửi link.',
+  // Danh mục lỗi chẩn đoán, chính sách bảo hành (Business V3)
+  DIAGNOSTIC_FAULT_NOT_FOUND: 'Không tìm thấy mã lỗi chẩn đoán này.',
+  DIAGNOSTIC_FAULT_CODE_EXISTS: 'Mã lỗi này đã có. Dùng mã khác hoặc sửa mã đang có.',
+  DIAGNOSTIC_FAULT_CATCH_ALL_VALIDATION_FAILED:
+    'Không dùng mã chung chung như OTHER, UNKNOWN. Mỗi mã phải chỉ một lỗi cụ thể.',
+  DIAGNOSTIC_FAULT_NOT_APPLICABLE_VALIDATION_FAILED:
+    'Mã lỗi không áp dụng cho thiết bị hoặc phạm vi này, hoặc đã ngừng dùng. Chọn mã khác.',
+  WARRANTY_POLICY_NOT_FOUND: 'Không tìm thấy chính sách bảo hành này.',
+  WARRANTY_VALIDATION_FAILED: 'Thông tin bảo hành chưa hợp lệ. Kiểm tra các ô được đánh dấu.',
+  WARRANTY_POLICY_IMMUTABLE: 'Chỉ sửa được bản nháp. Muốn đổi chính sách đang áp dụng thì tạo phiên bản mới.',
+  WARRANTY_STALE_REVISION: 'Dữ liệu vừa được sửa ở nơi khác. Đã tải lại, kiểm tra rồi làm lại.',
+  WARRANTY_INVALID_STATE: 'Trạng thái hiện tại không cho phép thao tác này. Đã tải lại để xem trạng thái mới.',
+  // Duyệt kỹ thuật và ký hợp đồng trên ứng dụng
+  CONTRACT_TECHNICAL_APPROVAL_REQUIRED: 'Hợp đồng cần quản lý duyệt kỹ thuật bản hiện tại trước khi làm bước này.',
+  CONTRACT_WARRANTY_POLICY_MISSING:
+    'Có thiết bị hoặc phần thi công chưa có chính sách bảo hành đang áp dụng. Quản trị lập chính sách, quản lý kích hoạt rồi làm lại.',
+  CONTRACT_SURVEY_NOT_FEASIBLE: 'Biên bản khảo sát kết luận không lắp được nên hợp đồng không duyệt được.',
+  CONTRACT_PAYMENT_OPEN: 'Hợp đồng đang có thanh toán mở hoặc đã nhận tiền nên không đổi được.',
+  CONTRACT_SIGNING_NOT_READY: 'Hợp đồng chưa đủ điều kiện ký. Xem các mục còn thiếu rồi thử lại.',
+  CONTRACT_SIGNING_DOCUMENT_CHANGED: 'Nội dung hợp đồng vừa thay đổi. Đã tải lại, đọc lại bản mới rồi ký.',
+  CONTRACT_SIGNING_ALREADY_SIGNED: 'Hợp đồng đã được ký ở bước này. Đã tải lại.',
+  CONTRACT_SIGNING_TERMS_VALIDATION_FAILED: 'Cần xác nhận đồng ý điều khoản của đúng phiên bản đang hiển thị.',
+  CONTRACT_SIGNING_CUSTOMER_FIRST: 'Khách hàng phải ký trước, sau đó công ty mới ký.',
+  CONTRACT_SIGNING_METHOD_CONFLICT: 'Hợp đồng đang ký theo cách khác (giấy hoặc ứng dụng). Không ký lẫn hai cách.',
+  CONTRACT_SIGNING_NOTHING_TO_RESET: 'Không có chữ ký nào cần ký lại.',
+  CONTRACT_SIGNING_SESSION_MISMATCH: 'Phiên ký đã đổi. Đã tải lại, kiểm tra rồi làm lại.',
+  CONTRACT_SIGNATORY_NOT_AUTHORIZED:
+    'Tài khoản này không có uỷ quyền ký đang hiệu lực, hoặc người được chọn không uỷ quyền được.',
+  CONTRACT_SIGNATORY_NOT_FOUND: 'Không tìm thấy uỷ quyền ký này hoặc đã thu hồi.',
+  CONTRACT_SIGNATURE_NOT_FOUND: 'Không tìm thấy chữ ký này.',
+  CONTRACT_FINAL_DOCUMENT_NOT_FOUND: 'Chưa có bản PDF cuối của hợp đồng này.',
+  CONTRACT_FINAL_DOCUMENT_NOT_READY: 'Bản PDF cuối chưa tạo xong. Chữ ký vẫn có hiệu lực, thử mở lại sau.',
+  INSTALLATION_READINESS_NOT_APPROVED: 'Quản lý chưa duyệt đủ điều kiện kỹ thuật nên chưa bắt đầu thi công được.',
+  // Chẩn đoán có mã lỗi, quyết định bảo hành, hoàn tiền
+  AFTER_SALES_DIAGNOSIS_UNRESOLVED:
+    'Có hạng mục chưa xác định được lỗi hoặc đang chờ kỹ thuật viên sửa chẩn đoán. Làm rõ trước khi quyết định hay báo giá.',
+  AFTER_SALES_COVERAGE_NOT_SUPPORTED: 'Kết quả đánh giá bảo hành không cho phép chọn cách tính chi phí này.',
+  AFTER_SALES_REPAIR_METHOD_NOT_APPROVED:
+    'Quản lý chưa duyệt cách sửa này cho thiết bị (mang đi sửa hoặc thay thiết bị).',
+  AFTER_SALES_EVALUATION_FACTS_MISSING: 'Còn thông tin cần quản lý xác nhận trước khi quyết định bảo hành.',
+  AFTER_SALES_REPAIR_POLICY_MISSING:
+    'Chưa có chính sách bảo hành sửa chữa đang áp dụng. Quản trị lập chính sách, quản lý kích hoạt rồi làm lại.',
+  AFTER_SALES_PARTIAL_REMEDY_UNDETERMINED:
+    'Bảo hành chỉ chịu một phần việc sửa và chưa tách được phần khách trả. Quản lý xem lại quyết định của hạng mục này.',
+  AFTER_SALES_COVERED_COMPONENT_CHARGED: 'Báo giá đang tính tiền phần bảo hành đã chịu. Bỏ phần đó rồi gửi lại.',
+  AFTER_SALES_FINANCIAL_RESOLUTION_PENDING:
+    'Còn khoản hoàn tiền hoặc xét tài chính chưa xong nên chưa kết thúc yêu cầu được.',
+  AFTER_SALES_REFUND_NOT_FOUND: 'Không tìm thấy khoản hoàn tiền này.',
   // Mã chung
   AUTH_FORBIDDEN: 'Tài khoản của bạn không có quyền xem nội dung này.',
   RESOURCE_NOT_FOUND: 'Nội dung có thể đã bị xoá, hoặc đường dẫn không đúng.',

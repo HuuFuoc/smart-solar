@@ -5,6 +5,8 @@ import { FormActions } from '@/components/common/ui/form-actions'
 import { Field, Input, Select, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { formatVnd, quotableItems } from '@/features/after-sales/serviceDisplay'
+import { payableKinds } from '@/features/after-sales/technicianVisitRules'
+import { remediesText } from '@/features/warranty/warrantyDisplay'
 import { formatWarrantyMonths } from '@/features/installations/installationDisplay'
 import {
   catalogGroups,
@@ -18,7 +20,7 @@ import { errorMessage } from '@/services/api/errors'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 
 // Kinh doanh lập báo giá. Báo lỗi: mỗi hạng mục khách trả tiền đúng một dòng (backend bắt đủ, không thừa);
-// bảo trì lẻ: các dòng tự ghi. Tiền là số nguyên VND, mỗi dòng phải có tiền vật tư hoặc tiền công.
+// bảo trì lẻ: các dòng tự ghi. Tiền là số nguyên VND, mỗi dòng phải có tiền vật tư, công hoặc vận chuyển.
 // Nội dung chọn từ danh mục sản phẩm (tấm pin lên đầu): chọn xong điền tên và giá danh mục vào ô vật tư, vẫn sửa được. Backend của
 // kinh doanh chỉ nhận mô tả và số tiền, không nhận mã sản phẩm; dòng không phải sản phẩm thì chọn Khác để tự ghi
 
@@ -30,9 +32,16 @@ type LineDraft = {
   description: string
   parts: string
   labor: string
+  transport: string
+  /** Loại tiền được tính khi bảo hành chịu một phần; null là tính được mọi loại */
+  payable: string[] | null
+  coveredText: string | null
 }
 
+const noAmounts = { parts: '', labor: '', transport: '', payable: null, coveredText: null }
+
 const toAmount = (text: string) => (text.trim() === '' ? 0 : Number(text))
+const charges = (l: LineDraft, kind: string) => l.payable === null || l.payable.includes(kind)
 const isAmount = (text: string) => Number.isInteger(toAmount(text)) && toAmount(text) >= 0
 
 function firstLines(request: ServiceRequestView): LineDraft[] {
@@ -44,6 +53,9 @@ function firstLines(request: ServiceRequestView): LineDraft[] {
       description: '',
       parts: '',
       labor: '',
+      transport: '',
+      payable: payableKinds(i),
+      coveredText: i.payableRemedies?.length ? remediesText(i.coveredRemedies) : null,
     }))
   return [
     {
@@ -51,8 +63,7 @@ function firstLines(request: ServiceRequestView): LineDraft[] {
       itemLabel: null,
       productId: OTHER_PRODUCT,
       description: 'Bảo trì: vệ sinh tấm pin, kiểm tra đấu nối và inverter',
-      parts: '',
-      labor: '',
+      ...noAmounts,
     },
   ]
 }
@@ -69,7 +80,7 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const total = lines.reduce(
-    (sum, l) => sum + (isAmount(l.parts) ? toAmount(l.parts) : 0) + (isAmount(l.labor) ? toAmount(l.labor) : 0),
+    (sum, l) => sum + [l.parts, l.labor, l.transport].reduce((s, t) => s + (isAmount(t) ? toAmount(t) : 0), 0),
     0,
   )
   const defaultOption = options.data?.find((o) => o.isDefault)
@@ -85,7 +96,7 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
       return setLine(index, {
         productId,
         description: product.name ?? '',
-        parts: product.unitPrice ? String(Math.round(product.unitPrice)) : '',
+        parts: product.unitPrice && charges(line, 'PARTS') ? String(Math.round(product.unitPrice)) : '',
       })
     const fromProduct = line.productId !== '' && line.productId !== OTHER_PRODUCT
     setLine(index, { productId, description: fromProduct ? '' : line.description })
@@ -95,9 +106,10 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
     if (lines.length === 0) return setError('Thêm ít nhất một dòng.')
     if (lines.some((l) => !l.productId)) return setError('Chọn sản phẩm cho mỗi dòng, hoặc chọn Khác để tự ghi.')
     if (lines.some((l) => !l.description.trim())) return setError('Ghi nội dung của mỗi dòng.')
-    if (lines.some((l) => !isAmount(l.parts) || !isAmount(l.labor))) return setError('Tiền là số nguyên VND, không âm.')
-    if (lines.some((l) => toAmount(l.parts) + toAmount(l.labor) <= 0))
-      return setError('Mỗi dòng phải có tiền vật tư hoặc tiền công.')
+    if (lines.some((l) => ![l.parts, l.labor, l.transport].every(isAmount)))
+      return setError('Tiền là số nguyên VND, không âm.')
+    if (lines.some((l) => toAmount(l.parts) + toAmount(l.labor) + toAmount(l.transport) <= 0))
+      return setError('Mỗi dòng phải có tiền vật tư, công hoặc vận chuyển.')
     setError(null)
     try {
       await issue.mutateAsync({
@@ -108,6 +120,7 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
             description: l.description.trim(),
             partsAmount: toAmount(l.parts),
             laborAmount: toAmount(l.labor),
+            transportAmount: toAmount(l.transport),
           })),
           repairWarrantyMonths: fault && months ? Number(months) : null,
           note: note.trim() || null,
@@ -125,12 +138,16 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
         {lines.map((line, index) => (
           <li
             key={line.itemId ?? index}
-            className="grid gap-3 py-4 first:pt-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+            className="grid gap-3 py-4 first:pt-0 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
           >
             <Field
               label="Nội dung"
               htmlFor={`line-product-${index}`}
-              hint={line.itemLabel ? `Hạng mục: ${line.itemLabel}` : undefined}
+              hint={
+                line.itemLabel
+                  ? `Hạng mục: ${line.itemLabel}${line.coveredText ? `. Bảo hành chịu: ${line.coveredText}` : ''}`
+                  : undefined
+              }
             >
               <Select id={`line-product-${index}`} value={line.productId} onChange={(e) => pick(index, e.target.value)}>
                 <option value="">{catalog.isPending ? 'Đang tải danh mục…' : 'Chọn sản phẩm'}</option>
@@ -162,6 +179,7 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
                 min={0}
                 step={1000}
                 value={line.parts}
+                disabled={!charges(line, 'PARTS')}
                 onChange={(e) => setLine(index, { parts: e.target.value })}
               />
             </Field>
@@ -173,7 +191,20 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
                 min={0}
                 step={1000}
                 value={line.labor}
+                disabled={!charges(line, 'LABOR')}
                 onChange={(e) => setLine(index, { labor: e.target.value })}
+              />
+            </Field>
+            <Field label="Vận chuyển (VND)" htmlFor={`line-transport-${index}`}>
+              <Input
+                id={`line-transport-${index}`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1000}
+                value={line.transport}
+                disabled={!charges(line, 'TRANSPORT')}
+                onChange={(e) => setLine(index, { transport: e.target.value })}
               />
             </Field>
             {/* Báo lỗi: số dòng đúng bằng số hạng mục nên không thêm, bỏ dòng */}
@@ -197,10 +228,7 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
           size="sm"
           icon="add"
           onClick={() =>
-            setLines((all) => [
-              ...all,
-              { itemId: null, itemLabel: null, productId: '', description: '', parts: '', labor: '' },
-            ])
+            setLines((all) => [...all, { itemId: null, itemLabel: null, productId: '', description: '', ...noAmounts }])
           }
         >
           Thêm dòng
@@ -214,7 +242,11 @@ export function QuotationForm({ request }: { request: ServiceRequestView }) {
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {fault && (options.data?.length ?? 0) > 0 && (
-          <Field label="Bảo hành phần sửa" htmlFor="quotation-warranty">
+          <Field
+            label="Bảo hành phần sửa"
+            htmlFor="quotation-warranty"
+            hint="Yêu cầu có mã lỗi: để Mặc định, thời hạn lấy theo chính sách bảo hành sửa chữa đang áp dụng."
+          >
             <Select id="quotation-warranty" value={months} onChange={(e) => setMonths(e.target.value)}>
               <option value="">
                 Mặc định{defaultOption ? ` (${formatWarrantyMonths(defaultOption.months)})` : ''}

@@ -25,9 +25,9 @@ import { useAdminUsersQuery } from '@/hooks/useAdminUsers'
 import { useTechnicianAvailabilityQuery } from '@/hooks/useSurveyRequests'
 import { isApiError } from '@/services/api/errors'
 
-// Quản lý / quản trị can thiệp một yêu cầu khảo sát: phân công thẳng kỹ thuật viên cho lịch đang có, đổi giờ lịch đó (bỏ
+// Quản trị can thiệp một yêu cầu khảo sát: phân công thẳng kỹ thuật viên cho lịch đang có, đổi giờ lịch đó (bỏ
 // qua kinh doanh phụ trách) và đổi kinh doanh phụ trách. Kỹ thuật viên chọn trong danh sách backend tính được cho đúng giờ hẹn;
-// kinh doanh chọn trong tài khoản kinh doanh đang hoạt động (API tài khoản chỉ cho quản trị, nên quản lý chưa đổi được kinh doanh)
+// kinh doanh chọn trong tài khoản kinh doanh đang hoạt động
 
 const REASON_MAX = 500
 const SALES_USERS = { role: 'SALES', status: 'ACTIVE', pageSize: 100, sort: 'name', direction: 'asc' } as const
@@ -355,13 +355,7 @@ function SalesOwnerDialog({
   )
 }
 
-export function SurveyStaffPanel({
-  surveyRequestId,
-  canChangeSales,
-}: {
-  surveyRequestId: string
-  canChangeSales: boolean
-}) {
+export function SurveyStaffPanel({ surveyRequestId }: { surveyRequestId: string }) {
   const [dialog, setDialog] = useState<'technician' | 'reschedule' | 'sales' | null>(null)
   return (
     <Panel>
@@ -373,11 +367,9 @@ export function SurveyStaffPanel({
         <Button variant="soft" icon="edit_calendar" onClick={() => setDialog('reschedule')}>
           Đổi giờ khảo sát
         </Button>
-        {canChangeSales && (
-          <Button variant="soft" icon="swap_horiz" onClick={() => setDialog('sales')}>
-            Đổi kinh doanh phụ trách
-          </Button>
-        )}
+        <Button variant="soft" icon="swap_horiz" onClick={() => setDialog('sales')}>
+          Đổi kinh doanh phụ trách
+        </Button>
       </PanelBody>
       <OverrideDialog
         key={dialog === 'technician' ? 'tech-open' : 'tech'}
@@ -391,14 +383,12 @@ export function SurveyStaffPanel({
         open={dialog === 'reschedule'}
         onOpenChange={(open) => !open && setDialog(null)}
       />
-      {canChangeSales && (
-        <SalesOwnerDialog
-          key={dialog === 'sales' ? 'sales-open' : 'sales'}
-          surveyRequestId={surveyRequestId}
-          open={dialog === 'sales'}
-          onOpenChange={(open) => !open && setDialog(null)}
-        />
-      )}
+      <SalesOwnerDialog
+        key={dialog === 'sales' ? 'sales-open' : 'sales'}
+        surveyRequestId={surveyRequestId}
+        open={dialog === 'sales'}
+        onOpenChange={(open) => !open && setDialog(null)}
+      />
     </Panel>
   )
 }

@@ -23,4 +23,6 @@ export type QuotationLineRequest = {
   partsAmount?: number
   /** Format: double */
   laborAmount?: number
+  /** Format: double */
+  transportAmount?: number
 }

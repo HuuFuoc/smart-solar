@@ -4,6 +4,7 @@ import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, fieldMessageId, Input, Select, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
+import { FaultFields, withAssets } from '@/features/after-sales/FaultFields'
 import { assetName } from '@/features/after-sales/serviceDisplay'
 import {
   emptyItemDraft,
@@ -15,6 +16,7 @@ import {
   type ItemDraft,
   type SupplementaryErrors,
 } from '@/features/after-sales/technicianVisitRules'
+import { useActiveFaultsQuery } from '@/hooks/useStructuredAfterSales'
 import { useSupplementaryItemMutation } from '@/hooks/useTechnicianAfterSales'
 import { isApiError, rateLimitedMessage } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
@@ -54,6 +56,7 @@ function SupplementaryForm({
   onClose: () => void
   add: ReturnType<typeof useSupplementaryItemMutation>
 }) {
+  const faults = useActiveFaultsQuery()
   const [draft, setDraft] = useState<ItemDraft>(emptyItemDraft)
   const [errors, setErrors] = useState<SupplementaryErrors>({})
   const [error, setError] = useState<string | null>(null)
@@ -112,7 +115,11 @@ function SupplementaryForm({
           />
         </Field>
         <Field label="Thiết bị" htmlFor="supplementary-asset">
-          <Select id="supplementary-asset" value={draft.assetId} onChange={(e) => set({ assetId: e.target.value })}>
+          <Select
+            id="supplementary-asset"
+            value={draft.assetId}
+            onChange={(e) => set(withAssets(draft, e.target.value ? [e.target.value] : [], visit.assets, faults.data))}
+          >
             <option value="">Không gắn thiết bị</option>
             {visit.assets.map((asset) => (
               <option key={asset.assetId} value={asset.assetId}>
@@ -121,6 +128,16 @@ function SupplementaryForm({
             ))}
           </Select>
         </Field>
+        <FaultFields
+          idPrefix="supplementary"
+          visitId={visit.visitId}
+          draft={draft}
+          assetIds={draft.assetId ? [draft.assetId] : []}
+          assets={visit.assets}
+          errors={errors}
+          disabled={add.isPending}
+          onChange={set}
+        />
         <Field label="Chẩn đoán" htmlFor="supplementary-diagnosis" required error={errors.diagnosis}>
           <Textarea
             id="supplementary-diagnosis"

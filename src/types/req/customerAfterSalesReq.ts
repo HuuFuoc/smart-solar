@@ -61,6 +61,8 @@ export type PurchaseRequest = {
   targetAssets?: PurchaseTargetAssetRequest[] | null
   /** Format: uuid */
   renewsSubscriptionId?: string | null
+  /** Format: uuid */
+  warrantyExtensionPackageId?: string | null
 }
 
 export type PurchaseTargetAssetRequest = {

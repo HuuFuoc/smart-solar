@@ -34,8 +34,8 @@ import {
 import { withId } from '@/routes/paths'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 
-// Kết thúc một yêu cầu còn mở theo quyết định của quản lý / quản trị: đóng vì trùng yêu cầu khác, dừng việc đã bắt đầu,
-// bảo trì lẻ không thực hiện được. Cả ba không mở lại được. Nhóm không làm hoàn tiền nên giao diện không hỏi số tiền hoàn
+// Kết thúc một yêu cầu còn mở: quản trị đóng vì trùng yêu cầu khác; quản lý dừng việc đã bắt đầu, ghi bảo trì lẻ không thực hiện
+// được. Cả ba không mở lại được. Nhóm không làm hoàn tiền nên giao diện không hỏi số tiền hoàn
 
 function ErrorNotice({ message }: { message: string | null }) {
   if (!message) return null
@@ -201,11 +201,22 @@ function ActionRow({ title, body, action }: { title: string; body: ReactNode; ac
   )
 }
 
-export function RequestClosePanel({ request, detailPattern }: { request: ServiceRequestView; detailPattern: string }) {
+export function RequestClosePanel({
+  request,
+  detailPattern,
+  role,
+}: {
+  request: ServiceRequestView
+  detailPattern: string
+  role: 'manager' | 'admin'
+}) {
   const [open, setOpen] = useState<Action | null>(null)
   const notFulfilled = useMarkNotFulfilledMutation()
   const stop = useStopWorkMutation()
-  if (isFinalRequest(request.status)) return null
+  const admin = role === 'admin'
+  const stoppable = !admin && canStopWork(request)
+  const refusable = !admin && canMarkNotFulfilled(request)
+  if (isFinalRequest(request.status) || !(admin || stoppable || refusable)) return null
   const blocker = duplicateBlocker(request)
   const paidBlocker = paidCancellationBlocker(request)
   const close = () => setOpen(null)
@@ -215,27 +226,29 @@ export function RequestClosePanel({ request, detailPattern }: { request: Service
       <PanelHeader title="Kết thúc yêu cầu" />
       <PanelBody>
         <ul className="divide-y divide-line">
-          <ActionRow
-            title="Đóng vì trùng yêu cầu khác"
-            body={
-              blocker ??
-              (request.possibleDuplicates.length > 0
-                ? 'Công trình còn yêu cầu báo lỗi khác đang mở. Chỉ đóng khi chắc là cùng một sự cố.'
-                : 'Khách gửi lại cùng một sự cố của công trình.')
-            }
-            action={
-              <Button
-                icon="call_merge"
-                size="sm"
-                variant="danger"
-                disabled={Boolean(blocker)}
-                onClick={() => setOpen('duplicate')}
-              >
-                Đóng vì trùng
-              </Button>
-            }
-          />
-          {canStopWork(request) && (
+          {admin && (
+            <ActionRow
+              title="Đóng vì trùng yêu cầu khác"
+              body={
+                blocker ??
+                (request.possibleDuplicates.length > 0
+                  ? 'Công trình còn yêu cầu báo lỗi khác đang mở. Chỉ đóng khi chắc là cùng một sự cố.'
+                  : 'Khách gửi lại cùng một sự cố của công trình.')
+              }
+              action={
+                <Button
+                  icon="call_merge"
+                  size="sm"
+                  variant="danger"
+                  disabled={Boolean(blocker)}
+                  onClick={() => setOpen('duplicate')}
+                >
+                  Đóng vì trùng
+                </Button>
+              }
+            />
+          )}
+          {stoppable && (
             <ActionRow
               title="Dừng việc đã bắt đầu"
               body="Khách không tự huỷ được việc đã bắt đầu."
@@ -246,7 +259,7 @@ export function RequestClosePanel({ request, detailPattern }: { request: Service
               }
             />
           )}
-          {canMarkNotFulfilled(request) && (
+          {refusable && (
             <ActionRow
               title="Không thực hiện được"
               body={

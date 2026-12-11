@@ -29,6 +29,7 @@ import {
   vnDate,
   weekdayOf,
 } from '@/features/scheduling/schedulingDisplay'
+import { PreSurveyEstimatePanel } from '@/features/contract-review/PreSurveyEstimate'
 import { OnSiteSurveyPanel } from '@/features/onsite-survey/OnSiteSurveyPanel'
 import { TechnicianQuotationPanel } from '@/features/quotations/TechnicianQuotationPanel'
 import { useMyOnSiteSurveyQuery, useStartOnSiteSurveyMutation } from '@/hooks/useOnSiteSurvey'
@@ -335,6 +336,8 @@ export function TechJobPage() {
                     />
                   )}
                 </Panel>
+
+                <PreSurveyEstimatePanel appointmentId={job.appointmentId} />
               </div>
 
               <Panel raised className="self-start">

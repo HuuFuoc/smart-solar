@@ -4,6 +4,7 @@ import {
   ONSITE_OBSTACLE_KINDS,
   ONSITE_SURVEY_STATUSES,
   ROOF_CONDITIONS,
+  SUITABILITIES,
 } from '@/common/onsiteSurvey'
 import type { Tone } from '@/components/common/ui/badge'
 
@@ -18,6 +19,7 @@ export function onSiteSurveyStatusMeta(status: string | null | undefined): { lab
 
 export const roofConditionLabel = (value: string | null | undefined) => labelOf(ROOF_CONDITIONS, value)
 export const feasibilityLabel = (value: string | null | undefined) => labelOf(INSTALLATION_FEASIBILITIES, value)
+export const suitabilityLabel = (value: string | null | undefined) => labelOf(SUITABILITIES, value)
 export const attachmentCategoryLabel = (value: string | null | undefined) =>
   labelOf(ONSITE_ATTACHMENT_CATEGORIES, value)
 export const obstacleKindLabel = (value: string | null | undefined) => labelOf(ONSITE_OBSTACLE_KINDS, value)
@@ -42,6 +44,11 @@ const AMENDMENT_FIELD_LABELS: Record<string, string> = {
   electricalCabinetNotes: 'Tủ điện',
   electricalConnectionNotes: 'Đấu nối điện',
   installationFeasibility: 'Khả năng lắp đặt',
+  structuralSuitability: 'Kết cấu mái',
+  structuralAssessmentNotes: 'Nhận xét kết cấu',
+  electricalSuitability: 'Hệ thống điện',
+  safetyRequirements: 'Yêu cầu an toàn',
+  feasibilityReasons: 'Lý do kết luận',
   proposedInverterLocation: 'Vị trí đặt inverter',
   proposedPanelLayoutNotes: 'Bố trí tấm pin',
   measuredLatitude: 'Vĩ độ đo',
@@ -65,6 +72,7 @@ export function amendmentValueText(field: string, value: string | number | boole
   if (value === null || value === '') return '(trống)'
   if (field === 'roofCondition') return roofConditionLabel(String(value))
   if (field === 'installationFeasibility') return feasibilityLabel(String(value))
+  if (field === 'structuralSuitability' || field === 'electricalSuitability') return suitabilityLabel(String(value))
   if (typeof value === 'number') {
     const unit = AMENDMENT_UNITS[field]
     const text = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(value)

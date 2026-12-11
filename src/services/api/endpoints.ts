@@ -230,6 +230,9 @@ export const ENDPOINTS = {
     complete: (appointmentId: string) => `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/complete`,
     amendments: (appointmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/amendments`,
+    /** Số ước tính lúc đánh giá sơ bộ, chỉ đọc, để đối chiếu với số đo thật */
+    preSurveyEstimate: (appointmentId: string) =>
+      `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/pre-survey-estimate`,
   },
   // Tra cứu thiết bị đã lắp (chỉ đọc, phân trang): kỹ thuật viên, kinh doanh, quản lý, quản trị; ít nhất một điều kiện lọc
   staffEquipment: {
@@ -594,5 +597,94 @@ export const ENDPOINTS = {
     base: '/files',
     byId: (fileId: string) => `/files/${encode(fileId)}`,
     verify: (fileId: string) => `/files/${encode(fileId)}/verify`,
+  },
+
+  // Business V3: cấu hình bảo hành và uỷ quyền ký. Quản trị soạn; quản lý đọc và kích hoạt chính sách
+  businessV3: {
+    /** Quản trị, quản lý */
+    readiness: '/admin/business-v3/readiness',
+    signatories: '/admin/contract-signatories',
+    revokeSignatory: (signatoryId: string) => `/admin/contract-signatories/${encode(signatoryId)}/revoke`,
+  },
+  adminWarranty: {
+    faults: '/admin/warranty/diagnostic-faults',
+    fault: (faultId: string) => `/admin/warranty/diagnostic-faults/${encode(faultId)}`,
+    policies: '/admin/warranty/policies',
+    policy: (policyId: string) => `/admin/warranty/policies/${encode(policyId)}`,
+    retirePolicy: (policyId: string) => `/admin/warranty/policies/${encode(policyId)}/retire`,
+  },
+  managerWarranty: {
+    faults: '/manager/warranty/diagnostic-faults',
+    policies: '/manager/warranty/policies',
+    policy: (policyId: string) => `/manager/warranty/policies/${encode(policyId)}`,
+    activatePolicy: (policyId: string) => `/manager/warranty/policies/${encode(policyId)}/activate`,
+  },
+  // Duyệt kỹ thuật hợp đồng 30/70: kỹ thuật viên khảo sát bổ sung và gửi, chỉ quản lý duyệt / trả lại
+  technicianContractReview: {
+    base: (contractId: string) => `/technician/contracts/${encode(contractId)}/technical-review`,
+    supplement: (contractId: string) => `/technician/contracts/${encode(contractId)}/technical-review/supplement`,
+    submit: (contractId: string) => `/technician/contracts/${encode(contractId)}/technical-review/submit`,
+  },
+  managerContractReview: {
+    queue: '/manager/contracts/technical-reviews',
+    base: (contractId: string) => `/manager/contracts/${encode(contractId)}/technical-review`,
+    approve: (contractId: string) => `/manager/contracts/${encode(contractId)}/technical-review/approve`,
+    return: (contractId: string) => `/manager/contracts/${encode(contractId)}/technical-review/return`,
+  },
+  contractWarrantySchedule: {
+    staff: (contractId: string) => `/contracts/${encode(contractId)}/warranty-schedule`,
+    customer: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/warranty-schedule`,
+  },
+  // Ký hợp đồng trên ứng dụng: nhân viên có uỷ quyền ký phần công ty; khách ký bằng ứng dụng điện thoại
+  staffSigning: {
+    base: (contractId: string) => `/contracts/${encode(contractId)}/signing`,
+    companySign: (contractId: string) => `/contracts/${encode(contractId)}/signing/company-sign`,
+    resetRequest: (contractId: string) => `/contracts/${encode(contractId)}/signing/reset-request`,
+    finalDocument: (contractId: string) => `/contracts/${encode(contractId)}/signing/final-document`,
+    finalDocumentUrl: (contractId: string) => `/contracts/${encode(contractId)}/signing/final-document/url`,
+    finalDocumentRetry: (contractId: string) => `/contracts/${encode(contractId)}/signing/final-document/retry`,
+    signatureUrl: (contractId: string, signatureId: string) =>
+      `/contracts/${encode(contractId)}/signing/signatures/${encode(signatureId)}/url`,
+  },
+  customerSigning: {
+    base: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing`,
+    withdraw: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing/withdraw`,
+    resetAnswer: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing/reset-answer`,
+    finalDocumentUrl: (contractId: string) =>
+      `/customers/me/contracts/${encode(contractId)}/signing/final-document/url`,
+    signatureUrl: (contractId: string, signatureId: string) =>
+      `/customers/me/contracts/${encode(contractId)}/signing/signatures/${encode(signatureId)}/url`,
+  },
+  // Điều kiện kỹ thuật trước khi thi công: quản lý và quản trị xem, chỉ quản lý quyết định
+  installationReadiness: {
+    staff: (projectId: string) => `/staff/installation-projects/${encode(projectId)}/readiness`,
+    decide: (projectId: string) => `/manager/installation-projects/${encode(projectId)}/readiness`,
+  },
+  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được, hoàn tiền
+  structuredAfterSales: {
+    techFaults: '/technicians/me/after-sales/diagnostic-faults',
+    warrantyContext: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-context`,
+    warrantyEvaluation: (visitId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-evaluation`,
+    correctDiagnosis: (visitId: string, itemId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/items/${encode(itemId)}/diagnosis`,
+    staffDiagnosis: (requestId: string) => `/staff/after-sales/requests/${encode(requestId)}/diagnosis`,
+    staffRepairWarranties: (requestId: string) => `/staff/after-sales/requests/${encode(requestId)}/repair-warranties`,
+    customerRepairWarranties: (requestId: string) =>
+      `/customers/me/after-sales/requests/${encode(requestId)}/repair-warranties`,
+    policyFacts: (requestId: string, itemId: string) =>
+      `/manager/after-sales/requests/${encode(requestId)}/items/${encode(itemId)}/policy-facts`,
+    diagnosisCorrection: (requestId: string, itemId: string) =>
+      `/manager/after-sales/requests/${encode(requestId)}/items/${encode(itemId)}/diagnosis-correction`,
+    chargeableReplacement: (pickupItemId: string) =>
+      `/manager/after-sales/pickup-items/${encode(pickupItemId)}/chargeable-replacement`,
+    unrepairedReturn: (pickupItemId: string) =>
+      `/manager/after-sales/pickup-items/${encode(pickupItemId)}/unrepaired-return`,
+    returnAcknowledgement: (pickupItemId: string) =>
+      `/customers/me/after-sales/pickup-items/${encode(pickupItemId)}/return-acknowledgement`,
+    refunds: '/sales/after-sales/refunds',
+    settleRefund: (refundId: string) => `/sales/after-sales/refunds/${encode(refundId)}/settle`,
+    financialReview: (pickupItemId: string) =>
+      `/sales/after-sales/pickup-items/${encode(pickupItemId)}/financial-review`,
   },
 } as const

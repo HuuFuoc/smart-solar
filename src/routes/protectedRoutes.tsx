@@ -160,6 +160,39 @@ const AdminKnowledgeDocumentPage = page(
   'AdminKnowledgeDocumentPage',
 )
 
+// Duyệt kỹ thuật, ký trên ứng dụng, điều kiện thi công, bảo hành theo mã lỗi, hoàn tiền sửa không được
+const AdminBusinessReadinessPage = page(() => import('@/pages/business-readiness-page'), 'AdminBusinessReadinessPage')
+const ManageBusinessReadinessPage = page(() => import('@/pages/business-readiness-page'), 'ManageBusinessReadinessPage')
+const AdminContractSignatoriesPage = page(
+  () => import('@/pages/admin/contract-signatories-page'),
+  'AdminContractSignatoriesPage',
+)
+const AdminDiagnosticFaultsPage = page(() => import('@/pages/diagnostic-faults-page'), 'AdminDiagnosticFaultsPage')
+const ManageDiagnosticFaultsPage = page(() => import('@/pages/diagnostic-faults-page'), 'ManageDiagnosticFaultsPage')
+const AdminWarrantyPoliciesPage = page(() => import('@/pages/warranty-policies-page'), 'AdminWarrantyPoliciesPage')
+const ManageWarrantyPoliciesPage = page(() => import('@/pages/warranty-policies-page'), 'ManageWarrantyPoliciesPage')
+const ManageContractReviewsPage = page(() => import('@/pages/contract-reviews-page'), 'ManageContractReviewsPage')
+const ManageContractReviewPage = page(() => import('@/pages/contract-review-page'), 'ManageContractReviewPage')
+const TechContractReviewPage = page(() => import('@/pages/contract-review-page'), 'TechContractReviewPage')
+const OpsContractSigningPage = page(() => import('@/pages/contract-signing-page'), 'OpsContractSigningPage')
+const TechContractSigningPage = page(() => import('@/pages/contract-signing-page'), 'TechContractSigningPage')
+const ManageContractSigningPage = page(() => import('@/pages/contract-signing-page'), 'ManageContractSigningPage')
+const AdminContractSigningPage = page(() => import('@/pages/contract-signing-page'), 'AdminContractSigningPage')
+const CustomerContractSigningPage = page(
+  () => import('@/pages/customer/contract-signing-page'),
+  'CustomerContractSigningPage',
+)
+const ManageInstallationReadinessPage = page(
+  () => import('@/pages/installation-readiness-page'),
+  'ManageInstallationReadinessPage',
+)
+const AdminInstallationReadinessPage = page(
+  () => import('@/pages/installation-readiness-page'),
+  'AdminInstallationReadinessPage',
+)
+const OpsRefundsPage = page(() => import('@/pages/refunds-page'), 'OpsRefundsPage')
+const AdminRefundsPage = page(() => import('@/pages/refunds-page'), 'AdminRefundsPage')
+
 // Dùng chung mọi cổng: backend cho mọi người đăng nhập dùng chatbot
 
 type PortalConfig = {
@@ -212,6 +245,7 @@ export const protectedRoutes: RouteObject[] = [
       { path: customer.project, lazy: CustomerProjectPage },
       { path: customer.contracts, lazy: CustomerContractsPage },
       { path: customer.contract, lazy: CustomerContractPage },
+      { path: customer.contractSigning, lazy: CustomerContractSigningPage },
       { path: customer.packages, lazy: CustomerPackagesPage },
       { path: customer.notifications, lazy: CustomerNotificationsPage },
       { path: customer.afterSales, lazy: CustomerAfterSalesPage },
@@ -233,6 +267,7 @@ export const protectedRoutes: RouteObject[] = [
       { path: ops.survey, lazy: OpsSurveyRequestPage },
       { path: ops.contracts, lazy: OpsContractsPage },
       { path: ops.contract, lazy: OpsContractPage },
+      { path: ops.contractSigning, lazy: OpsContractSigningPage },
       { path: ops.payments, lazy: OpsPaymentsPage },
       { path: ops.cashReceipts, lazy: OpsCashReceiptsPage },
       { path: ops.cashReceipt, lazy: OpsCashReceiptPage },
@@ -240,6 +275,7 @@ export const protectedRoutes: RouteObject[] = [
       { path: ops.collection, lazy: OpsCollectionPage },
       { path: ops.afterSales, lazy: OpsAfterSalesPage },
       { path: ops.afterSalesRequest, lazy: OpsAfterSalesRequestPage },
+      { path: ops.refunds, lazy: OpsRefundsPage },
       { path: ops.products, lazy: OpsCatalogPage },
       { path: ops.product, lazy: OpsCatalogProductPage },
     ],
@@ -260,6 +296,8 @@ export const protectedRoutes: RouteObject[] = [
       { path: tech.installationSchedules, lazy: TechInstallationSchedulesPage },
       { path: tech.contracts, lazy: TechContractsPage },
       { path: tech.contract, lazy: TechContractPage },
+      { path: tech.contractSigning, lazy: TechContractSigningPage },
+      { path: tech.contractReview, lazy: TechContractReviewPage },
       { path: tech.afterSales, lazy: TechAfterSalesPage },
       { path: tech.afterSalesVisit, lazy: TechAfterSalesVisitPage },
       { path: tech.schedule, lazy: TechSchedulePage },
@@ -278,8 +316,12 @@ export const protectedRoutes: RouteObject[] = [
       { path: manage.dashboard, lazy: ManageDashboardPage },
       { path: manage.installations, lazy: ManageInstallationProjectsPage },
       { path: manage.installation, lazy: ManageInstallationProjectPage },
+      { path: manage.installationReadiness, lazy: ManageInstallationReadinessPage },
       { path: manage.contracts, lazy: ManageContractsPage },
       { path: manage.contract, lazy: ManageContractPage },
+      { path: manage.contractSigning, lazy: ManageContractSigningPage },
+      { path: manage.contractReviews, lazy: ManageContractReviewsPage },
+      { path: manage.contractReview, lazy: ManageContractReviewPage },
       { path: manage.installationSchedules, lazy: ManageInstallationSchedulesPage },
       { path: manage.payments, lazy: ManagePaymentsPage },
       { path: manage.cashReceipts, lazy: ManageCashReceiptsPage },
@@ -291,6 +333,9 @@ export const protectedRoutes: RouteObject[] = [
       { path: manage.bundledPackages, lazy: ManageBundledPackagesPage },
       { path: manage.subscriptions, lazy: ManageSubscriptionsPage },
       { path: manage.salesTasks, lazy: ManageSalesTasksPage },
+      { path: manage.businessReadiness, lazy: ManageBusinessReadinessPage },
+      { path: manage.diagnosticFaults, lazy: ManageDiagnosticFaultsPage },
+      { path: manage.warrantyPolicies, lazy: ManageWarrantyPoliciesPage },
       { path: manage.dispatch, lazy: ManageDispatchRequestsPage },
       { path: manage.dispatchRequest, lazy: ManageDispatchRequestPage },
       { path: manage.technicians, lazy: ManageTechniciansPage },
@@ -315,8 +360,10 @@ export const protectedRoutes: RouteObject[] = [
       { path: admin.product, lazy: AdminProductPage },
       { path: admin.installations, lazy: AdminInstallationProjectsPage },
       { path: admin.installation, lazy: AdminInstallationProjectPage },
+      { path: admin.installationReadiness, lazy: AdminInstallationReadinessPage },
       { path: admin.contracts, lazy: AdminContractsPage },
       { path: admin.contract, lazy: AdminContractPage },
+      { path: admin.contractSigning, lazy: AdminContractSigningPage },
       { path: admin.installationSchedules, lazy: AdminInstallationSchedulesPage },
       { path: admin.payments, lazy: AdminPaymentsPage },
       { path: admin.cashReceipts, lazy: AdminCashReceiptsPage },
@@ -330,10 +377,15 @@ export const protectedRoutes: RouteObject[] = [
       { path: admin.dispatch, lazy: AdminDispatchRequestsPage },
       { path: admin.dispatchRequest, lazy: AdminDispatchRequestPage },
       { path: admin.afterSalesRequest, lazy: AdminAfterSalesRequestPage },
+      { path: admin.refunds, lazy: AdminRefundsPage },
       { path: admin.settings, lazy: AdminSettingsPage },
       { path: admin.zones, lazy: AdminZonesPage },
       { path: admin.zone, lazy: AdminZonePage },
       { path: admin.warrantyOptions, lazy: AdminWarrantyOptionsPage },
+      { path: admin.businessReadiness, lazy: AdminBusinessReadinessPage },
+      { path: admin.contractSignatories, lazy: AdminContractSignatoriesPage },
+      { path: admin.diagnosticFaults, lazy: AdminDiagnosticFaultsPage },
+      { path: admin.warrantyPolicies, lazy: AdminWarrantyPoliciesPage },
       { path: admin.salesTasks, lazy: AdminSalesTasksPage },
       { path: admin.reports, lazy: AdminReportsPage },
       { path: admin.knowledgeBase, lazy: AdminKnowledgeDocumentsPage },

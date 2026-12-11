@@ -6,6 +6,7 @@ import {
   ROOF_CONDITIONS,
   ROOF_MATERIAL_SUGGESTIONS,
   ROOF_TYPE_SUGGESTIONS,
+  SUITABILITIES,
 } from '@/common/onsiteSurvey'
 import { DIRECTIONS } from '@/common/preSurvey'
 import { Button, IconButton } from '@/components/common/ui/button'
@@ -85,6 +86,7 @@ export function OnSiteSurveyFields({
   const length = readDecimal(value.roofLengthM)
   const width = readDecimal(value.roofWidthM)
   const maxArea = length && width ? length * width : null
+  const needsReasons = ['NOT_FEASIBLE', 'FEASIBLE_WITH_CONDITIONS'].includes(value.installationFeasibility)
 
   function numberInput(field: keyof OnSiteSurveyForm, id: string) {
     return (
@@ -268,6 +270,54 @@ export function OnSiteSurveyFields({
       </Section>
 
       <Section title="Phương án lắp đặt">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(
+            [
+              ['structuralSuitability', 'Kết cấu mái'],
+              ['electricalSuitability', 'Hệ thống điện'],
+            ] as const
+          ).map(([field, label]) => (
+            <Field
+              key={field}
+              label={label}
+              htmlFor={`os-${field}`}
+              hint="Phải có trước khi gửi hợp đồng cho quản lý duyệt."
+              error={errors[field]}
+            >
+              <Select
+                id={`os-${field}`}
+                disabled={disabled}
+                value={value[field]}
+                onChange={(e) => onChange({ [field]: e.target.value })}
+                aria-invalid={Boolean(errors[field])}
+                aria-describedby={fieldMessageId(`os-${field}`)}
+              >
+                <option value="">Chọn đánh giá</option>
+                {SUITABILITIES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ))}
+        </div>
+        <Field
+          label="Nhận xét kết cấu"
+          htmlFor="os-structuralAssessmentNotes"
+          optional
+          error={errors.structuralAssessmentNotes}
+        >
+          {textArea('structuralAssessmentNotes', 'os-structuralAssessmentNotes', LIMITS.longNoteLength, 2)}
+        </Field>
+        <Field
+          label="Yêu cầu an toàn khi thi công"
+          htmlFor="os-safetyRequirements"
+          optional
+          error={errors.safetyRequirements}
+        >
+          {textArea('safetyRequirements', 'os-safetyRequirements', LIMITS.longNoteLength, 2)}
+        </Field>
         <fieldset
           aria-describedby={errors.installationFeasibility ? fieldMessageId('os-installationFeasibility') : undefined}
         >
@@ -306,6 +356,17 @@ export function OnSiteSurveyFields({
             </p>
           )}
         </fieldset>
+        {(needsReasons || value.feasibilityReasons !== '') && (
+          <Field
+            label="Lý do và việc cần làm"
+            htmlFor="os-feasibilityReasons"
+            required={needsReasons}
+            optional={!needsReasons}
+            error={errors.feasibilityReasons}
+          >
+            {textArea('feasibilityReasons', 'os-feasibilityReasons', LIMITS.longNoteLength)}
+          </Field>
+        )}
       </Section>
 
       <Section title="Vật tư và dịch vụ">

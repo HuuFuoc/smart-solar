@@ -16,6 +16,8 @@ import { ManagerPickupPanel } from '@/features/after-sales/ManagerPickupPanel'
 import { destinationLabel, managerPickupTodo } from '@/features/after-sales/pickupRules'
 import { DuplicateOfNotice, RequestClosePanel } from '@/features/after-sales/RequestClosePanel'
 import { canDecideClaim } from '@/features/after-sales/managerAfterSalesRules'
+import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
+import { FinancialReviewPanel } from '@/features/refunds/FinancialReviewPanel'
 import { WarrantyActivationPanel } from '@/features/after-sales/WarrantyActivationPanel'
 import { ScheduleVisitForm } from '@/features/after-sales/ScheduleVisitForm'
 import { QuotationDetail, ServiceItemList, ServiceVisitList } from '@/features/after-sales/ServiceRequestParts'
@@ -40,7 +42,26 @@ import { ROUTES, withId } from '@/routes/paths'
 import { getEvidenceUrl } from '@/services/managerAfterSalesService'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 
-// Đỏ khi quản lý phải làm, xanh dương khi chờ người khác, xanh lá khi đã ổn
+type Role = 'manager' | 'admin'
+
+/** Ai làm được việc ở từng khối (backend a36a92c): quản trị xếp lịch, quản lý quyết định kỹ thuật; xét huỷ thì cả hai */
+const OWNER: Record<string, Role> = {
+  schedule: 'admin',
+  pickups: 'manager',
+  claim: 'manager',
+  coverage: 'manager',
+  dispute: 'manager',
+}
+
+/** Việc của vai trò kia thì chỉ báo đang chờ ai, không có nút */
+function stepFor(next: TrackerNext, role: Role): TrackerNext {
+  const owner = OWNER[next.action?.target ?? '']
+  if (!owner || owner === role) return next
+  const waiting = owner === 'admin' ? 'Chờ quản trị xếp lịch.' : 'Chờ quản lý quyết định.'
+  return { tone: 'info', title: next.title, body: next.body ? `${next.body} ${waiting}` : waiting }
+}
+
+// Đỏ khi cần làm ngay, xanh dương khi chờ người khác, xanh lá khi đã ổn
 function nextStep(r: ServiceRequestView): TrackerNext {
   const visit = openVisit(r)
   const purpose = visitToSchedule(r)
@@ -198,14 +219,16 @@ function SchedulePanel({ request, zoneId }: { request: ServiceRequestView; zoneI
   )
 }
 
-// Chi tiết yêu cầu cho quản lý / quản trị: xếp lịch, xét hỗ trợ thiên tai, xét bảo hành, xét khiếu nại, xét yêu cầu huỷ,
-// kết thúc yêu cầu (trùng, dừng việc, không thực hiện được), sửa thông tin thiết bị
+// Chi tiết yêu cầu. Quản trị xếp lịch, đóng vì trùng, theo dõi thiết bị mang đi, xét hoàn tiền; quản lý xét hỗ trợ thiên tai, bảo
+// hành, khiếu nại, kết quả sửa ngoài, dừng việc. Cả hai xét yêu cầu huỷ, sửa thông tin thiết bị
 function AfterSalesRequestPage({
   installationPattern,
   detailPattern,
+  role,
 }: {
   installationPattern: string
   detailPattern: string
+  role: Role
 }) {
   const { id } = useParams()
   const query = useServiceRequestQuery(id)
@@ -220,7 +243,7 @@ function AfterSalesRequestPage({
     <QueryBoundary query={query}>
       {(r) => {
         const status = requestStatusMeta(r.status, 'manager')
-        const next = nextStep(r)
+        const next = stepFor(nextStep(r), role)
         const open = !isFinalRequest(r.status)
         return (
           <div className="sv-detail">
@@ -262,17 +285,22 @@ function AfterSalesRequestPage({
                 </div>
               )}
               <div className="sv-card empty:hidden">
-                <ManagerPickupPanel request={r} />
+                <ManagerPickupPanel request={r} role={role} />
               </div>
-              {open && (
+              {role === 'admin' && (
+                <div className="sv-card empty:hidden">
+                  <FinancialReviewPanel request={r} />
+                </div>
+              )}
+              {open && role === 'admin' && (
                 <div className="sv-card">
                   <SchedulePanel request={r} zoneId={project.data?.zone?.zoneId ?? null} />
                 </div>
               )}
               <div className="sv-card">
-                <ClaimDecisionPanel request={r} />
+                <ClaimDecisionPanel request={r} canDecide={role === 'manager'} />
               </div>
-              {open && pendingItems(r).length > 0 && (
+              {open && role === 'manager' && pendingItems(r).length > 0 && (
                 <div className="sv-card">
                   <Panel id="coverage" className="scroll-mt-6">
                     <PanelHeader
@@ -285,7 +313,7 @@ function AfterSalesRequestPage({
                   </Panel>
                 </div>
               )}
-              {r.status === 'DISPUTED' && (
+              {role === 'manager' && r.status === 'DISPUTED' && (
                 <div className="sv-card">
                   <Panel id="dispute" className="scroll-mt-6">
                     <PanelHeader title="Xét ý kiến của khách" />
@@ -309,6 +337,9 @@ function AfterSalesRequestPage({
                   </Panel>
                 </div>
               )}
+              <div className="sv-card empty:hidden">
+                <RepairWarranties viewer="staff" requestId={r.requestId} />
+              </div>
               {project.data && (
                 <div className="sv-card">
                   <WarrantyActivationPanel request={r} assets={project.data.assets} />
@@ -354,8 +385,8 @@ function AfterSalesRequestPage({
                   </Panel>
                 </div>
               )}
-              <div className="sv-card">
-                <RequestClosePanel request={r} detailPattern={detailPattern} />
+              <div className="sv-card empty:hidden">
+                <RequestClosePanel request={r} detailPattern={detailPattern} role={role} />
               </div>
             </div>
           </div>
@@ -370,6 +401,7 @@ export function ManageAfterSalesRequestPage() {
     <AfterSalesRequestPage
       installationPattern={ROUTES.manage.installation}
       detailPattern={ROUTES.manage.afterSalesRequest}
+      role="manager"
     />
   )
 }
@@ -379,6 +411,7 @@ export function AdminAfterSalesRequestPage() {
     <AfterSalesRequestPage
       installationPattern={ROUTES.admin.installation}
       detailPattern={ROUTES.admin.afterSalesRequest}
+      role="admin"
     />
   )
 }

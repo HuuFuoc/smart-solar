@@ -1,3 +1,4 @@
+import { quotableItems as quotable } from './technicianVisitRules.ts'
 import {
   CUSTOMER_TODO_STATUSES,
   FINAL_REQUEST_STATUSES,
@@ -68,7 +69,9 @@ export const warrantyStatusMeta = (status: string) => INSTALLATION_WARRANTY_STAT
 export const formatVnd = (amount: number) => formatMoney(amount, 'VND')
 
 /** "Inverter Huawei SUN2000 (serial ABC)"; lô ghi theo số lượng: "Tấm pin Jinko Tiger Neo (100 thiết bị, không ghi serial)" */
-export function assetName(asset: InstalledAssetView) {
+export function assetName(
+  asset: Pick<InstalledAssetView, 'assetType' | 'manufacturer' | 'model' | 'serialNumber' | 'quantity'>,
+) {
   const detail = asset.serialNumber ? `serial ${asset.serialNumber}` : `${asset.quantity} thiết bị, không ghi serial`
   return `${assetTypeLabel(asset.assetType)} ${asset.manufacturer} ${asset.model} (${detail})`
 }
@@ -119,12 +122,7 @@ export const pendingItems = (request: ServiceRequestView) =>
   request.items.filter((i) => i.coverage === 'PENDING' && i.status === 'OPEN')
 
 /** Hạng mục cần báo giá: khách trả tiền (hoặc gói thiên tai hỗ trợ một phần), chưa được duyệt */
-export const quotableItems = (request: ServiceRequestView) =>
-  request.items.filter(
-    (i) =>
-      (i.coverage === 'CHARGEABLE' || i.coverage === 'DISASTER_PROTECTION') &&
-      (i.status === 'OPEN' || i.status === 'QUOTED'),
-  )
+export const quotableItems = (request: ServiceRequestView) => quotable(request.items)
 
 export const isFinalRequest = (status: string) => FINAL_REQUEST_STATUSES.includes(status)
 
@@ -239,9 +237,9 @@ export function requestTrackerSteps(r: ServiceRequestView): TrackerStep[] {
 /** Thành phần báo giá kỹ thuật viên tự nhập (backend 5c63168); thiếu `source` là bản cũ, luôn là sản phẩm danh mục */
 export const isCustomComponent = (c: { source?: string | null }) => c.source === 'CUSTOM'
 
-/** Loại của thành phần báo giá: PARTS vật tư, LABOR nhân công / dịch vụ */
+/** Loại của thành phần báo giá: PARTS vật tư, LABOR nhân công / dịch vụ, TRANSPORT vận chuyển */
 export const componentKindLabel = (kind: string) =>
-  kind === 'LABOR' ? 'Nhân công, dịch vụ' : kind === 'PARTS' ? 'Vật tư' : kind
+  kind === 'LABOR' ? 'Nhân công, dịch vụ' : kind === 'PARTS' ? 'Vật tư' : kind === 'TRANSPORT' ? 'Vận chuyển' : kind
 
 /** Khoá vẽ của thành phần báo giá: dòng tự nhập không có mã sản phẩm nên kèm vị trí */
 export const componentKey = (c: { productId: string | null; source?: string | null }, index: number) =>

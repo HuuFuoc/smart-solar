@@ -10,7 +10,7 @@ export const FILE_PURPOSES = {
   QUOTATION_DOCUMENT: { types: ['application/pdf'], maxBytes: 20 * MB },
   /** Quản lý, quản trị: PDF hợp đồng chính thức */
   CONTRACT_DOCUMENT: { types: ['application/pdf'], maxBytes: 20 * MB },
-  /** Quản lý, quản trị: ảnh / PDF phiếu thu khi khách trả tiền mặt */
+  /** Ảnh / PDF phiếu thu tiền mặt; chứng từ chuyển khoản hoàn tiền do kinh doanh / quản trị ghi */
   PAYMENT_EVIDENCE: { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxBytes: 15 * MB },
   /** Hợp đồng đã ký: khách, hoặc kinh doanh phụ trách / quản lý / quản trị tải bản ký giấy */
   SIGNED_CONTRACT: { types: ['application/pdf'], maxBytes: 20 * MB },
@@ -43,6 +43,8 @@ export const FILE_PURPOSES = {
   ACCEPTANCE_EVIDENCE: { types: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], maxBytes: 15 * MB },
   /** Kinh doanh, quản lý, quản trị: bằng chứng khi theo dõi khoản quá hạn */
   COLLECTION_EVIDENCE: { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxBytes: 15 * MB },
+  /** Quản lý, quản trị có uỷ quyền ký (khách ký trên ứng dụng điện thoại): ảnh chữ ký tay của chính người ký */
+  CONTRACT_SIGNATURE: { types: ['image/png', 'image/jpeg'], maxBytes: 2 * MB },
 } as const satisfies Record<string, { types: readonly string[]; maxBytes: number }>
 
 export type FilePurpose = keyof typeof FILE_PURPOSES

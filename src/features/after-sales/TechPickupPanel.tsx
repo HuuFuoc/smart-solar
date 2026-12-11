@@ -8,6 +8,7 @@ import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { SerialPhotosDialog } from '@/features/after-sales/SerialPhotosDialog'
 import {
   CANCEL_REASON_MAX,
+  canTryUnrepairedReturn,
   expectedReturnSerial,
   pickupAwaitingCustomer,
   returnableItems,
@@ -25,6 +26,7 @@ export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitVie
   const [cancelling, setCancelling] = useState<PickupReceiptView | null>(null)
   const [returning, setReturning] = useState<PickupItemView | null>(null)
 
+  const unrepaired = returning?.repairOutcome === 'NOT_REPAIRED'
   const returnable = returnableItems(visit, receipts)
   const returnableIds = new Set(returnable.map((x) => x.item.pickupItemId))
   const waiting = pickupAwaitingCustomer(receipts, visit.visitId)
@@ -55,14 +57,23 @@ export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitVie
               </Button>
             )
           }
-          itemActions={(_, item) =>
-            returnableIds.has(item.pickupItemId) && (
+          itemActions={(r, item) =>
+            canTryUnrepairedReturn(visit, r, item) ? (
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button icon="build" size="sm" variant="primary" onClick={() => setReturning(item)}>
-                  Lắp lại thiết bị
+                <Button icon="undo" size="sm" variant="warn" onClick={() => setReturning(item)}>
+                  Trả lại nguyên trạng
                 </Button>
-                <span className="text-meta text-fg-2">Serial cần thấy: {expectedReturnSerial(item)}</span>
+                <span className="text-meta text-fg-2">Chỉ ghi được khi quản lý đã cho trả lại.</span>
               </div>
+            ) : (
+              returnableIds.has(item.pickupItemId) && (
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Button icon="build" size="sm" variant="primary" onClick={() => setReturning(item)}>
+                    Lắp lại thiết bị
+                  </Button>
+                  <span className="text-meta text-fg-2">Serial cần thấy: {expectedReturnSerial(item)}</span>
+                </div>
+              )
             )
           }
         />
@@ -84,18 +95,24 @@ export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitVie
       />
       {returning && (
         <SerialPhotosDialog
-          title="Lắp lại thiết bị"
+          title={unrepaired ? 'Trả lại thiết bị nguyên trạng' : 'Lắp lại thiết bị'}
           intro={
             returning.repairOutcome === 'REPLACED_BY_MANUFACTURER'
               ? `Lắp thiết bị thay thế ${returning.replacement?.manufacturer ?? ''} ${returning.replacement?.model ?? ''}, serial ${expectedReturnSerial(returning)}.`
-              : `Lắp lại thiết bị cũ, serial ${returning.originalSerialNumber}.`
+              : unrepaired
+                ? `Thiết bị chưa sửa được, trả cho khách, serial ${returning.originalSerialNumber}.`
+                : `Lắp lại thiết bị cũ, serial ${returning.originalSerialNumber}.`
           }
-          submitLabel="Xác nhận đã lắp"
+          submitLabel={unrepaired ? 'Xác nhận đã trả' : 'Xác nhận đã lắp'}
           icon="build"
           withNote
           onSubmit={async (draft) => {
             await giveBack.mutateAsync({ visitId: visit.visitId, pickupItemId: returning.pickupItemId, draft })
-            toast.success('Đã ghi lắp lại thiết bị. Báo kết quả hạng mục này trong báo cáo công việc.')
+            toast.success(
+              unrepaired
+                ? 'Đã ghi trả lại thiết bị. Hạng mục này đóng, không báo kết quả.'
+                : 'Đã ghi lắp lại thiết bị. Báo kết quả hạng mục này trong báo cáo công việc.',
+            )
           }}
           onClose={() => setReturning(null)}
         />

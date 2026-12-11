@@ -25,6 +25,11 @@ export type OnSiteSurveyForm = {
   azimuthDegree: string
   roofCondition: string
   installationFeasibility: string
+  structuralSuitability: string
+  structuralAssessmentNotes: string
+  electricalSuitability: string
+  safetyRequirements: string
+  feasibilityReasons: string
   electricalCabinetNotes: string
   electricalConnectionNotes: string
   proposedInverterLocation: string
@@ -84,6 +89,11 @@ export function formFromView(view: OnSiteSurveyView | null | undefined): OnSiteS
     azimuthDegree: numberText(d?.azimuthDegree),
     roofCondition: text(d?.roofCondition),
     installationFeasibility: text(d?.installationFeasibility),
+    structuralSuitability: text(d?.structuralSuitability),
+    structuralAssessmentNotes: text(d?.structuralAssessmentNotes),
+    electricalSuitability: text(d?.electricalSuitability),
+    safetyRequirements: text(d?.safetyRequirements),
+    feasibilityReasons: text(d?.feasibilityReasons),
     electricalCabinetNotes: text(d?.electricalCabinetNotes),
     electricalConnectionNotes: text(d?.electricalConnectionNotes),
     proposedInverterLocation: text(d?.proposedInverterLocation),
@@ -125,6 +135,11 @@ export function toRequest(form: OnSiteSurveyForm, revision: number | null): OnSi
     azimuthDegree: numberOrNull(form.azimuthDegree),
     roofCondition: textOrNull(form.roofCondition),
     installationFeasibility: textOrNull(form.installationFeasibility),
+    structuralSuitability: textOrNull(form.structuralSuitability),
+    structuralAssessmentNotes: textOrNull(form.structuralAssessmentNotes),
+    electricalSuitability: textOrNull(form.electricalSuitability),
+    safetyRequirements: textOrNull(form.safetyRequirements),
+    feasibilityReasons: textOrNull(form.feasibilityReasons),
     electricalCabinetNotes: textOrNull(form.electricalCabinetNotes),
     electricalConnectionNotes: textOrNull(form.electricalConnectionNotes),
     proposedInverterLocation: textOrNull(form.proposedInverterLocation),
@@ -189,6 +204,12 @@ export function validateOnSiteSurvey(
       errors[obstacleErrorKey(i, 'areaM2')] = `Từ 0 đến ${LIMITS.maxObstacleAreaM2.toLocaleString('vi-VN')} m².`
   })
 
+  if (
+    form.installationFeasibility === 'FEASIBLE' &&
+    [form.structuralSuitability, form.electricalSuitability].includes('NOT_SUITABLE')
+  )
+    errors.installationFeasibility = 'Kết cấu hoặc điện không phù hợp thì không kết luận "Lắp được".'
+
   if (forCompletion) {
     const required: [keyof OnSiteSurveyForm, string][] = [
       ['roofType', 'Ghi loại mái.'],
@@ -202,6 +223,8 @@ export function validateOnSiteSurvey(
       ['installationFeasibility', 'Chọn khả năng lắp đặt.'],
       ['electricalCabinetNotes', 'Ghi vị trí và tình trạng tủ điện.'],
     ]
+    if (['NOT_FEASIBLE', 'FEASIBLE_WITH_CONDITIONS'].includes(form.installationFeasibility))
+      required.push(['feasibilityReasons', 'Ghi yêu cầu nào chưa đạt và việc cần làm.'])
     for (const [field, message] of required) {
       if (!errors[field] && String(form[field]).trim() === '') errors[field] = message
     }

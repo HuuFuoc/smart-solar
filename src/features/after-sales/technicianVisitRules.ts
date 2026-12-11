@@ -5,7 +5,9 @@ import type {
   InspectionReportRequest,
   ReplacementRequest,
 } from '@/types/req/technicianAfterSalesReq'
+import type { DiagnosisCorrectionRequest } from '@/types/req/technicianWarrantyReq'
 import type { InstalledAssetView, ServiceItemView } from '@/types/res/customerAfterSalesRes'
+import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 import { ON_SITE_CONFIRMATION_CAPTION } from '../../common/afterSales.ts'
 
@@ -19,12 +21,24 @@ export const REPORT_MAX = 4000
 export const ITEM_DESCRIPTION_MAX = 500
 export const ITEM_DIAGNOSIS_MAX = 2000
 export const ITEM_PARTS_MAX = 1000
+export const OBSERVED_MAX = 2000
+export const CAUSE_MAX = 1000
 export const FINISH_NOTE_MAX = 500
 /** ContinueWithRepairAsync nhận 1–480 phút */
 export const ESTIMATE_MIN = 1
 export const ESTIMATE_MAX = 480
 
-export type ItemDraft = {
+/** Phần chẩn đoán có mã lỗi (backend a36a92c): chọn mã đã đăng ký, hoặc ghi hiện trạng khi lỗi không có trong danh mục */
+export type FaultDraft = {
+  faultCode: string
+  unresolved: boolean
+  observedCondition: string
+  cause: string
+  /** Cách sửa đề xuất: ON_SITE | OFF_SITE | REPLACEMENT, rỗng là chưa đề xuất; quản lý chốt */
+  repairMethod: string
+}
+
+export type ItemDraft = FaultDraft & {
   assetId: string
   description: string
   diagnosis: string
@@ -40,7 +54,52 @@ export type ItemDraft = {
 export const itemAssetIds = (i: Pick<ItemDraft, 'assetId' | 'assetIds'>) =>
   i.assetIds && i.assetIds.length > 0 ? i.assetIds : i.assetId ? [i.assetId] : []
 
-export const emptyItemDraft = (): ItemDraft => ({ assetId: '', description: '', diagnosis: '', requiredParts: '' })
+const emptyFault = (): FaultDraft => ({
+  faultCode: '',
+  unresolved: false,
+  observedCondition: '',
+  cause: '',
+  repairMethod: '',
+})
+
+export const emptyItemDraft = (): ItemDraft => ({
+  assetId: '',
+  description: '',
+  diagnosis: '',
+  requiredParts: '',
+  ...emptyFault(),
+})
+
+/** Mã lỗi dùng được cho mọi thiết bị đã chọn. Không gắn thiết bị thì chỉ lỗi thi công; lỗi thi công dùng được cho mọi thiết bị */
+export const applicableFaults = <T extends { appliesTo: string[] }>(faults: T[], assetTypes: string[]) =>
+  faults.filter(
+    (f) =>
+      f.appliesTo.includes('INSTALLATION') ||
+      (assetTypes.length > 0 && assetTypes.every((type) => f.appliesTo.includes(type))),
+  )
+
+export type FaultErrors = { faultCode?: string; observedCondition?: string }
+
+export function faultErrors(d: FaultDraft): FaultErrors {
+  if (d.unresolved) return d.observedCondition.trim() ? {} : { observedCondition: 'Mô tả hiện trạng của lỗi chưa có mã.' }
+  return d.faultCode ? {} : { faultCode: 'Chọn mã lỗi, hoặc đánh dấu lỗi không có trong danh mục.' }
+}
+
+/** Không gửi mã lỗi kèm `unresolved`: backend từ chối cả hai cùng lúc */
+const faultBody = (d: FaultDraft) => ({
+  faultCode: d.unresolved ? null : d.faultCode,
+  unresolved: d.unresolved,
+  observedCondition: d.observedCondition.trim() || null,
+  cause: d.cause.trim() || null,
+  repairMethod: d.repairMethod || null,
+})
+
+/** Sửa chẩn đoán: hiện trạng trống gửi "" để xoá (null là giữ bản cũ) */
+export const correctionBody = (d: FaultDraft, diagnosis: string): DiagnosisCorrectionRequest => ({
+  ...faultBody(d),
+  observedCondition: d.observedCondition.trim(),
+  diagnosis: diagnosis.trim(),
+})
 
 // ---- điều kiện theo trạng thái buổi hẹn
 
@@ -69,7 +128,7 @@ export function itemDraftError(item: ItemDraft): string | null {
   if (item.description.trim().length > ITEM_DESCRIPTION_MAX) return `Tên hạng mục tối đa ${ITEM_DESCRIPTION_MAX} ký tự.`
   if (item.diagnosis.trim().length > ITEM_DIAGNOSIS_MAX) return `Chẩn đoán tối đa ${ITEM_DIAGNOSIS_MAX} ký tự.`
   if (item.requiredParts.trim().length > ITEM_PARTS_MAX) return `Vật tư cần tối đa ${ITEM_PARTS_MAX} ký tự.`
-  return null
+  return Object.values(faultErrors(item))[0] ?? null
 }
 
 /** ReportInspectionAsync: cần mô tả; hoặc không lỗi, hoặc ít nhất một hạng mục đủ tên và chẩn đoán */
@@ -92,6 +151,7 @@ const itemBody = (i: ItemDraft): DiagnosedItemRequest => ({
   description: i.description.trim(),
   diagnosis: i.diagnosis.trim(),
   requiredParts: i.requiredParts.trim() || null,
+  ...faultBody(i),
 })
 
 /** Backend từ chối không lỗi kèm stayOnSite ("Nothing to repair"), nên chỉ gửi true khi có hạng mục */
@@ -157,13 +217,31 @@ export function repairTimeWarning(v: TechnicianVisitView, minutes: number | null
  */
 export type Readiness = 'decision' | 'quotation' | 'payment' | 'ready' | 'none'
 
-const needsQuotation = (coverage: string) => coverage === 'CHARGEABLE' || coverage === 'DISASTER_PROTECTION'
+/** Khách phải trả: cả hạng mục, hoặc phần bảo hành không chịu của hạng mục được bảo hành một phần */
+export const needsQuotation = (i: Pick<ServiceItemView, 'coverage' | 'payableRemedies'>) =>
+  i.coverage === 'CHARGEABLE' || i.coverage === 'DISASTER_PROTECTION' || (i.payableRemedies?.length ?? 0) > 0
+
+/**
+ * Loại tiền được tính cho hạng mục bảo hành một phần (PARTS | LABOR | TRANSPORT); null là không giới hạn. Công sửa tính vào LABOR,
+ * thiết bị thay tính vào PARTS
+ */
+export function payableKinds(i: Pick<ServiceItemView, 'payableRemedies'>): string[] | null {
+  if (!i.payableRemedies?.length) return null
+  const kind: Record<string, string> = { REPAIR: 'LABOR', REPLACEMENT: 'PARTS' }
+  return [...new Set(i.payableRemedies.map((r) => kind[r] ?? r))]
+}
+
+/** Các loại tiền bảo hành đã chịu mà báo giá vẫn tính; backend từ chối cả báo giá */
+export function coveredCharges(i: Pick<ServiceItemView, 'payableRemedies'>, kinds: string[]): string[] {
+  const payable = payableKinds(i)
+  return payable ? [...new Set(kinds)].filter((k) => !payable.includes(k)) : []
+}
 
 export function readiness(items: ServiceItemView[]): { state: Readiness; count: number } {
   const count = (test: (i: ServiceItemView) => boolean) => items.filter(test).length
   const undecided = count((i) => i.coverage === 'PENDING' && i.status === 'OPEN')
   if (undecided > 0) return { state: 'decision', count: undecided }
-  const toQuote = count((i) => needsQuotation(i.coverage) && i.status === 'OPEN')
+  const toQuote = count((i) => needsQuotation(i) && i.status === 'OPEN')
   if (toQuote > 0) return { state: 'quotation', count: toQuote }
   const quoted = count((i) => i.status === 'QUOTED')
   if (quoted > 0) return { state: 'payment', count: quoted }
@@ -198,10 +276,10 @@ export function finishBody(note: string): FinishOnSiteRequest {
 
 // ---- hạng mục phát sinh khi sửa
 
-export type SupplementaryErrors = { description?: string; diagnosis?: string; requiredParts?: string }
+export type SupplementaryErrors = FaultErrors & { description?: string; diagnosis?: string; requiredParts?: string }
 
 export function supplementaryErrors(d: ItemDraft): SupplementaryErrors {
-  const errors: SupplementaryErrors = {}
+  const errors: SupplementaryErrors = faultErrors(d)
   const description = d.description.trim()
   const diagnosis = d.diagnosis.trim()
   if (!description) errors.description = 'Ghi tên hạng mục.'
@@ -223,18 +301,15 @@ export const REPAIR_QUOTE_NOTE_MAX = 1000
 export const REPAIR_QUOTE_CUSTOM_NAME_MAX = 200
 
 /** Hạng mục khách phải trả (quản lý đã xét là CHARGEABLE / DISASTER_PROTECTION) và chưa được duyệt làm: phải có trong báo giá */
-export const quotableItems = <T extends Pick<ServiceItemView, 'coverage' | 'status'>>(items: T[]) =>
-  items.filter(
-    (i) =>
-      (i.coverage === 'CHARGEABLE' || i.coverage === 'DISASTER_PROTECTION') &&
-      (i.status === 'OPEN' || i.status === 'QUOTED'),
-  )
+export const quotableItems = <T extends Pick<ServiceItemView, 'coverage' | 'status' | 'payableRemedies'>>(items: T[]) =>
+  items.filter((i) => needsQuotation(i) && (i.status === 'OPEN' || i.status === 'QUOTED'))
 
 /** Báo giá được khi yêu cầu không phải bảo trì của gói, buổi hẹn chưa bị từ chối và còn hạng mục khách phải trả */
 export const canQuoteRepair = (v: Pick<TechnicianVisitView, 'requestKind' | 'status' | 'items'>) =>
   v.requestKind !== 'MAINTENANCE' && v.status !== 'DECLINED' && quotableItems(v.items).length > 0
 
-export type CustomComponentKind = 'PARTS' | 'LABOR'
+export const CUSTOM_COMPONENT_KINDS = ['PARTS', 'LABOR', 'TRANSPORT'] as const
+export type CustomComponentKind = (typeof CUSTOM_COMPONENT_KINDS)[number]
 
 /**
  * Dòng kỹ thuật viên tự nhập ngoài danh mục (backend 5c63168): không có sản phẩm, không tạo sản phẩm danh mục. Số lượng, đơn giá giữ
@@ -273,7 +348,7 @@ export function customComponentError(c: CustomComponentDraft): string | null {
   const name = c.name.trim()
   if (!name) return 'Ghi tên hạng mục tự nhập.'
   if (name.length > REPAIR_QUOTE_CUSTOM_NAME_MAX) return `Tên tối đa ${REPAIR_QUOTE_CUSTOM_NAME_MAX} ký tự.`
-  if (c.kind !== 'PARTS' && c.kind !== 'LABOR') return 'Chọn loại vật tư hoặc nhân công, dịch vụ.'
+  if (!CUSTOM_COMPONENT_KINDS.includes(c.kind)) return 'Chọn loại vật tư, nhân công hoặc vận chuyển.'
   const quantity = readCustomQuantity(c.quantity)
   if (!(quantity > 0) || quantity > REPAIR_QUOTE_MAX_QUANTITY)
     return `Số lượng lớn hơn 0 và tối đa ${REPAIR_QUOTE_MAX_QUANTITY.toLocaleString('vi-VN')}.`
@@ -291,7 +366,7 @@ export function customComponentEstimate(c: Pick<CustomComponentDraft, 'quantity'
 
 /**
  * Lỗi theo hạng mục (khoá itemId): mỗi hạng mục 1–20 thành phần (sản phẩm danh mục khác nhau và dòng tự nhập), số lượng > 0 và
- * ≤ 10.000, mô tả ≤ 300; dòng tự nhập có tên ≤ 200, loại PARTS / LABOR, đơn giá VND nguyên dương
+ * ≤ 10.000, mô tả ≤ 300; dòng tự nhập có tên ≤ 200, loại PARTS / LABOR / TRANSPORT, đơn giá VND nguyên dương
  */
 export function repairQuoteErrors(lines: RepairQuoteLine[], note: string) {
   const errors: Record<string, string> = {}
@@ -453,6 +528,25 @@ type ReplaceableAsset = Pick<
 export const replaceableAssets = <T extends ReplaceableAsset>(assets: T[]) =>
   assets.filter((a) => a.status === 'ACTIVE' && !a.offSiteStatus)
 
+/**
+ * Yêu cầu có mã lỗi: chỉ thay thiết bị của hạng mục đã được làm và quản lý chốt cách sửa là thay thiết bị. Yêu cầu cũ thì không giới hạn
+ */
+export function approvedReplacements<T extends { assetId: string }>(
+  assets: T[],
+  items: Pick<ServiceItemDiagnosisView, 'assetId' | 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'status'>[],
+): T[] {
+  if (!items.some((i) => i.diagnosisState !== null)) return assets
+  const allowed = new Set(
+    items
+      .filter(
+        (i) =>
+          i.repairMethod === 'REPLACEMENT' && i.repairMethodApproved && (i.status === 'AUTHORIZED' || i.status === 'DONE'),
+      )
+      .map((i) => i.assetId),
+  )
+  return assets.filter((a) => allowed.has(a.assetId))
+}
+
 /** Thiết bị mới đang chờ khách nghiệm thu của một thiết bị cũ (thay ở báo cáo trước) */
 export const pendingReplacements = <T extends ReplaceableAsset>(assets: T[], assetId: string) =>
   assets.filter((a) => a.replacesAssetId === assetId && a.status === 'PENDING_ACCEPTANCE')
@@ -498,7 +592,7 @@ export function replacementDraftErrors(drafts: WorkReplacementDraft[], assets: R
   return errors
 }
 
-/** Dòng gửi đi: đã bỏ khoảng trắng hai đầu, thông số trống thì null */
+/** Dòng gửi đi: đã bỏ khoảng trắng hai đầu, thông số trống thì null; thiết bị chọn từ danh mục kèm mã sản phẩm (bảo hành khi khách mua) */
 export const replacementsBody = (drafts: WorkReplacementDraft[]): ReplacementRequest[] =>
   drafts.map((d) => ({
     replacedAssetId: d.replacedAssetId,
@@ -506,4 +600,5 @@ export const replacementsBody = (drafts: WorkReplacementDraft[]): ReplacementReq
     model: d.model.trim(),
     serialNumber: d.serialNumber.trim(),
     specifications: d.specifications.trim() || null,
+    ...(d.choice && d.choice !== 'same' ? { productId: d.choice } : {}),
   }))

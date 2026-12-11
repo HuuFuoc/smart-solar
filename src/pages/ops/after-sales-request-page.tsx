@@ -11,6 +11,7 @@ import { usePageCrumb } from '@/components/layout/page-crumb'
 import { QuotationForm } from '@/features/after-sales/QuotationForm'
 import { QuotationDetail, ServiceItemList, ServiceVisitList } from '@/features/after-sales/ServiceRequestParts'
 import { isQuotationTask, requestKindLabel, requestStatusMeta } from '@/features/after-sales/serviceDisplay'
+import { FinancialReviewPanel } from '@/features/refunds/FinancialReviewPanel'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import {
   useClaimTaskMutation,
@@ -134,6 +135,7 @@ export function OpsAfterSalesRequestPage() {
                   </PanelBody>
                 </Panel>
               )}
+              <FinancialReviewPanel request={r} />
               <Panel>
                 <PanelHeader title="Nội dung yêu cầu" />
                 <PanelBody className="space-y-4">

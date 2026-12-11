@@ -25,10 +25,13 @@ export type CoverageDecisionRequest = {
   itemId?: string
   coverage?: string | null
   reason?: string | null
+  repairMethod?: string | null
 }
 
 export type CoverageRequest = {
   decisions?: CoverageDecisionRequest[] | null
+  /** Format: int32 */
+  expectedRevision?: number | null
 }
 
 export type DecisionRequest = {
@@ -78,6 +81,8 @@ export type ReplacementApprovalRequest = {
   reason?: string | null
   /** Format: uuid */
   evidenceFileId?: string | null
+  /** Format: uuid */
+  productId?: string | null
 }
 
 export type ScheduleVisitRequest = {

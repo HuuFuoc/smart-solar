@@ -96,6 +96,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
       {
         items: [
           { label: 'Bảo hành, sửa chữa', to: ROUTES.ops.afterSales, icon: 'build' },
+          { label: 'Hoàn tiền sửa chữa', to: ROUTES.ops.refunds, icon: 'currency_exchange' },
           { label: 'Sản phẩm', to: ROUTES.ops.products, icon: 'solar_power' },
         ],
         label: 'Hỗ trợ và danh mục',
@@ -118,6 +119,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
             icon: 'history_edu',
             alsoActiveOn: [ROUTES.manage.contract],
           },
+          { label: 'Duyệt kỹ thuật hợp đồng', to: ROUTES.manage.contractReviews, icon: 'fact_check' },
           { label: 'Thu tiền', to: ROUTES.manage.payments, icon: 'payments' },
           {
             label: 'Phiếu thu tiền mặt',
@@ -137,6 +139,14 @@ export const PORTALS: Record<PortalKey, Portal> = {
           { label: 'Gói đi kèm hợp đồng', to: ROUTES.manage.bundledPackages, icon: 'inventory_2' },
           { label: 'Gói khách đã mua', to: ROUTES.manage.subscriptions, icon: 'card_membership' },
           { label: 'Việc của kinh doanh', to: ROUTES.manage.salesTasks, icon: 'assignment' },
+        ],
+      },
+      {
+        label: 'Bảo hành theo mã lỗi',
+        items: [
+          { label: 'Sẵn sàng vận hành', to: ROUTES.manage.businessReadiness, icon: 'checklist' },
+          { label: 'Chính sách bảo hành', to: ROUTES.manage.warrantyPolicies, icon: 'verified_user' },
+          { label: 'Mã lỗi chẩn đoán', to: ROUTES.manage.diagnosticFaults, icon: 'troubleshoot' },
         ],
       },
       {
@@ -188,7 +198,17 @@ export const PORTALS: Record<PortalKey, Portal> = {
           { label: 'Gói khách đã mua', to: ROUTES.admin.subscriptions, icon: 'card_membership' },
           { label: 'Thời hạn bảo hành', to: ROUTES.admin.warrantyOptions, icon: 'verified_user' },
           { label: 'Việc của kinh doanh', to: ROUTES.admin.salesTasks, icon: 'assignment' },
+          { label: 'Hoàn tiền sửa chữa', to: ROUTES.admin.refunds, icon: 'currency_exchange' },
           { label: 'Báo cáo', to: ROUTES.admin.reports, icon: 'monitoring' },
+        ],
+      },
+      {
+        label: 'Bảo hành và ký hợp đồng',
+        items: [
+          { label: 'Sẵn sàng vận hành', to: ROUTES.admin.businessReadiness, icon: 'checklist' },
+          { label: 'Người ký hợp đồng', to: ROUTES.admin.contractSignatories, icon: 'signature' },
+          { label: 'Mã lỗi chẩn đoán', to: ROUTES.admin.diagnosticFaults, icon: 'troubleshoot' },
+          { label: 'Chính sách bảo hành', to: ROUTES.admin.warrantyPolicies, icon: 'shield_with_heart' },
         ],
       },
       {

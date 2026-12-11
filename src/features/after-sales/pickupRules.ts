@@ -88,15 +88,27 @@ export function isWarrantyExtensionRejected(error: unknown) {
 // Backend 1cc8805 (ServiceManagerHandlers.DisasterCoverageProblemAsync): hỗ trợ thiên tai đã duyệt chỉ áp cho thiết bị mà chính kỳ
 // gói của yêu cầu bảo vệ, xét lại theo loại thiên tai, thời gian chờ và thời điểm xảy ra. Lỗi trả bằng mã trạng thái chung kèm câu gốc
 const DISASTER_COVERAGE_REASONS: [RegExp, string][] = [
-  [/no disaster-protection term of this customer/i, 'Yêu cầu hỗ trợ đã duyệt không gắn với gói bảo vệ thiên tai nào của công trình này.'],
-  [/not a paid term that has started/i, 'Gói bảo vệ thiên tai của yêu cầu hỗ trợ chưa được thanh toán hoặc chưa bắt đầu.'],
+  [
+    /no disaster-protection term of this customer/i,
+    'Yêu cầu hỗ trợ đã duyệt không gắn với gói bảo vệ thiên tai nào của công trình này.',
+  ],
+  [
+    /not a paid term that has started/i,
+    'Gói bảo vệ thiên tai của yêu cầu hỗ trợ chưa được thanh toán hoặc chưa bắt đầu.',
+  ],
   [/protection term has not started/i, 'Gói bảo vệ thiên tai của yêu cầu hỗ trợ chưa bắt đầu bảo vệ.'],
   [/is not covered by the package/i, 'Loại thiên tai của sự cố không nằm trong quyền lợi của gói.'],
   [/before coverage started/i, 'Sự cố xảy ra trước khi gói bắt đầu bảo vệ (trong thời gian chờ hoặc trước kỳ gói).'],
   [/after the protection term ended/i, 'Sự cố xảy ra hoặc được báo sau khi kỳ gói đã kết thúc.'],
   [/equipment does not belong to this installation/i, 'Thiết bị của hạng mục không thuộc công trình này.'],
-  [/link the item to the damaged panel/i, 'Gói bảo vệ theo tấm pin chỉ áp cho tấm pin được bảo vệ: hạng mục cần gắn với tấm pin bị hư hại.'],
-  [/not covered by the disaster-protection term/i, 'Thiết bị của hạng mục không nằm trong gói bảo vệ thiên tai của yêu cầu hỗ trợ này.'],
+  [
+    /link the item to the damaged panel/i,
+    'Gói bảo vệ theo tấm pin chỉ áp cho tấm pin được bảo vệ: hạng mục cần gắn với tấm pin bị hư hại.',
+  ],
+  [
+    /not covered by the disaster-protection term/i,
+    'Thiết bị của hạng mục không nằm trong gói bảo vệ thiên tai của yêu cầu hỗ trợ này.',
+  ],
 ]
 
 /**
@@ -113,7 +125,10 @@ export function disasterCoverageRejection(error: unknown): string | null {
 
 /** Hạng mục bảo hành (không tính tiền khách): chỉ những hạng mục này được duyệt thiết bị thay thế */
 export const isWarrantyCoverage = (coverage: string) =>
-  coverage === 'INSTALLATION_WARRANTY' || coverage === 'REPAIR_WARRANTY' || coverage === 'MANUFACTURER_WARRANTY'
+  coverage === 'INSTALLATION_WARRANTY' ||
+  coverage === 'REPAIR_WARRANTY' ||
+  coverage === 'MANUFACTURER_WARRANTY' ||
+  coverage === 'WARRANTY_EXTENSION'
 
 type Tone = 'neutral' | 'info' | 'ok' | 'warn'
 
@@ -130,12 +145,15 @@ export function pickupItemState(
   receipt: Pick<PickupReceiptView, 'status'>,
 ): { label: string; tone: Tone } {
   if (item.status === 'CANCELLED' || receipt.status === 'CANCELLED') return { label: 'Không mang đi', tone: 'neutral' }
-  if (item.status === 'RETURNED') return { label: 'Đã lắp lại', tone: 'ok' }
+  if (item.status === 'RETURNED')
+    return item.repairOutcome === 'NOT_REPAIRED'
+      ? { label: 'Đã trả lại, chưa sửa được', tone: 'neutral' }
+      : { label: 'Đã lắp lại', tone: 'ok' }
   if (item.status === 'REPLACED') return { label: 'Đã lắp thiết bị thay thế', tone: 'ok' }
   if (receipt.status === 'PENDING_ACKNOWLEDGEMENT') return { label: 'Chờ khách xác nhận giao', tone: 'warn' }
   if (item.repairOutcome === 'REPAIRED') return { label: 'Đã sửa xong, chờ lắp lại', tone: 'info' }
   if (item.repairOutcome === 'REPLACED_BY_MANUFACTURER') return { label: 'Có thiết bị thay thế, chờ lắp', tone: 'info' }
-  if (item.repairOutcome === 'NOT_REPAIRED') return { label: 'Không sửa được, đang thay thiết bị khác', tone: 'warn' }
+  if (item.repairOutcome === 'NOT_REPAIRED') return { label: 'Không sửa được, đang xử lý', tone: 'warn' }
   return { label: item.label ?? 'Đang ở nơi sửa', tone: 'info' }
 }
 
@@ -205,6 +223,21 @@ export function pickupCandidates(
       return { item, devices: serialised.filter(sameKind) }
     })
 }
+
+/**
+ * Thiết bị sửa không được còn ở nơi sửa. Quản lý cho trả lại nguyên trạng thì kỹ thuật viên ghi trả được; phiếu nhận không cho biết
+ * đã được phép chưa nên để backend trả lời
+ */
+export const canTryUnrepairedReturn = (
+  v: VisitLike,
+  receipt: Pick<PickupReceiptView, 'status'>,
+  item: Pick<PickupItemView, 'status' | 'repairOutcome' | 'replacement'>,
+) =>
+  startedRepair(v) &&
+  receipt.status === 'CONFIRMED' &&
+  item.status === 'UNDER_REPAIR' &&
+  item.repairOutcome === 'NOT_REPAIRED' &&
+  !item.replacement
 
 /** Thiết bị đã về (hoặc có thiết bị thay thế) chờ lắp lại trong buổi sửa đang làm */
 export function returnableItems(v: VisitLike, receipts: PickupReceiptView[]) {
@@ -370,6 +403,8 @@ export const failedBody = (d: FailedDraft, evidenceFileId: string): OffSiteOutco
 })
 
 export type ReplacementDraft = {
+  /** Sản phẩm danh mục đã bán cho khách, chỉ khi khách trả tiền thay thiết bị: bảo hành của thiết bị mới theo sản phẩm này */
+  productId?: string
   manufacturer: string
   model: string
   serialNumber: string
@@ -416,6 +451,7 @@ export const replacementBody = (d: ReplacementDraft, evidenceFileId: string): Re
   specifications: d.specifications.trim(),
   reason: d.reason.trim(),
   evidenceFileId,
+  ...(d.productId ? { productId: d.productId } : {}),
 })
 
 /** Việc của quản lý với thiết bị mang đi, theo thứ tự cần làm trước */

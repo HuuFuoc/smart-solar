@@ -5,14 +5,17 @@ import { Combobox } from '@/components/common/ui/combobox'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, Input, Select, Textarea, fieldMessageId } from '@/components/common/ui/field'
 import { QuotationPresentation } from '@/features/after-sales/QuotationPresentation'
-import { formatVnd } from '@/features/after-sales/serviceDisplay'
+import { componentKindLabel, formatVnd } from '@/features/after-sales/serviceDisplay'
 import {
+  CUSTOM_COMPONENT_KINDS,
   REPAIR_QUOTE_CUSTOM_NAME_MAX,
   REPAIR_QUOTE_DESCRIPTION_MAX,
   REPAIR_QUOTE_NOTE_MAX,
   addComponent as addToLine,
   customComponentEstimate,
+  coveredCharges,
   type CustomComponentDraft,
+  type CustomComponentKind,
   latestIssuedQuotation,
   quotableItems,
   repairQuoteBody,
@@ -20,8 +23,10 @@ import {
   type RepairQuoteLine,
 } from '@/features/after-sales/technicianVisitRules'
 import { ErrorLine } from '@/features/installation-projects/formParts'
+import { isServiceProductType } from '@/features/installations/assetForm'
 import { isProductActive } from '@/features/products/productDisplay'
 import { formatQuantity, lineTypeLabel, readQuantity } from '@/features/quotations/quotationDisplay'
+import { remediesText } from '@/features/warranty/warrantyDisplay'
 import { useCatalogPickerQuery } from '@/hooks/useProducts'
 import { useIssueRepairQuotationMutation } from '@/hooks/useTechnicianAfterSales'
 import { detailOf, errorMessage } from '@/services/api/errors'
@@ -37,6 +42,10 @@ import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 // (`initial` điền sẵn từ bản đang chờ khách): backend thay bản đang mở, trừ khi khách đang quét QR hoặc phiếu thu đang chờ duyệt
 
 const productLabel = (p: ProductResponse) => (p.sku ? `${p.name} (${p.sku})` : (p.name ?? ''))
+
+/** Loại tiền backend xếp cho sản phẩm danh mục: dịch vụ vận chuyển, dịch vụ khác là công, còn lại là vật tư */
+const productKind = (type: string | null | undefined) =>
+  type?.trim().toUpperCase() === 'TRANSPORT' ? 'TRANSPORT' : isServiceProductType(type) ? 'LABOR' : 'PARTS'
 
 // Khoá vẽ của dòng tự nhập (không gửi đi)
 let customKey = 0
@@ -79,7 +88,7 @@ export function RepairQuotationDialog({
           .map((c) => ({
             key: nextCustomKey(),
             name: c.name,
-            kind: c.kind === 'LABOR' ? ('LABOR' as const) : ('PARTS' as const),
+            kind: CUSTOM_COMPONENT_KINDS.find((k) => k === c.kind) ?? 'PARTS',
             quantity: String(c.quantity),
             unitPrice: String(c.unitPrice),
           })),
@@ -150,6 +159,16 @@ export function RepairQuotationDialog({
     const next = repairQuoteErrors(ready, note)
     for (const d of ready)
       if (d.pickText.trim() && !next[d.itemId]) next[d.itemId] = 'Chọn sản phẩm trong danh sách hoặc xoá chữ đã gõ.'
+    // Hạng mục bảo hành một phần: không tính phần bảo hành đã chịu
+    ready.forEach((d, index) => {
+      const covered = coveredCharges(items[index]!, [
+        ...d.components.map((c) => productKind(byId.get(c.productId)?.productType)),
+        ...(d.customComponents ?? []).map((c) => c.kind),
+      ])
+      if (covered.length > 0 && !next[d.itemId])
+        next[d.itemId] =
+          `Bảo hành đã chịu ${covered.map(componentKindLabel).join(', ').toLowerCase()}, bỏ các dòng này.`
+    })
     setErrors(next)
     if (Object.keys(next).length > 0) return
     try {
@@ -209,6 +228,12 @@ export function RepairQuotationDialog({
                 <h3 className="text-body font-medium text-fg">{item.description}</h3>
                 {item.diagnosis && <p className="text-meta text-fg-2">{item.diagnosis}</p>}
                 {item.requiredParts && <p className="text-meta text-fg-2">Vật tư cần: {item.requiredParts}</p>}
+                {(item.payableRemedies?.length ?? 0) > 0 && (
+                  <p className="text-meta text-fg-2">
+                    Bảo hành chịu {remediesText(item.coveredRemedies).toLowerCase()}. Chỉ tính tiền:{' '}
+                    {remediesText(item.payableRemedies).toLowerCase()}.
+                  </p>
+                )}
               </div>
               {d.components.length > 0 && (
                 <ul className="divide-y divide-line border-y border-line">
@@ -298,12 +323,13 @@ export function RepairQuotationDialog({
                             id={`${id}-kind`}
                             value={c.kind}
                             disabled={busy}
-                            onChange={(e) =>
-                              setCustom(d, c.key, { kind: e.target.value === 'LABOR' ? 'LABOR' : 'PARTS' })
-                            }
+                            onChange={(e) => setCustom(d, c.key, { kind: e.target.value as CustomComponentKind })}
                           >
-                            <option value="PARTS">Vật tư</option>
-                            <option value="LABOR">Nhân công, dịch vụ</option>
+                            {CUSTOM_COMPONENT_KINDS.map((k) => (
+                              <option key={k} value={k}>
+                                {componentKindLabel(k)}
+                              </option>
+                            ))}
                           </Select>
                         </Field>
                         <Field label="Số lượng" htmlFor={`${id}-qty`}>

@@ -26,13 +26,8 @@ import { fold } from '@/utils/fold'
 type Tab = 'du-an' | 'hop-dong'
 type Sort = 'newest' | 'oldest'
 
-function InstallationProjectsPage({
-  detailPattern,
-  contractPattern,
-}: {
-  detailPattern: string
-  contractPattern: string
-}) {
+function InstallationProjectsPage({ portal }: { portal: 'manage' | 'admin' }) {
+  const detailPattern = ROUTES[portal].installation
   const [params, setParams] = useSearchParams()
   const tab: Tab = params.get('muc') === 'hop-dong' ? 'hop-dong' : 'du-an'
   const rawStatus = params.get('trang-thai')
@@ -139,7 +134,12 @@ function InstallationProjectsPage({
                 rows.length === 0 ? (
                   <EmptyState title="Không có hợp đồng nào chờ tạo dự án" />
                 ) : (
-                  <ReadyContractList rows={rows} detailPattern={detailPattern} contractPattern={contractPattern} />
+                  <ReadyContractList
+                    rows={rows}
+                    detailPattern={detailPattern}
+                    contractPattern={ROUTES[portal].contract}
+                    canCreate={portal === 'admin'}
+                  />
                 )
               }
             </QueryBoundary>
@@ -205,7 +205,11 @@ function InstallationProjectsPage({
                   >
                     {(pageRows) => (
                       <div className="border-t border-line px-4">
-                        <ProjectTable rows={pageRows} detailPattern={detailPattern} />
+                        <ProjectTable
+                          rows={pageRows}
+                          detailPattern={detailPattern}
+                          readinessPattern={ROUTES[portal].installationReadiness}
+                        />
                       </div>
                     )}
                   </PagedList>
@@ -242,11 +246,9 @@ function InstallationProjectsPage({
 }
 
 export function ManageInstallationProjectsPage() {
-  return (
-    <InstallationProjectsPage detailPattern={ROUTES.manage.installation} contractPattern={ROUTES.manage.contract} />
-  )
+  return <InstallationProjectsPage portal="manage" />
 }
 
 export function AdminInstallationProjectsPage() {
-  return <InstallationProjectsPage detailPattern={ROUTES.admin.installation} contractPattern={ROUTES.admin.contract} />
+  return <InstallationProjectsPage portal="admin" />
 }

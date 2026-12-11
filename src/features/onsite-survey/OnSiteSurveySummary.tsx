@@ -7,6 +7,7 @@ import {
   formatCoordinates,
   obstacleKindLabel,
   roofConditionLabel,
+  suitabilityLabel,
 } from '@/features/onsite-survey/onSiteSurveyDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useCatalogPickerQuery } from '@/hooks/useProducts'
@@ -26,6 +27,14 @@ export function OnSiteSurveySummary({ survey }: { survey: OnSiteSurveyView }) {
     { k: 'Bố trí tấm pin', v: d.proposedPanelLayoutNotes },
     { k: 'Ghi chú', v: d.notes },
   ]
+  // Biên bản lập trước khi có các ô này thì không in
+  const assessment = [
+    { k: 'Kết cấu mái', v: d.structuralSuitability ? suitabilityLabel(d.structuralSuitability) : null },
+    { k: 'Hệ thống điện', v: d.electricalSuitability ? suitabilityLabel(d.electricalSuitability) : null },
+    { k: 'Lý do kết luận', v: d.feasibilityReasons },
+    { k: 'Nhận xét kết cấu', v: d.structuralAssessmentNotes },
+    { k: 'Yêu cầu an toàn', v: d.safetyRequirements },
+  ].flatMap((x) => (x.v ? [{ k: x.k, v: x.v }] : []))
   const written = notes.filter((x) => t(x.v) !== '—').map((x) => ({ k: x.k, v: x.v! }))
   const blank = notes.filter((x) => t(x.v) === '—').map((x) => x.k.toLowerCase())
   return (
@@ -58,6 +67,8 @@ export function OnSiteSurveySummary({ survey }: { survey: OnSiteSurveyView }) {
           { k: 'Toạ độ đo', v: formatCoordinates(d.measuredLatitude, d.measuredLongitude) },
         ]}
       />
+
+      {assessment.length > 0 && <Facts column items={assessment} className="[&_dd]:whitespace-pre-line" />}
 
       {/* Ghi chú tự do: chỉ in ô có nội dung, ô bỏ trống gom một dòng thay vì một cột toàn "—" */}
       {written.length > 0 && <Facts column items={written} className="[&_dd]:whitespace-pre-line" />}

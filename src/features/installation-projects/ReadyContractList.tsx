@@ -80,11 +80,14 @@ export function ReadyContractList({
   rows,
   detailPattern,
   contractPattern,
+  canCreate,
 }: {
   rows: PaidContractSource[]
   detailPattern: string
   /** Trang chi tiết hợp đồng (thanh toán, bản ký) của portal đang xem */
   contractPattern: string
+  /** Chỉ quản trị tạo dự án; quản lý chỉ xem */
+  canCreate: boolean
 }) {
   const [picked, setPicked] = useState<PaidContractSource | null>(null)
   return (
@@ -132,9 +135,13 @@ export function ReadyContractList({
                 )}
               </Td>
               <Td className="lg:text-right">
-                <Button icon="add" size="sm" variant="soft" onClick={() => setPicked(c)}>
-                  Tạo dự án
-                </Button>
+                {canCreate ? (
+                  <Button icon="add" size="sm" variant="soft" onClick={() => setPicked(c)}>
+                    Tạo dự án
+                  </Button>
+                ) : (
+                  <span className="text-meta text-fg-3">Chờ quản trị tạo</span>
+                )}
               </Td>
             </Tr>
           ))}

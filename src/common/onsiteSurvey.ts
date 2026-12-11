@@ -45,13 +45,20 @@ export const INSTALLATION_FEASIBILITIES = [
   {
     value: 'FEASIBLE_WITH_CONDITIONS',
     label: 'Lắp được, có điều kiện',
-    hint: 'Có yêu cầu ở trên chưa đạt nhưng xử lý được trước khi lắp: gia cố mái, dời vật cản, bổ sung thiết bị an toàn, nâng cấp tủ điện hay dây dẫn… Ghi rõ yêu cầu nào và việc cần làm ở phần ghi chú.',
+    hint: 'Có yêu cầu ở trên chưa đạt nhưng xử lý được trước khi lắp: gia cố mái, dời vật cản, bổ sung thiết bị an toàn, nâng cấp tủ điện hay dây dẫn… Ghi rõ yêu cầu nào và việc cần làm ở ô lý do.',
   },
   {
     value: 'NOT_FEASIBLE',
     label: 'Không lắp được',
-    hint: 'Có yêu cầu ở trên không đạt và không xử lý được. Ghi rõ yêu cầu nào và lý do ở phần ghi chú.',
+    hint: 'Có yêu cầu ở trên không đạt và không xử lý được. Ghi rõ yêu cầu nào và lý do ở ô bên dưới.',
   },
+] as const
+
+/** Đánh giá riêng kết cấu và điện. Không phù hợp ở mục nào thì không được kết luận "Lắp được" */
+export const SUITABILITIES = [
+  { value: 'SUITABLE', label: 'Phù hợp' },
+  { value: 'SUITABLE_WITH_CONDITIONS', label: 'Phù hợp, có điều kiện' },
+  { value: 'NOT_SUITABLE', label: 'Không phù hợp' },
 ] as const
 
 /** Loại ảnh / tài liệu. Backend bắt ít nhất một ảnh loại ROOF trước khi hoàn thành */

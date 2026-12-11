@@ -16,6 +16,14 @@ import {
   WARRANTY_EXTENSION_REJECTED,
   warrantyExtensionTerm,
 } from '@/features/after-sales/pickupRules'
+import { DiagnosisReview } from '@/features/after-sales/DiagnosisReview'
+import {
+  STRUCTURED_COVERAGES,
+  coverageCheck,
+  diagnosisBlocks,
+  isStructured,
+  suggestedCoverage,
+} from '@/features/after-sales/structuredRules'
 import { formatVnd, pendingItems } from '@/features/after-sales/serviceDisplay'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
@@ -26,8 +34,11 @@ import {
   useRequestEquipmentQuery,
   useReviewDisputeMutation,
 } from '@/hooks/useManagerAfterSales'
+import { useDiagnosisQuery } from '@/hooks/useStructuredAfterSales'
+import { REPAIR_METHODS } from '@/features/warranty/warrantyDisplay'
 import { errorMessage } from '@/services/api/errors'
 import type { ServiceItemView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
+import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesRes'
 
 // Các quyết định của quản lý trên một yêu cầu: ai chịu chi phí từng hạng mục, khiếu nại nghiệm thu, yêu cầu huỷ
 
@@ -49,45 +60,106 @@ const COVERAGE_LABELS: Record<string, string> = {
   CHARGEABLE: 'khách trả tiền',
 }
 
-type Choice = { coverage: string; reason: string }
+type Choice = { coverage: string; reason: string; repairMethod: string }
+
+/** Lựa chọn của hạng mục có mã lỗi: theo kết quả đánh giá, không theo hạn chung của công trình */
+function StructuredOptions({
+  request,
+  diagnosis,
+}: {
+  request: ServiceRequestView
+  diagnosis: ServiceItemDiagnosisView
+}) {
+  return (
+    <>
+      <option value="" disabled>
+        Chưa chốt được
+      </option>
+      {STRUCTURED_COVERAGES.map((coverage) => {
+        const { blocked } = coverageCheck(diagnosis.evaluation, coverage, request)
+        const label = COVERAGE_LABELS[coverage]!
+        return (
+          <option key={coverage} value={coverage} disabled={blocked !== null}>
+            {label[0]!.toUpperCase() + label.slice(1)}
+            {blocked && ` (${blocked})`}
+          </option>
+        )
+      })}
+    </>
+  )
+}
 
 /**
  * Chọn bảo hành lắp đặt / bảo hành sửa chữa / bảo hành của hãng / gói thiên tai / khách trả tiền cho từng hạng mục. Bảo hành chỉ
  * chọn được khi còn hạn lúc khách báo lỗi; gói thiên tai chỉ khi hỗ trợ đã được duyệt (backend tính phần gói trả trên báo giá).
- * Hạng mục khách trả tiền hoặc gói thiên tai hỗ trợ sẽ sang kinh doanh báo giá
+ * Hạng mục khách trả tiền hoặc gói thiên tai hỗ trợ sẽ sang kinh doanh báo giá. Hạng mục có mã lỗi theo đánh giá của backend và phải
+ * chốt cách sửa; hạng mục chưa xác định được lỗi thì để lại, các hạng mục khác vẫn lưu được
  */
 export function CoverageForm({ request }: { request: ServiceRequestView }) {
   const decide = useDecideCoverageMutation()
   const equipment = useRequestEquipmentQuery(request.requestId)
+  const diagnosis = useDiagnosisQuery(request.requestId)
   const items = pendingItems(request)
+  const structuredOf = (item: ServiceItemView) =>
+    diagnosis.data?.find((d) => d.itemId === item.itemId && isStructured(d))
   const factoryUntil = (item: ServiceItemView) => manufacturerWarrantyEnd(item, equipment.data ?? [], request.createdAt)
   const extensions = useProjectWarrantyExtensionsQuery(request.projectId)
   const extensionUntil = (item: ServiceItemView) =>
     warrantyExtensionTerm(item, extensions.data ?? [], request.createdAt)?.endsAt ?? null
   // Thứ tự ưu tiên của backend: bảo hành lắp đặt (miễn phí), rồi gói thiên tai đã duyệt, còn lại khách trả tiền. Bảo hành của
   // hãng cũng miễn phí nên đứng trước gói thiên tai
-  const firstChoice = (item: ServiceItemView) =>
-    request.withinInstallationWarranty
+  const firstChoice = (item: ServiceItemView) => {
+    const structured = structuredOf(item)
+    if (structured) return suggestedCoverage(structured.evaluation, request)
+    return request.withinInstallationWarranty
       ? 'INSTALLATION_WARRANTY'
       : factoryUntil(item)
         ? 'MANUFACTURER_WARRANTY'
         : disasterCoverageAllowed(request)
           ? 'DISASTER_PROTECTION'
           : 'CHARGEABLE'
-  const [choices, setChoices] = useState<Record<string, Choice>>({})
+  }
+  const [choices, setChoices] = useState<Record<string, Partial<Choice>>>({})
   const [confirming, setConfirming] = useState(false)
-  const choiceOf = (item: ServiceItemView) => choices[item.itemId] ?? { coverage: firstChoice(item), reason: '' }
+  const choiceOf = (item: ServiceItemView) => ({
+    coverage: firstChoice(item),
+    reason: '',
+    repairMethod: structuredOf(item)?.repairMethod ?? '',
+    ...choices[item.itemId],
+  })
   const setChoice = (item: ServiceItemView, change: Partial<Choice>) =>
-    setChoices((all) => ({ ...all, [item.itemId]: { ...choiceOf(item), ...change } }))
+    setChoices((all) => ({ ...all, [item.itemId]: { ...all[item.itemId], ...change } }))
+
+  const decidable = items.filter((item) => {
+    const structured = structuredOf(item)
+    return !structured || !diagnosisBlocks(structured)
+  })
+  /** Việc còn thiếu của hạng mục có mã lỗi trước khi lưu */
+  const problemOf = (item: ServiceItemView) => {
+    const structured = structuredOf(item)
+    if (!structured) return null
+    const choice = choiceOf(item)
+    const check = choice.coverage ? coverageCheck(structured.evaluation, choice.coverage, request) : null
+    if (!check || check.blocked) return 'Chưa chốt được chi phí: xác nhận các điều khoản còn thiếu trước.'
+    if (!choice.repairMethod) return 'Chọn cách sửa.'
+    if (check.reasonRequired && !choice.reason.trim())
+      return 'Hợp đồng cũ không ghi điều khoản bảo hành: ghi căn cứ vào ô ghi chú.'
+    return null
+  }
+  const [checked, setChecked] = useState(false)
+  // Quyết định gắn với đúng bản yêu cầu đang đọc lúc bấm lưu
+  const [revision, setRevision] = useState(request.revision)
 
   const submit = () =>
     decide.mutateAsync({
       requestId: request.requestId,
       body: {
-        decisions: items.map((item) => ({
+        expectedRevision: revision,
+        decisions: decidable.map((item) => ({
           itemId: item.itemId,
           coverage: choiceOf(item).coverage,
           reason: choiceOf(item).reason.trim() || null,
+          repairMethod: structuredOf(item) ? choiceOf(item).repairMethod : undefined,
         })),
       },
     })
@@ -101,63 +173,115 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
               <p className="text-body font-medium text-fg">{item.description}</p>
               <p className="text-body text-fg-2">Chẩn đoán: {item.diagnosis}</p>
               {item.requiredParts && <p className="text-body text-fg-2">Vật tư cần: {item.requiredParts}</p>}
+              {structuredOf(item) && (
+                <div className="mt-3">
+                  <DiagnosisReview request={request} diagnosis={structuredOf(item)!} />
+                </div>
+              )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              <Field label="Chi phí" htmlFor={`coverage-${item.itemId}`}>
-                <Select
-                  id={`coverage-${item.itemId}`}
-                  value={choiceOf(item).coverage}
-                  onChange={(e) => setChoice(item, { coverage: e.target.value })}
-                >
-                  <option value="INSTALLATION_WARRANTY" disabled={!request.withinInstallationWarranty}>
-                    Bảo hành lắp đặt{request.withinInstallationWarranty ? '' : ' (hết hạn)'}
-                  </option>
-                  <option value="REPAIR_WARRANTY" disabled={!request.withinRepairWarranty}>
-                    Bảo hành sửa chữa{request.withinRepairWarranty ? '' : ' (không có)'}
-                  </option>
-                  <option value="MANUFACTURER_WARRANTY" disabled={!factoryUntil(item)}>
-                    Bảo hành của hãng
-                    {factoryUntil(item)
-                      ? ` (tới ${formatDateVn(factoryUntil(item))})`
-                      : equipment.isPending
-                        ? ' (đang tải)'
-                        : ' (không có)'}
-                  </option>
-                  <option value="WARRANTY_EXTENSION" disabled={!extensionUntil(item)}>
-                    Gia hạn bảo hành
-                    {extensionUntil(item)
-                      ? ` (tới ${formatDateVn(extensionUntil(item))})`
-                      : extensions.isPending
-                        ? ' (đang tải)'
-                        : extensions.isError
-                          ? ' (không tải được)'
-                          : ' (không có)'}
-                  </option>
-                  <option value="DISASTER_PROTECTION" disabled={!disasterCoverageAllowed(request)}>
-                    Gói bảo vệ thiên tai
-                    {disasterCoverageAllowed(request) ? '' : request.claim ? ' (chưa duyệt hỗ trợ)' : ' (không có)'}
-                  </option>
-                  <option value="CHARGEABLE">Khách trả tiền</option>
-                </Select>
-              </Field>
-              <Field label="Ghi chú" htmlFor={`coverage-reason-${item.itemId}`}>
-                <Input
-                  id={`coverage-reason-${item.itemId}`}
-                  maxLength={1000}
-                  value={choiceOf(item).reason}
-                  onChange={(e) => setChoice(item, { reason: e.target.value })}
-                />
-              </Field>
-            </div>
+            {decidable.includes(item) ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                <Field label="Chi phí" htmlFor={`coverage-${item.itemId}`}>
+                  <Select
+                    id={`coverage-${item.itemId}`}
+                    value={choiceOf(item).coverage}
+                    onChange={(e) => setChoice(item, { coverage: e.target.value })}
+                  >
+                    {structuredOf(item) ? (
+                      <StructuredOptions request={request} diagnosis={structuredOf(item)!} />
+                    ) : (
+                      <>
+                        <option value="INSTALLATION_WARRANTY" disabled={!request.withinInstallationWarranty}>
+                          Bảo hành lắp đặt{request.withinInstallationWarranty ? '' : ' (hết hạn)'}
+                        </option>
+                        <option value="REPAIR_WARRANTY" disabled={!request.withinRepairWarranty}>
+                          Bảo hành sửa chữa{request.withinRepairWarranty ? '' : ' (không có)'}
+                        </option>
+                        <option value="MANUFACTURER_WARRANTY" disabled={!factoryUntil(item)}>
+                          Bảo hành của hãng
+                          {factoryUntil(item)
+                            ? ` (tới ${formatDateVn(factoryUntil(item))})`
+                            : equipment.isPending
+                              ? ' (đang tải)'
+                              : ' (không có)'}
+                        </option>
+                        <option value="WARRANTY_EXTENSION" disabled={!extensionUntil(item)}>
+                          Gia hạn bảo hành
+                          {extensionUntil(item)
+                            ? ` (tới ${formatDateVn(extensionUntil(item))})`
+                            : extensions.isPending
+                              ? ' (đang tải)'
+                              : extensions.isError
+                                ? ' (không tải được)'
+                                : ' (không có)'}
+                        </option>
+                        <option value="DISASTER_PROTECTION" disabled={!disasterCoverageAllowed(request)}>
+                          Gói bảo vệ thiên tai
+                          {disasterCoverageAllowed(request)
+                            ? ''
+                            : request.claim
+                              ? ' (chưa duyệt hỗ trợ)'
+                              : ' (không có)'}
+                        </option>
+                        <option value="CHARGEABLE">Khách trả tiền</option>
+                      </>
+                    )}
+                  </Select>
+                </Field>
+                {structuredOf(item) && (
+                  <Field label="Cách sửa" htmlFor={`method-${item.itemId}`}>
+                    <Select
+                      id={`method-${item.itemId}`}
+                      value={choiceOf(item).repairMethod}
+                      onChange={(e) => setChoice(item, { repairMethod: e.target.value })}
+                    >
+                      <option value="">Chọn cách sửa</option>
+                      {REPAIR_METHODS.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
+                <Field label="Ghi chú" htmlFor={`coverage-reason-${item.itemId}`}>
+                  <Input
+                    id={`coverage-reason-${item.itemId}`}
+                    maxLength={1000}
+                    value={choiceOf(item).reason}
+                    onChange={(e) => setChoice(item, { reason: e.target.value })}
+                  />
+                </Field>
+                {checked && problemOf(item) && (
+                  <p role="alert" className="text-meta text-danger sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                    {problemOf(item)}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-body text-fg-2">Chờ kỹ thuật viên xác định lỗi rồi mới chốt chi phí.</p>
+            )}
           </li>
         ))}
       </ul>
+      {diagnosis.isError && <ErrorNotice message={errorMessage(diagnosis.error)} />}
       <FormActions>
         <Button
           icon="save"
           variant="primary"
-          disabled={decide.isPending || equipment.isPending || extensions.isPending}
-          onClick={() => setConfirming(true)}
+          disabled={
+            decide.isPending ||
+            equipment.isPending ||
+            extensions.isPending ||
+            !diagnosis.isSuccess ||
+            decidable.length === 0
+          }
+          onClick={() => {
+            setChecked(true)
+            if (decidable.some(problemOf)) return
+            setRevision(request.revision)
+            setConfirming(true)
+          }}
         >
           Lưu quyết định
         </Button>
@@ -177,7 +301,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
           onClose={() => setConfirming(false)}
         >
           <ul className="list-disc space-y-1 pl-5">
-            {items.map((item) => (
+            {decidable.map((item) => (
               <li key={item.itemId}>
                 {item.description}: {COVERAGE_LABELS[choiceOf(item).coverage]}
               </li>

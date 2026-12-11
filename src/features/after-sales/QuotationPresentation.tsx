@@ -93,7 +93,7 @@ export function QuotationPresentation({
           <li key={line.itemId ?? index} className="space-y-1 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-body font-medium text-fg">{line.description}</p>
-              <span className="tnum text-body text-fg">{formatVnd(line.partsAmount + line.laborAmount)}</span>
+              <span className="tnum text-body text-fg">{formatVnd(line.partsAmount + line.laborAmount + (line.transportAmount ?? 0))}</span>
             </div>
             {(line.components ?? []).map((c, i) => (
               <div key={componentKey(c, i)} className="flex flex-wrap items-baseline justify-between gap-x-3 text-meta">
@@ -115,6 +115,9 @@ export function QuotationPresentation({
         items={[
           { k: 'Vật tư', v: <span className="tnum">{formatVnd(q.partsAmount)}</span> },
           { k: 'Nhân công, dịch vụ', v: <span className="tnum">{formatVnd(q.laborAmount)}</span> },
+          ...((q.transportAmount ?? 0) > 0
+            ? [{ k: 'Vận chuyển', v: <span className="tnum">{formatVnd(q.transportAmount ?? 0)}</span> }]
+            : []),
           { k: 'Tổng cộng', v: <span className="tnum">{formatVnd(q.totalAmount)}</span> },
           ...(q.disasterSupportAmount > 0
             ? [{ k: 'Gói bảo vệ thiên tai hỗ trợ', v: <span className="tnum">-{formatVnd(q.disasterSupportAmount)}</span> }]

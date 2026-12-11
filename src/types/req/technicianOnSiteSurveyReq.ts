@@ -65,6 +65,11 @@ export type OnSiteSurveyRequest = {
   notes?: string | null
   obstacles?: OnSiteSurveyObstacleRequest[] | null
   billOfMaterials?: BillOfMaterialsRequest
+  structuralSuitability?: string | null
+  structuralAssessmentNotes?: string | null
+  electricalSuitability?: string | null
+  safetyRequirements?: string | null
+  feasibilityReasons?: string | null
 }
 
 export type OnSiteSurveyRevisionRequest = {

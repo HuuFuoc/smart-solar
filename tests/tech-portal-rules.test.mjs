@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
+  applicableFaults,
   canAddSupplementary,
   canContinueRepair,
   canFinishOnSite,
@@ -11,6 +12,7 @@ import {
   canReportWork,
   continueRepairBody,
   continueRepairErrors,
+  correctionBody,
   emptyItemDraft,
   finishBody,
   inspectionBody,
@@ -48,7 +50,20 @@ const visit = (over = {}) => ({
   ...over,
 })
 const item = (coverage, status, over = {}) => ({ itemId: `${coverage}-${status}`, coverage, status, ...over })
-const fault = { assetId: '', description: 'Quạt inverter kêu', diagnosis: 'Bạc đạn mòn', requiredParts: '' }
+const fault = {
+  ...emptyItemDraft(),
+  description: 'Quạt inverter kêu',
+  diagnosis: 'Bạc đạn mòn',
+  faultCode: 'INV_FAN_FAILURE',
+}
+// Phần có mã lỗi của một hạng mục gửi đi
+const faultSent = {
+  faultCode: 'INV_FAN_FAILURE',
+  unresolved: false,
+  observedCondition: null,
+  cause: null,
+  repairMethod: null,
+}
 
 describe('báo cáo kiểm tra và stayOnSite', () => {
   test('có hạng mục và chọn ở lại thì gửi stayOnSite: true, assetId trống thành null', () => {
@@ -56,7 +71,15 @@ describe('báo cáo kiểm tra và stayOnSite', () => {
     assert.deepEqual(body, {
       report: 'Kiểm tra inverter',
       noFaultFound: false,
-      items: [{ assetId: null, description: 'Quạt inverter kêu', diagnosis: 'Bạc đạn mòn', requiredParts: null }],
+      items: [
+        {
+          assetId: null,
+          description: 'Quạt inverter kêu',
+          diagnosis: 'Bạc đạn mòn',
+          requiredParts: null,
+          ...faultSent,
+        },
+      ],
       stayOnSite: true,
     })
   })
@@ -173,7 +196,29 @@ describe('hạng mục phát sinh', () => {
       description: 'Quạt inverter kêu',
       diagnosis: 'Bạc đạn mòn',
       requiredParts: '1 bạc đạn',
+      ...faultSent,
     })
+  })
+  test('mã lỗi bắt buộc; lỗi ngoài danh mục thì bỏ mã và bắt ghi hiện trạng', () => {
+    assert.match(supplementaryErrors({ ...fault, faultCode: '' }).faultCode, /Chọn mã lỗi/)
+    const unlisted = { ...fault, unresolved: true }
+    assert.match(supplementaryErrors(unlisted).observedCondition, /hiện trạng/)
+    const body = supplementaryBody({ ...unlisted, observedCondition: ' Có mùi khét ' })
+    assert.equal(body.faultCode, null)
+    assert.equal(body.unresolved, true)
+    assert.equal(body.observedCondition, 'Có mùi khét')
+  })
+  test('sửa chẩn đoán: hiện trạng trống gửi chuỗi rỗng để xoá, cách sửa trống gửi null để giữ', () => {
+    const body = correctionBody(fault, ' Bạc đạn kẹt ')
+    assert.equal(body.observedCondition, '')
+    assert.equal(body.repairMethod, null)
+    assert.equal(body.diagnosis, 'Bạc đạn kẹt')
+  })
+  test('mã lỗi theo thiết bị đã chọn; lỗi thi công dùng được cho mọi thiết bị', () => {
+    const faults = [{ appliesTo: ['PANEL'] }, { appliesTo: ['PANEL', 'INVERTER'] }, { appliesTo: ['INSTALLATION'] }]
+    assert.deepEqual(applicableFaults(faults, ['PANEL']), faults)
+    assert.deepEqual(applicableFaults(faults, ['PANEL', 'INVERTER']), faults.slice(1))
+    assert.deepEqual(applicableFaults(faults, []), [faults[2]])
   })
 })
 

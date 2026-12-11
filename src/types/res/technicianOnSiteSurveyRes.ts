@@ -26,6 +26,13 @@ export type OnSiteSurveyData = {
   obstacles: OnSiteSurveyObstacleView[] | null
   /** Thiết bị và dịch vụ kỹ thuật viên chốt; null khi chưa ghi. Báo giá tự lập đọc bảng này */
   billOfMaterials: OnSiteSurveyBillOfMaterials | null
+  // Đánh giá kỹ thuật để quản lý duyệt hợp đồng (backend a36a92c); biên bản cũ thì null
+  /** SUITABLE | SUITABLE_WITH_CONDITIONS | NOT_SUITABLE */
+  structuralSuitability: string | null
+  structuralAssessmentNotes: string | null
+  electricalSuitability: string | null
+  safetyRequirements: string | null
+  feasibilityReasons: string | null
 }
 
 /** BillOfMaterialsInput: chỉ mã sản phẩm + số lượng theo đơn vị của sản phẩm, không có giá */

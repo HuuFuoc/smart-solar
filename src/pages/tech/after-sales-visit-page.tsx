@@ -37,6 +37,7 @@ import { CompletionConfirmation, ServiceQuotationsOnSite } from '@/features/afte
 import { InspectionReportForm, WorkReportForm } from '@/features/after-sales/VisitReportForms'
 import { OnSiteWaitPanel } from '@/features/after-sales/OnSiteWaitPanel'
 import { SupplementaryItemDialog } from '@/features/after-sales/SupplementaryItemDialog'
+import { VisitWarrantyPanel } from '@/features/after-sales/VisitWarrantyPanel'
 import { DeviceCheckPanel } from '@/features/after-sales/DeviceCheckPanel'
 import { TechPickupPanel } from '@/features/after-sales/TechPickupPanel'
 import { offSiteItemIds, onSite, pickupAwaitingCustomer, returnableItems } from '@/features/after-sales/pickupRules'
@@ -306,6 +307,12 @@ export function TechAfterSalesVisitPage() {
                   {onSite(v) && (
                     <div className="sv-card">
                       <DeviceCheckPanel visit={v} />
+                    </div>
+                  )}
+
+                  {isAccepted(v) && (
+                    <div className="sv-card empty:hidden">
+                      <VisitWarrantyPanel visit={v} />
                     </div>
                   )}
 

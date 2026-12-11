@@ -13,6 +13,7 @@ import {
   visitStatusMeta,
 } from '@/features/after-sales/serviceDisplay'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
+import { remediesText } from '@/features/warranty/warrantyDisplay'
 import { formatQuantity } from '@/features/quotations/quotationDisplay'
 import { formatAppointment, formatMoment } from '@/features/scheduling/schedulingDisplay'
 import type {
@@ -78,6 +79,11 @@ export function ServiceItemList({ items, assets = [] }: { items: ServiceItemView
               Chi phí: {coverageLabel(item.coverage)}
               {item.coverageReason && ` (${item.coverageReason})`}
             </p>
+            {(item.payableRemedies?.length ?? 0) > 0 && (
+              <p className="text-body text-fg-2">
+                Bảo hành chịu: {remediesText(item.coveredRemedies)}. Khách trả: {remediesText(item.payableRemedies)}
+              </p>
+            )}
             {item.workResult && <p className="text-body text-fg">Kết quả: {item.workResult}</p>}
             {item.partsUsed && <p className="text-body text-fg-2">Vật tư đã dùng: {item.partsUsed}</p>}
           </li>
@@ -127,6 +133,7 @@ export function ServiceVisitList({ visits }: { visits: ServiceVisitView[] }) {
 /** Các dòng của một báo giá và tổng tiền */
 export function QuotationDetail({ quotation }: { quotation: ServiceQuotationView }) {
   const status = quotationStatusMeta(quotation.status)
+  const transport = (quotation.transportAmount ?? 0) > 0
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -144,6 +151,7 @@ export function QuotationDetail({ quotation }: { quotation: ServiceQuotationView
             <Th>Hạng mục</Th>
             <Th className="text-right">Vật tư</Th>
             <Th className="text-right">Công</Th>
+            {transport && <Th className="text-right">Vận chuyển</Th>}
             <Th className="text-right">Cộng</Th>
           </tr>
         </thead>
@@ -171,8 +179,13 @@ export function QuotationDetail({ quotation }: { quotation: ServiceQuotationView
               <Td label="Công" className="tnum lg:text-right">
                 {formatVnd(line.laborAmount)}
               </Td>
+              {transport && (
+                <Td label="Vận chuyển" className="tnum lg:text-right">
+                  {formatVnd(line.transportAmount ?? 0)}
+                </Td>
+              )}
               <Td label="Cộng" className="tnum font-medium text-fg lg:text-right">
-                {formatVnd(line.partsAmount + line.laborAmount)}
+                {formatVnd(line.partsAmount + line.laborAmount + (line.transportAmount ?? 0))}
               </Td>
             </Tr>
           ))}

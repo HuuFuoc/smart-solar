@@ -2,11 +2,13 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { DateField, Field, Input, Textarea } from '@/components/common/ui/field'
+import { DateField, Field, Input, Select, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { PhotoPick } from '@/features/after-sales/PhotoPick'
 import { PickupReceiptList } from '@/features/after-sales/PickupReceiptList'
+import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
+import { failedPickupActions, pickupResolution, replacementEntitled } from '@/features/after-sales/structuredRules'
 import {
   canApproveReplacement,
   canRecordOutcome,
@@ -34,16 +36,27 @@ import {
   useRecordRepairedMutation,
   useUpdatePickupTrackingMutation,
 } from '@/hooks/useManagerAfterSales'
+import { useCatalogPickerQuery } from '@/hooks/useProducts'
+import {
+  useChargeableReplacementMutation,
+  useDiagnosisQuery,
+  useUnrepairedReturnMutation,
+} from '@/hooks/useStructuredAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
-// Quản lý / quản trị theo dõi thiết bị mang đi sửa: số theo dõi của hãng, đã sửa xong, không sửa được (tự chuyển sang thay
-// thiết bị), duyệt thiết bị thay thế. Kỹ thuật viên lắp lại ở buổi sửa quản lý xếp sau khi thiết bị về
+// Thiết bị mang đi sửa. Quản trị ghi số theo dõi của hãng; quản lý ghi đã sửa xong, không sửa được, duyệt thiết bị thay thế. Sửa không
+// được mà bảo hành không gồm đổi thiết bị thì quản lý đề xuất thay có tính tiền, hoặc cho trả lại nguyên trạng khi khách không thay.
+// Kỹ thuật viên lắp lại ở buổi sửa xếp sau khi thiết bị về
 
 type Dialog =
   | { kind: 'tracking'; receipt: PickupReceiptView }
-  | { kind: 'repaired' | 'failed' | 'replacement'; receipt: PickupReceiptView; item: PickupItemView }
+  | {
+      kind: 'repaired' | 'failed' | 'replacement' | 'purchased' | 'propose' | 'return'
+      receipt: PickupReceiptView
+      item: PickupItemView
+    }
 
 function FormDialog({
   title,
@@ -244,7 +257,17 @@ function FailedDialog({ item, onClose }: { item: PickupItemView; onClose: () => 
   )
 }
 
-function ReplacementDialog({ item, onClose }: { item: PickupItemView; onClose: () => void }) {
+function ReplacementDialog({
+  item,
+  purchased = false,
+  onClose,
+}: {
+  item: PickupItemView
+  /** Khách đã trả tiền thay thiết bị */
+  purchased?: boolean
+  onClose: () => void
+}) {
+  const catalog = useCatalogPickerQuery()
   const save = useApproveReplacementMutation()
   const { error, run } = useRun(onClose)
   const [draft, setDraft] = useState<ReplacementDraft>({
@@ -286,6 +309,36 @@ function ReplacementDialog({ item, onClose }: { item: PickupItemView; onClose: (
       onSubmit={submit}
       onClose={onClose}
     >
+      {purchased && (
+        <Field
+          label="Sản phẩm đã bán"
+          htmlFor="replacement-product"
+          optional
+          hint="Không chọn thì thiết bị mới không có bảo hành của hãng."
+          className="sm:col-span-2"
+        >
+          <Select
+            id="replacement-product"
+            value={draft.productId ?? ''}
+            onChange={(e) => {
+              const product = catalog.data?.items?.find((p) => p.id === e.target.value)
+              set({
+                productId: e.target.value,
+                ...(product?.brand ? { manufacturer: product.brand } : {}),
+                ...(product?.model ? { model: product.model } : {}),
+              })
+            }}
+          >
+            <option value="">{catalog.isPending ? 'Đang tải danh mục…' : 'Không chọn'}</option>
+            {(catalog.data?.items ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.sku ? ` (${p.sku})` : ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       {text('manufacturer', 'Hãng', REPLACEMENT_NAME_MAX)}
       {text('model', 'Model', REPLACEMENT_NAME_MAX)}
       {text('serialNumber', 'Serial', SERIAL_MAX)}
@@ -322,8 +375,20 @@ function ReplacementDialog({ item, onClose }: { item: PickupItemView; onClose: (
   )
 }
 
-export function ManagerPickupPanel({ request }: { request: ServiceRequestView }) {
+export function ManagerPickupPanel({ request, role }: { request: ServiceRequestView; role: 'manager' | 'admin' }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const diagnosis = useDiagnosisQuery(request.requestId)
+  const propose = useChargeableReplacementMutation(request.requestId)
+  const giveBack = useUnrepairedReturnMutation(request.requestId)
+  const manager = role === 'manager'
+  const factsOf = (r: PickupReceiptView, item: PickupItemView) => {
+    const resolution = pickupResolution(request.history, r, item)
+    const entitled = replacementEntitled(
+      item.coverage,
+      diagnosis.data?.find((d) => d.itemId === item.serviceItemId),
+    )
+    return { resolution, entitled, actions: failedPickupActions(r, item, resolution, entitled, request.items) }
+  }
   const receipts = request.equipmentPickups ?? []
   if (receipts.length === 0) return null
   const close = () => setDialog(null)
@@ -334,6 +399,7 @@ export function ManagerPickupPanel({ request }: { request: ServiceRequestView })
         <PickupReceiptList
           receipts={receipts}
           receiptActions={(r) =>
+            !manager &&
             canTrack(r) && (
               <Button
                 icon="edit_note"
@@ -345,55 +411,125 @@ export function ManagerPickupPanel({ request }: { request: ServiceRequestView })
               </Button>
             )
           }
-          itemActions={(r, item) => (
-            <>
-              {(canRecordOutcome(r, item) || canApproveReplacement(r, item)) && (
-                <div className="flex flex-wrap gap-3 pt-2">
-                  {canRecordOutcome(r, item) && (
-                    <>
+          itemActions={(r, item) => {
+            const { resolution, entitled, actions } = factsOf(r, item)
+            const covered = entitled && canApproveReplacement(r, item)
+            return (
+              <>
+                {manager && (canRecordOutcome(r, item) || covered || Object.values(actions).some(Boolean)) && (
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    {canRecordOutcome(r, item) && (
+                      <>
+                        <Button
+                          icon="check"
+                          size="sm"
+                          variant="primary"
+                          onClick={() => setDialog({ kind: 'repaired', receipt: r, item })}
+                        >
+                          Đã sửa xong
+                        </Button>
+                        <Button
+                          icon="report"
+                          size="sm"
+                          variant="danger"
+                          onClick={() => setDialog({ kind: 'failed', receipt: r, item })}
+                        >
+                          Không sửa được
+                        </Button>
+                      </>
+                    )}
+                    {(covered || actions.purchasedReplacement) && (
                       <Button
-                        icon="check"
+                        icon="published_with_changes"
+                        size="sm"
+                        variant="info"
+                        onClick={() => setDialog({ kind: covered ? 'replacement' : 'purchased', receipt: r, item })}
+                      >
+                        Duyệt thiết bị thay thế
+                      </Button>
+                    )}
+                    {actions.propose && (
+                      <Button
+                        icon="request_quote"
                         size="sm"
                         variant="primary"
-                        onClick={() => setDialog({ kind: 'repaired', receipt: r, item })}
+                        onClick={() => setDialog({ kind: 'propose', receipt: r, item })}
                       >
-                        Đã sửa xong
+                        Đề xuất thay có tính tiền
                       </Button>
+                    )}
+                    {actions.returnUnrepaired && (
                       <Button
-                        icon="report"
+                        icon="undo"
                         size="sm"
-                        variant="danger"
-                        onClick={() => setDialog({ kind: 'failed', receipt: r, item })}
+                        variant="warn"
+                        onClick={() => setDialog({ kind: 'return', receipt: r, item })}
                       >
-                        Không sửa được
+                        Cho trả lại nguyên trạng
                       </Button>
-                    </>
+                    )}
+                  </div>
+                )}
+                {item.status === 'UNDER_REPAIR' && resolution.returnAuthorized && (
+                  <Notice tone="info">Đã cho trả lại nguyên trạng. Xếp buổi sửa để kỹ thuật viên trả thiết bị.</Notice>
+                )}
+                {item.status === 'UNDER_REPAIR' &&
+                  resolution.replacementItemId &&
+                  !resolution.returnAuthorized &&
+                  !item.replacement &&
+                  !actions.purchasedReplacement && (
+                    <Notice tone="info">
+                      Đã đề xuất thay có tính tiền. Khách đồng ý và trả tiền xong mới ghi được thiết bị thay thế.
+                    </Notice>
                   )}
-                  {canApproveReplacement(r, item) && (
-                    <Button
-                      icon="published_with_changes"
-                      size="sm"
-                      variant="info"
-                      onClick={() => setDialog({ kind: 'replacement', receipt: r, item })}
-                    >
-                      Duyệt thiết bị thay thế
-                    </Button>
-                  )}
-                </div>
-              )}
-              {item.replacementBlocker === 'FINANCIAL_ELIGIBILITY_UNRESOLVED' && (
-                <Notice tone="warn">
-                  Hạng mục không thuộc bảo hành: chưa có quy định ai trả thiết bị thay thế, xử lý ngoài hệ thống.
-                </Notice>
-              )}
-            </>
-          )}
+                {resolution.financial && (
+                  <p className="text-body text-fg-2">
+                    Hoàn tiền:{' '}
+                    {resolution.financial === 'REVIEW'
+                      ? 'chờ kinh doanh hoặc quản trị xét số tiền'
+                      : resolution.financial === 'REFUND_DUE'
+                        ? 'đã lập khoản hoàn cho khách'
+                        : 'không phải hoàn'}
+                  </p>
+                )}
+              </>
+            )
+          }}
         />
       </PanelBody>
       {dialog?.kind === 'tracking' && <TrackingDialog receipt={dialog.receipt} onClose={close} />}
       {dialog?.kind === 'repaired' && <RepairedDialog item={dialog.item} receipt={dialog.receipt} onClose={close} />}
       {dialog?.kind === 'failed' && <FailedDialog item={dialog.item} onClose={close} />}
-      {dialog?.kind === 'replacement' && <ReplacementDialog item={dialog.item} onClose={close} />}
+      {(dialog?.kind === 'replacement' || dialog?.kind === 'purchased') && (
+        <ReplacementDialog item={dialog.item} purchased={dialog.kind === 'purchased'} onClose={close} />
+      )}
+      <ReasonDialog
+        open={dialog?.kind === 'propose'}
+        title="Đề xuất thay thiết bị có tính tiền?"
+        description="Thêm một hạng mục thay thiết bị vào yêu cầu. Khách nhận báo giá, đồng ý và trả tiền xong mới thay."
+        submitLabel="Đề xuất"
+        icon="request_quote"
+        onSubmit={async (reason) => {
+          if (dialog?.kind !== 'propose') return
+          await propose.mutateAsync({ pickupItemId: dialog.item.pickupItemId, reason })
+          toast.success('Đã đề xuất thay thiết bị. Chốt chi phí của hạng mục mới ở khối Xét bảo hành.')
+        }}
+        onClose={close}
+      />
+      <ReasonDialog
+        open={dialog?.kind === 'return'}
+        title="Cho trả lại nguyên trạng?"
+        description="Dùng khi khách không đồng ý thay. Thiết bị về công trình mà chưa sửa được; đề xuất thay đang chờ khách cũng đóng."
+        submitLabel="Cho trả lại"
+        icon="undo"
+        variant="warn"
+        onSubmit={async (reason) => {
+          if (dialog?.kind !== 'return') return
+          await giveBack.mutateAsync({ pickupItemId: dialog.item.pickupItemId, reason })
+          toast.success('Đã cho trả lại thiết bị nguyên trạng')
+        }}
+        onClose={close}
+      />
     </Panel>
   )
 }

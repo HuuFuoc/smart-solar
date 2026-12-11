@@ -360,6 +360,9 @@ export type ServiceItemView = {
   quotationId: string | null
   workResult: string | null
   partsUsed: string | null
+  /** Phần sửa bảo hành chịu / khách trả (REPAIR | REPLACEMENT | PARTS | LABOR | TRANSPORT); null khi hạng mục không có mã lỗi */
+  coveredRemedies?: string[] | null
+  payableRemedies?: string[] | null
 }
 
 /** Một buổi hẹn. `purpose`: INSPECTION | REPAIR | MAINTENANCE | REWORK */
@@ -387,7 +390,7 @@ export type ServiceVisitView = {
 }
 
 /** Một dòng báo giá (backend lưu dạng JSON) */
-/** Sản phẩm danh mục của một dòng báo giá kỹ thuật viên lập (bản chụp lúc gửi, backend 8f70cb2). `kind`: PARTS | LABOR */
+/** Sản phẩm danh mục của một dòng báo giá kỹ thuật viên lập (bản chụp lúc gửi, backend 8f70cb2). `kind`: PARTS | LABOR | TRANSPORT */
 export type ServiceQuotationComponent = {
   /** null với dòng kỹ thuật viên tự nhập (`source` CUSTOM, backend 5c63168) */
   productId: string | null
@@ -409,6 +412,10 @@ export type ServiceQuotationLine = {
   description: string
   partsAmount: number
   laborAmount: number
+  /** Backend a36a92c; báo giá cũ không có */
+  transportAmount?: number | null
+  coveredRemedies?: string[] | null
+  chargeableRemedies?: string[] | null
   /** Chỉ có ở báo giá kỹ thuật viên lập */
   components?: ServiceQuotationComponent[]
 }
@@ -422,6 +429,8 @@ export type ServiceQuotationView = {
   lines: ServiceQuotationLine[]
   partsAmount: number
   laborAmount: number
+  /** Backend a36a92c; báo giá cũ không có */
+  transportAmount?: number | null
   totalAmount: number
   disasterSupportAmount: number
   /** Số tiền khách trả sau khi trừ hỗ trợ thiên tai */

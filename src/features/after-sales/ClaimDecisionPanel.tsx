@@ -120,7 +120,8 @@ function DecisionForm({ request }: { request: ServiceRequestView }) {
   )
 }
 
-export function ClaimDecisionPanel({ request }: { request: ServiceRequestView }) {
+/** `canDecide`: chỉ quản lý duyệt; quản trị xem */
+export function ClaimDecisionPanel({ request, canDecide }: { request: ServiceRequestView; canDecide: boolean }) {
   const claim = request.claim
   if (!claim) return null
   const status = claimStatusMeta(claim.status)
@@ -146,7 +147,7 @@ export function ClaimDecisionPanel({ request }: { request: ServiceRequestView })
             {claim.canRequestReconsideration ? 'Khách còn được xin xét lại một lần.' : 'Khách đã dùng lần xin xét lại.'}
           </p>
         )}
-        {canDecideClaim(request) && <DecisionForm request={request} />}
+        {canDecide && canDecideClaim(request) && <DecisionForm request={request} />}
       </PanelBody>
     </Panel>
   )

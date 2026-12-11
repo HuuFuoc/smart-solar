@@ -36,6 +36,11 @@ export type DiagnosedItemRequest = {
   description?: string | null
   diagnosis?: string | null
   requiredParts?: string | null
+  faultCode?: string | null
+  unresolved?: boolean
+  observedCondition?: string | null
+  cause?: string | null
+  repairMethod?: string | null
 }
 
 export type FinishOnSiteRequest = {
@@ -76,6 +81,8 @@ export type ReplacementRequest = {
   model?: string | null
   serialNumber?: string | null
   specifications?: string | null
+  /** Format: uuid */
+  productId?: string | null
 }
 
 export type ReturnVerificationRequest = {
