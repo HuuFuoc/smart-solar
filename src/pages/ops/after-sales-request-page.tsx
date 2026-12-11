@@ -18,6 +18,7 @@ import {
   useOpenTasksQuery,
   useSalesServiceRequestQuery,
 } from '@/hooks/useSalesAfterSales'
+import { useRequestEquipmentQuery } from '@/hooks/useManagerAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { SalesTaskView } from '@/types/res/salesAfterSalesRes'
@@ -48,6 +49,8 @@ function nextStep(
 export function OpsAfterSalesRequestPage() {
   const { id } = useParams()
   const query = useSalesServiceRequestQuery(id)
+  // Thiết bị của công trình (kinh doanh xem được), để in thiết bị hỏng và thiết bị thay của từng hạng mục
+  const equipment = useRequestEquipmentQuery(id)
   const myTasks = useMyTasksQuery()
   const openTasks = useOpenTasksQuery()
   const claim = useClaimTaskMutation()
@@ -148,7 +151,7 @@ export function OpsAfterSalesRequestPage() {
                 <Panel>
                   <PanelHeader title="Kết quả kiểm tra" description={`${r.items.length} hạng mục`} />
                   <PanelBody>
-                    <ServiceItemList items={r.items} />
+                    <ServiceItemList items={r.items} assets={equipment.data} />
                   </PanelBody>
                 </Panel>
               )}

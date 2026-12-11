@@ -57,6 +57,7 @@ import {
   useConfirmAppointmentMutation,
   useMyServiceRequestQuery,
   useRescheduleRequestMutation,
+  useWarrantyQuery,
 } from '@/hooks/useCustomerServiceRequests'
 import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
@@ -395,6 +396,8 @@ function MaintenanceFindingPanel({ request: r, onReport }: { request: ServiceReq
 export function CustomerAfterSalesRequestPage() {
   const { id } = useParams()
   const query = useMyServiceRequestQuery(id)
+  // Thiết bị của công trình (kể cả thiết bị đã thay), để in thiết bị hỏng và thiết bị thay của từng hạng mục
+  const warranty = useWarrantyQuery(query.data?.projectId)
   const cancel = useCancelRequestMutation()
   const completion = useCompletionMutation()
   const reschedule = useRescheduleRequestMutation()
@@ -450,7 +453,7 @@ export function CustomerAfterSalesRequestPage() {
                 <Panel>
                   <PanelHeader title="Kết quả kiểm tra" description={`${r.items.length} hạng mục`} />
                   <PanelBody>
-                    <ServiceItemList items={r.items} />
+                    <ServiceItemList items={r.items} assets={warranty.data?.assets} />
                   </PanelBody>
                 </Panel>
               )}

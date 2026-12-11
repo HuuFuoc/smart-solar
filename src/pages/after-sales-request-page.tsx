@@ -34,7 +34,7 @@ import {
 } from '@/features/after-sales/serviceDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatAppointment, formatMoment } from '@/features/scheduling/schedulingDisplay'
-import { useServiceRequestQuery } from '@/hooks/useManagerAfterSales'
+import { useRequestEquipmentQuery, useServiceRequestQuery } from '@/hooks/useManagerAfterSales'
 import { useInstallationProjectQuery } from '@/hooks/useManagerInstallations'
 import { ROUTES, withId } from '@/routes/paths'
 import { getEvidenceUrl } from '@/services/managerAfterSalesService'
@@ -209,6 +209,8 @@ function AfterSalesRequestPage({
 }) {
   const { id } = useParams()
   const query = useServiceRequestQuery(id)
+  // Mọi thiết bị của công trình, gồm cả thiết bị đã bị thay và thiết bị mới thay nó: để in thiết bị hỏng và thiết bị thay của hạng mục
+  const equipment = useRequestEquipmentQuery(id)
   // Khu vực của công trình để biết kỹ thuật viên nào cùng khu vực
   const project = useInstallationProjectQuery(query.data?.projectId)
   const getUrl = useCallback((evidenceId: string) => getEvidenceUrl(id ?? '', evidenceId), [id])
@@ -302,7 +304,7 @@ function AfterSalesRequestPage({
                       description={`${r.items.length} hạng mục`}
                     />
                     <PanelBody>
-                      <ServiceItemList items={r.items} assets={project.data?.assets} />
+                      <ServiceItemList items={r.items} assets={equipment.data ?? project.data?.assets} />
                     </PanelBody>
                   </Panel>
                 </div>
