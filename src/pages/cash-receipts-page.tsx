@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { toast } from 'sonner'
 import { ButtonLink } from '@/components/common/ui/button'
 import { FilterChips } from '@/components/common/ui/chips'
 import { PageHeader } from '@/components/common/ui/page-header'
@@ -10,7 +8,6 @@ import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { CashReceiptStatusBadge } from '@/features/cash-receipts/CashReceiptStatusBadge'
 import { readErrorText } from '@/features/cash-receipts/cashReceiptDisplay'
 import { receiptDetailPath, type ReceiptPortal } from '@/features/cash-receipts/cashReceiptRoutes'
-import { canWriteCash } from '@/features/contracts/contractRules'
 import {
   readQueueFilter,
   RECEIPT_QUEUE_FILTERS,
@@ -19,19 +16,19 @@ import {
 } from '@/features/cash-receipts/cashReceiptRules'
 import { formatVnd } from '@/features/payment-plan/paymentPlanDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
-import { useCashReceiptQueueQuery, usePendingCashReceiptCount } from '@/hooks/useCashReceipts'
+import { useCashReceiptQueueQuery } from '@/hooks/useCashReceipts'
 import { isFeatureUnavailable, pendingMigrationsOf } from '@/services/api/errors'
 
-// Phiếu thu tiền mặt kỹ thuật viên gửi (kinh doanh, quản lý, quản trị dùng chung; quản lý chỉ xem): mặc định là phiếu chờ xác
-// nhận, mới nhất trước. Lọc và phân trang ở backend, giữ trên đường dẫn để quay lại từ trang chi tiết vẫn đúng bộ lọc, đúng trang.
-// Hàng chờ tự tải lại khi trang đang mở; có phiếu mới thì báo một lần cho người duyệt
+// Lịch sử phiếu thu tiền mặt kỹ thuật viên gửi trước Business V4 (kinh doanh, quản lý, quản trị dùng chung), chỉ đọc: mặc định là
+// tất cả, mới nhất trước. Lọc và phân trang ở backend, giữ trên đường dẫn để quay lại từ trang chi tiết vẫn đúng bộ lọc, đúng trang.
+// Từ V4 kỹ thuật viên xác nhận tiền mặt trên ứng dụng khi nhận tiền nên không còn phiếu mới hay việc xét duyệt
 
 const PAGE_SIZE = 20
 
 const EMPTY: Record<ReceiptQueueFilter, string> = {
-  SUBMITTED: 'Không có phiếu thu nào chờ xác nhận',
-  ACCEPTED: 'Chưa có phiếu thu nào được xác nhận',
-  REJECTED: 'Không có phiếu thu nào đang chờ bổ sung',
+  SUBMITTED: 'Không còn phiếu thu nào đang mở',
+  ACCEPTED: 'Không có phiếu thu nào đã xác nhận',
+  REJECTED: 'Không có phiếu thu nào bị yêu cầu bổ sung',
   ALL: 'Chưa có phiếu thu nào',
 }
 
@@ -43,19 +40,6 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
   const filter = readQueueFilter(params.get('trang-thai'))
   const page = pageOf(params.get('trang'))
   const query = useCashReceiptQueueQuery({ status: filter === 'ALL' ? null : filter, page, pageSize: PAGE_SIZE })
-  const pending = usePendingCashReceiptCount().data
-  const canWrite = canWriteCash(portal)
-  const lastPending = useRef<number | undefined>(undefined)
-
-  // Số phiếu chờ tăng trong lúc đang mở trang: báo một lần (lần đọc đầu không báo, lần hỏi lại không đổi số thì không báo)
-  useEffect(() => {
-    const before = lastPending.current
-    lastPending.current = pending
-    if (canWrite && before !== undefined && pending !== undefined && pending > before)
-      toast.info(
-        pending - before > 1 ? `Có ${pending - before} phiếu thu mới chờ xác nhận.` : 'Có phiếu thu mới chờ xác nhận.',
-      )
-  }, [pending, canWrite])
 
   const setFilter = (next: ReceiptQueueFilter) =>
     setParams(
@@ -74,14 +58,15 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
       return p
     })
 
-  const chips = RECEIPT_QUEUE_FILTERS.map((f) =>
-    f.value === 'SUBMITTED' ? { ...f, count: pending, attention: canWrite } : { ...f },
-  )
+  const chips = RECEIPT_QUEUE_FILTERS.map((f) => ({ ...f }))
   const data = query.data
 
   return (
     <>
-      <PageHeader title="Phiếu thu tiền mặt" />
+      <PageHeader
+        title="Phiếu thu tiền mặt"
+        description="Phiếu kỹ thuật viên gửi trước khi đổi quy trình, chỉ để tra cứu. Nay kỹ thuật viên xác nhận tiền mặt trên ứng dụng khi nhận tiền."
+      />
       <div className="space-y-4">
         <FilterChips label="Lọc theo trạng thái phiếu thu" chips={chips} value={filter} onChange={setFilter} />
         {query.isPending ? (
@@ -122,7 +107,6 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
               <tbody>
                 {data.items.map((row) => {
                   const r = row.receipt
-                  const reviewable = canWrite && r.status === 'SUBMITTED'
                   return (
                     <Tr key={r.cashReceiptId}>
                       <Td label="Số phiếu thu" className="tnum font-medium whitespace-nowrap text-fg">
@@ -151,12 +135,12 @@ function CashReceiptsPage({ portal }: { portal: ReceiptPortal }) {
                         <div className="flex xl:justify-end">
                           <ButtonLink
                             size="sm"
-                            icon={reviewable ? 'fact_check' : 'visibility'}
+                            icon="visibility"
                             variant="info"
                             to={receiptDetailPath(portal, r.cashReceiptId)}
                             state={{ queueSearch: search }}
                           >
-                            {reviewable ? 'Xét duyệt' : 'Xem'}
+                            Xem
                             <span className="sr-only"> phiếu thu {r.receiptNumber}</span>
                           </ButtonLink>
                         </div>

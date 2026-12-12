@@ -346,7 +346,13 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   // Hợp đồng 30/70 (backend 7d27054)
   CONTRACT_READY_FOR_PREVIEW: 'Hợp đồng đã lập, mời bạn đọc trước khi trả 30%',
   CONTRACT_DEPOSIT_RECEIVED: 'Đã nhận khoản 30%',
-  CONTRACT_PAPER_SIGNED: 'Hợp đồng giấy đã ký, sẵn sàng thi công',
+  CONTRACT_PAPER_SIGNED: 'Hợp đồng đã đủ chữ ký',
+  // Business V4 (backend 0b95388): ký trong ứng dụng, khách ký trước, quản lý ký xác nhận sau
+  CONTRACT_READY_FOR_SIGNATURE: 'Hợp đồng đã hoàn tất, mời bạn đọc và ký',
+  CONTRACT_RETURNED_FOR_CORRECTION: 'Hợp đồng được trả lại để sửa, bạn sẽ ký bản mới',
+  CONTRACT_SIGNING_RESET_REQUESTED: 'Smart Solar đề nghị ký lại hợp đồng',
+  CONTRACT_SIGNING_RESET_CONFIRMED: 'Đã đồng ý ký lại hợp đồng',
+  CONTRACT_SIGNING_RESET_DECLINED: 'Đã giữ chữ ký hợp đồng hiện tại',
   INSTALLATION_ACCEPTANCE_REQUESTED: 'Công trình đã lắp xong, mời bạn nghiệm thu',
   CONTRACT_BALANCE_DUE: 'Khoản 70% đã đến hạn',
   CONTRACT_BALANCE_OVERDUE: 'Khoản 70% đã quá hạn',

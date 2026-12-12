@@ -119,7 +119,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
             icon: 'history_edu',
             alsoActiveOn: [ROUTES.manage.contract],
           },
-          { label: 'Duyệt kỹ thuật hợp đồng', to: ROUTES.manage.contractReviews, icon: 'fact_check' },
+          { label: 'Ký xác nhận hợp đồng', to: ROUTES.manage.contractReviews, icon: 'fact_check' },
           { label: 'Thu tiền', to: ROUTES.manage.payments, icon: 'payments' },
           {
             label: 'Phiếu thu tiền mặt',

@@ -19,8 +19,9 @@ import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
 import type { SigningPackageView } from '@/types/res/contractSigningRes'
 
-// Ký hợp đồng trên ứng dụng, phía nhân viên. Kinh doanh và kỹ thuật viên chỉ xem; quản lý hoặc quản trị có uỷ quyền ký phần công ty,
-// đề nghị khách ký lại, tạo lại PDF. Không ai ký thay khách. Bản giấy vẫn làm ở trang hợp đồng
+// Ký hợp đồng trên ứng dụng, phía nhân viên. Kinh doanh và kỹ thuật viên chỉ xem; quản lý có uỷ quyền ký xác nhận sau khi khách ký
+// (Business V4: quản trị không ký); quản lý / quản trị đề nghị khách ký lại, tạo lại PDF. Từ chối làm ở trang ký xác nhận. Không ai
+// ký thay khách. Bản giấy vẫn làm ở trang hợp đồng
 
 type Role = 'sales' | 'technician' | 'manager' | 'admin'
 const PORTAL = { sales: ROUTES.ops, technician: ROUTES.tech, manager: ROUTES.manage, admin: ROUTES.admin } as const
@@ -54,7 +55,7 @@ function StaffSigning({ p, role }: { p: SigningPackageView; role: Role }) {
               <div className="flex flex-wrap gap-3">
                 {signable && (
                   <Button icon="draw" variant="primary" onClick={() => setOpen('sign')}>
-                    Ký phần công ty
+                    Ký xác nhận
                   </Button>
                 )}
                 {resettable && (
@@ -64,8 +65,8 @@ function StaffSigning({ p, role }: { p: SigningPackageView; role: Role }) {
                 )}
               </div>
               <p className="text-meta text-fg-2">
-                Chỉ người được quản trị uỷ quyền mới ký được. Duyệt kỹ thuật không thay cho uỷ quyền ký. Đọc hết hợp
-                đồng bên dưới trước khi ký.
+                Chỉ quản lý được quản trị uỷ quyền mới ký được. Đọc hết hợp đồng bên dưới trước khi ký. Muốn từ chối thì
+                mở trang ký xác nhận.
               </p>
             </div>
           )
@@ -93,7 +94,7 @@ function StaffSigning({ p, role }: { p: SigningPackageView; role: Role }) {
         maxLength={REASON_MAX}
         submitLabel="Gửi đề nghị"
         onSubmit={async (reason) => {
-          await reset.mutateAsync(reason)
+          await reset.mutateAsync({ reason, signingSession: p.signingSession })
           toast.success('Đã gửi đề nghị ký lại')
         }}
         onClose={() => setOpen(null)}
@@ -114,11 +115,11 @@ function ContractSigningPage({ role }: { role: Role }) {
         actions={
           role === 'technician' ? (
             <ButtonLink to={withId(ROUTES.tech.contractReview, id)} icon="fact_check">
-              Duyệt kỹ thuật
+              Chuẩn bị hợp đồng
             </ButtonLink>
           ) : role === 'manager' ? (
             <ButtonLink to={withId(ROUTES.manage.contractReview, id)} icon="fact_check">
-              Duyệt kỹ thuật
+              Ký xác nhận, từ chối
             </ButtonLink>
           ) : undefined
         }

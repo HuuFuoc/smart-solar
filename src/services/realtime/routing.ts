@@ -18,6 +18,7 @@ export const FAMILIES = [
   'customer.subscriptions',
   'technician.jobs',
   'technician.visits',
+  'staff.contracts',
   'staff.surveys',
   'staff.dispatch',
   'staff.payments',
@@ -50,9 +51,15 @@ function customerFamilies(e: RealtimeEnvelope): Family[] {
   return out
 }
 
+// Business V4: hợp đồng chờ quản lý ký xác nhận, đã ký đủ, bị quản lý từ chối, ký lại. Chỉ là tín hiệu tải lại (gói tin không có nội
+// dung): kỹ thuật viên, quản lý, quản trị tải lại hợp đồng, gói ký, khoản trả đang mở
+const STAFF_CONTRACT_ROLES = new Set(['technician', 'manager', 'admin'])
+
 function staffFamilies(role: Exclude<RealtimeRole, 'customer'>, e: RealtimeEnvelope): Family[] {
   // Nhân viên không có API danh sách / đã đọc thông báo: không có gì để đồng bộ khi đánh dấu đọc
   if (e.eventType !== 'NotificationCreated') return []
+  if (e.source === 'IN_APP' && e.notificationType.startsWith('CONTRACT_') && STAFF_CONTRACT_ROLES.has(role))
+    return ['staff.contracts']
   if (role === 'technician') return e.source === 'IN_APP' ? ['technician.visits'] : ['technician.jobs']
   if (role === 'sales') return e.source === 'IN_APP' ? ['sales.afterSales'] : ['staff.surveys']
   // manager / admin
@@ -69,10 +76,24 @@ export function familiesFor(role: RealtimeRole, e: RealtimeEnvelope): Family[] {
 // staff.payments chỉ có ở đây: thu tiền, phiếu thu không có gói tin nào (backend không ghi thông báo), polling cũ vẫn chạy
 const RESYNC: Record<RealtimeRole, Family[]> = {
   customer: FAMILIES.filter((f) => f.startsWith('customer.')),
-  technician: ['technician.jobs', 'technician.visits'],
+  technician: ['technician.jobs', 'technician.visits', 'staff.contracts'],
   sales: ['staff.surveys', 'sales.afterSales', 'staff.payments'],
-  manager: ['staff.surveys', 'staff.dispatch', 'manager.afterSales', 'manager.bundledPackages', 'staff.payments'],
-  admin: ['staff.surveys', 'staff.dispatch', 'manager.afterSales', 'manager.bundledPackages', 'staff.payments'],
+  manager: [
+    'staff.surveys',
+    'staff.dispatch',
+    'manager.afterSales',
+    'manager.bundledPackages',
+    'staff.payments',
+    'staff.contracts',
+  ],
+  admin: [
+    'staff.surveys',
+    'staff.dispatch',
+    'manager.afterSales',
+    'manager.bundledPackages',
+    'staff.payments',
+    'staff.contracts',
+  ],
 }
 
 /** Kết nối xong / nối lại: tải lại mọi nhóm của vai trò, vì gói tin lỡ trong lúc mất kết nối không được gửi lại */

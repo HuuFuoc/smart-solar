@@ -325,9 +325,7 @@ export const ENDPOINTS = {
     quotationPayment: (quotationId: string) => `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment`,
     quotationPaymentCancel: (quotationId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cancel`,
-    // Phiếu thu tiền mặt kỹ thuật viên chụp sau khi nhận tiền; kinh doanh / quản trị duyệt mới thành đã trả
-    quotationCashReceipt: (quotationId: string) =>
-      `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash-receipt`,
+    // Phiếu thu gửi trước Business V4: chỉ còn đọc ảnh. Từ V4 kỹ thuật viên xác nhận tiền mặt trên ứng dụng di động
     quotationCashReceiptEvidenceUrl: (quotationId: string, receiptId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash-receipts/${encode(receiptId)}/evidence/url`,
     // Mang thiết bị đi sửa, trả và lắp lại, tách một thiết bị khỏi lô, so serial trên thiết bị với công trình
@@ -404,16 +402,15 @@ export const ENDPOINTS = {
     pickupReplacement: (pickupItemId: string) =>
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/replacement`,
   },
-  // Bàn thu tiền: mọi lần thanh toán (lọc cách trả, trạng thái, ngày), xác nhận tiền mặt theo lần thanh toán
+  // Bàn thu tiền: mọi lần thanh toán (lọc cách trả, trạng thái, ngày). Xác nhận tiền mặt ở đây chỉ còn cho hợp đồng trả 100% cách cũ
+  // và báo giá lắp đặt trả trước, chỉ quản trị (Business V4); tiền mặt khác do kỹ thuật viên được giao xác nhận
   managerPayments: {
     base: '/manager/payments',
     cashConfirm: (attemptId: string) => `/manager/payments/${encode(attemptId)}/cash/confirm`,
-    // Hàng đợi phiếu thu kỹ thuật viên gửi (?status=&kind=&page=&pageSize=), chung cho khoản 30/70, báo giá hậu mãi và mua gói dịch vụ
+    // Lịch sử phiếu thu kỹ thuật viên gửi trước Business V4 (?status=&kind=&page=&pageSize=), chỉ đọc
     cashReceipts: '/manager/payments/cash-receipts',
     cashReceipt: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}`,
     cashReceiptEvidenceUrl: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}/evidence/url`,
-    acceptCashReceipt: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}/accept`,
-    rejectCashReceipt: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}/reject`,
   },
 
   // Điều phối kỹ thuật viên cho công trình chưa có người nhận lịch (quản lý và quản trị)
@@ -544,9 +541,7 @@ export const ENDPOINTS = {
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment`,
     technicianCancel: (contractId: string, sequence: number) =>
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cancel`,
-    /** Kỹ thuật viên gửi phiếu thu của lần trả tiền mặt đang mở (backend 147c66e) */
-    technicianCashReceipt: (contractId: string, sequence: number) =>
-      `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cash-receipt`,
+    /** Ảnh phiếu thu gửi trước Business V4 (chỉ đọc) */
     technicianCashReceiptEvidenceUrl: (contractId: string, sequence: number, receiptId: string) =>
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cash-receipts/${encode(receiptId)}/evidence/url`,
     customer: (contractId: string, sequence: number) =>
@@ -619,7 +614,8 @@ export const ENDPOINTS = {
     policy: (policyId: string) => `/manager/warranty/policies/${encode(policyId)}`,
     activatePolicy: (policyId: string) => `/manager/warranty/policies/${encode(policyId)}/activate`,
   },
-  // Duyệt kỹ thuật hợp đồng 30/70: kỹ thuật viên khảo sát bổ sung và gửi, chỉ quản lý duyệt / trả lại
+  // Chuẩn bị hợp đồng 30/70 (Business V4): kỹ thuật viên bổ sung thông tin và hoàn tất để ký; không còn bước quản lý duyệt riêng.
+  // Hàng chờ của quản lý mặc định AWAITING_COUNTERSIGNATURE (khách đã ký, chờ quản lý ký xác nhận hoặc từ chối)
   technicianContractReview: {
     base: (contractId: string) => `/technician/contracts/${encode(contractId)}/technical-review`,
     supplement: (contractId: string) => `/technician/contracts/${encode(contractId)}/technical-review/supplement`,
@@ -628,17 +624,16 @@ export const ENDPOINTS = {
   managerContractReview: {
     queue: '/manager/contracts/technical-reviews',
     base: (contractId: string) => `/manager/contracts/${encode(contractId)}/technical-review`,
-    approve: (contractId: string) => `/manager/contracts/${encode(contractId)}/technical-review/approve`,
-    return: (contractId: string) => `/manager/contracts/${encode(contractId)}/technical-review/return`,
   },
   contractWarrantySchedule: {
     staff: (contractId: string) => `/contracts/${encode(contractId)}/warranty-schedule`,
     customer: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/warranty-schedule`,
   },
-  // Ký hợp đồng trên ứng dụng: nhân viên có uỷ quyền ký phần công ty; khách ký bằng ứng dụng điện thoại
+  // Ký hợp đồng trên ứng dụng: khách ký trước; quản lý có uỷ quyền ký xác nhận hoặc từ chối kèm lý do (Business V4, quản trị không ký)
   staffSigning: {
     base: (contractId: string) => `/contracts/${encode(contractId)}/signing`,
     companySign: (contractId: string) => `/contracts/${encode(contractId)}/signing/company-sign`,
+    reject: (contractId: string) => `/contracts/${encode(contractId)}/signing/reject`,
     resetRequest: (contractId: string) => `/contracts/${encode(contractId)}/signing/reset-request`,
     finalDocument: (contractId: string) => `/contracts/${encode(contractId)}/signing/final-document`,
     finalDocumentUrl: (contractId: string) => `/contracts/${encode(contractId)}/signing/final-document/url`,
@@ -648,6 +643,7 @@ export const ENDPOINTS = {
   },
   customerSigning: {
     base: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing`,
+    sign: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing/sign`,
     withdraw: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing/withdraw`,
     resetAnswer: (contractId: string) => `/customers/me/contracts/${encode(contractId)}/signing/reset-answer`,
     finalDocumentUrl: (contractId: string) =>

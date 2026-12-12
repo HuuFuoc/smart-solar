@@ -12067,15 +12067,7 @@
         "parameters": [
           { "name": "contractId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/ReviewDecisionRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/ReviewDecisionRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/ReviewDecisionRequest" } }
-          }
-        },
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -12096,6 +12088,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -12113,15 +12106,7 @@
         "parameters": [
           { "name": "contractId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/ReviewDecisionRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/ReviewDecisionRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/ReviewDecisionRequest" } }
-          }
-        },
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -12142,6 +12127,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -14504,6 +14490,59 @@
         }
       }
     },
+    "/api/contracts/{contractId}/signing/reject": {
+      "post": {
+        "tags": ["StaffContractSigning"],
+        "parameters": [
+          { "name": "contractId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/SigningRejectRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/SigningRejectRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/SigningRejectRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": { "schema": { "$ref": "#/components/schemas/SigningPackageViewApiResponse" } },
+              "application/json": { "schema": { "$ref": "#/components/schemas/SigningPackageViewApiResponse" } },
+              "text/json": { "schema": { "$ref": "#/components/schemas/SigningPackageViewApiResponse" } }
+            }
+          },
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
     "/api/contracts/{contractId}/signing/final-document": {
       "get": {
         "tags": ["StaffContractSigning"],
@@ -15307,22 +15346,7 @@
         "parameters": [
           { "name": "receiptId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CashReceiptReviewRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/CashReceiptReviewRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/CashReceiptReviewRequest" } }
-          }
-        },
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": { "schema": { "$ref": "#/components/schemas/PaymentAttemptViewApiResponse" } },
-              "application/json": { "schema": { "$ref": "#/components/schemas/PaymentAttemptViewApiResponse" } },
-              "text/json": { "schema": { "$ref": "#/components/schemas/PaymentAttemptViewApiResponse" } }
-            }
-          },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -15343,6 +15367,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -15360,22 +15385,7 @@
         "parameters": [
           { "name": "receiptId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CashReceiptReviewRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/CashReceiptReviewRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/CashReceiptReviewRequest" } }
-          }
-        },
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": { "schema": { "$ref": "#/components/schemas/CashReceiptViewApiResponse" } },
-              "application/json": { "schema": { "$ref": "#/components/schemas/CashReceiptViewApiResponse" } },
-              "text/json": { "schema": { "$ref": "#/components/schemas/CashReceiptViewApiResponse" } }
-            }
-          },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -15396,6 +15406,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -16894,7 +16905,7 @@
         }
       }
     },
-    "/api/technicians/me/after-sales/quotations/{quotationId}/payment/cash-receipt": {
+    "/api/technicians/me/after-sales/quotations/{quotationId}/payment/cash/confirm": {
       "post": {
         "tags": ["TechnicianAfterSalesOnSite"],
         "parameters": [
@@ -16902,9 +16913,9 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } }
+            "application/json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } }
           }
         },
         "responses": {
@@ -16938,6 +16949,45 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/technicians/me/after-sales/quotations/{quotationId}/payment/cash-receipt": {
+      "post": {
+        "tags": ["TechnicianAfterSalesOnSite"],
+        "parameters": [
+          { "name": "quotationId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -17551,7 +17601,7 @@
         }
       }
     },
-    "/api/technician/contracts/{contractId}/installments/{sequence}/payment/cash-receipt": {
+    "/api/technician/contracts/{contractId}/installments/{sequence}/payment/cash/confirm": {
       "post": {
         "tags": ["TechnicianContractPaymentPlan"],
         "parameters": [
@@ -17560,9 +17610,9 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } }
+            "application/json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } }
           }
         },
         "responses": {
@@ -17594,6 +17644,46 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/technician/contracts/{contractId}/installments/{sequence}/payment/cash-receipt": {
+      "post": {
+        "tags": ["TechnicianContractPaymentPlan"],
+        "parameters": [
+          { "name": "contractId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "sequence", "in": "path", "required": true, "schema": { "type": "integer", "format": "int32" } }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -19601,7 +19691,7 @@
         }
       }
     },
-    "/api/technicians/me/after-sales/projects/{projectId}/package-payments/{attemptId}/cash-receipt": {
+    "/api/technicians/me/after-sales/projects/{projectId}/package-payments/{attemptId}/cash/confirm": {
       "post": {
         "tags": ["TechnicianPackagePayments"],
         "parameters": [
@@ -19610,9 +19700,9 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/CashReceiptRequest" } }
+            "application/json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/TechnicianCashConfirmRequest" } }
           }
         },
         "responses": {
@@ -19637,6 +19727,46 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/technicians/me/after-sales/projects/{projectId}/package-payments/{attemptId}/cash-receipt": {
+      "post": {
+        "tags": ["TechnicianPackagePayments"],
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "attemptId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -20589,6 +20719,14 @@
         "properties": { "expectedRevision": { "type": "integer", "format": "int32", "nullable": true } },
         "additionalProperties": false
       },
+      "AcceptanceStatement": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string", "nullable": true },
+          "text": { "type": "string", "nullable": true }
+        },
+        "additionalProperties": false
+      },
       "AcceptanceView": {
         "type": "object",
         "properties": {
@@ -20658,6 +20796,16 @@
             "nullable": true,
             "readOnly": true
           }
+        },
+        "additionalProperties": false
+      },
+      "ApprovedConfiguration": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "nullable": true },
+          "panelQuantity": { "type": "number", "format": "double" },
+          "systemCapacityKwp": { "type": "number", "format": "double", "nullable": true },
+          "lines": { "type": "array", "items": { "$ref": "#/components/schemas/ConfigurationLine" }, "nullable": true }
         },
         "additionalProperties": false
       },
@@ -20930,26 +21078,6 @@
         },
         "additionalProperties": false
       },
-      "CashReceiptRequest": {
-        "type": "object",
-        "properties": {
-          "paymentAttemptId": { "type": "string", "format": "uuid", "nullable": true },
-          "receiptNumber": { "type": "string", "nullable": true },
-          "evidenceFileId": { "type": "string", "format": "uuid", "nullable": true },
-          "collectedAt": { "type": "string", "format": "date-time", "nullable": true },
-          "note": { "type": "string", "nullable": true }
-        },
-        "additionalProperties": false
-      },
-      "CashReceiptReviewRequest": {
-        "type": "object",
-        "properties": {
-          "revision": { "type": "integer", "format": "int32", "nullable": true },
-          "reason": { "type": "string", "nullable": true },
-          "note": { "type": "string", "nullable": true }
-        },
-        "additionalProperties": false
-      },
       "CashReceiptView": {
         "type": "object",
         "properties": {
@@ -20972,16 +21100,6 @@
           "kind": { "type": "string", "nullable": true },
           "serviceQuotationId": { "type": "string", "format": "uuid", "nullable": true },
           "serviceRequestId": { "type": "string", "format": "uuid", "nullable": true }
-        },
-        "additionalProperties": false
-      },
-      "CashReceiptViewApiResponse": {
-        "type": "object",
-        "properties": {
-          "isSuccess": { "type": "boolean" },
-          "traceId": { "type": "string", "nullable": true },
-          "data": { "$ref": "#/components/schemas/CashReceiptView" },
-          "error": { "$ref": "#/components/schemas/ApiError" }
         },
         "additionalProperties": false
       },
@@ -21226,6 +21344,17 @@
         },
         "additionalProperties": false
       },
+      "CompanyIdentity": {
+        "type": "object",
+        "properties": {
+          "legalName": { "type": "string", "nullable": true },
+          "address": { "type": "string", "nullable": true },
+          "taxCode": { "type": "string", "nullable": true },
+          "phone": { "type": "string", "nullable": true },
+          "email": { "type": "string", "nullable": true }
+        },
+        "additionalProperties": false
+      },
       "CompletionDecisionRequest": {
         "type": "object",
         "properties": {
@@ -21253,6 +21382,20 @@
           "panelCoveredAreaM2": { "type": "number", "format": "double" },
           "totalModuleAreaM2": { "type": "number", "format": "double" },
           "note": { "type": "string", "nullable": true }
+        },
+        "additionalProperties": false
+      },
+      "ConfigurationLine": {
+        "type": "object",
+        "properties": {
+          "lineNumber": { "type": "integer", "format": "int32" },
+          "productId": { "type": "string", "format": "uuid", "nullable": true },
+          "name": { "type": "string", "nullable": true },
+          "brand": { "type": "string", "nullable": true },
+          "model": { "type": "string", "nullable": true },
+          "productType": { "type": "string", "nullable": true },
+          "quantity": { "type": "number", "format": "double" },
+          "ratedPowerW": { "type": "number", "format": "double", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -21349,6 +21492,27 @@
         },
         "additionalProperties": false
       },
+      "ContractFinalDocumentView": {
+        "type": "object",
+        "properties": {
+          "contractId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "nullable": true },
+          "attempts": { "type": "integer", "format": "int32" },
+          "lastError": { "type": "string", "nullable": true },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "lastAttemptAt": { "type": "string", "format": "date-time", "nullable": true },
+          "generatedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "documentHash": { "type": "string", "nullable": true },
+          "approvedRevision": { "type": "integer", "format": "int32" },
+          "signingSession": { "type": "integer", "format": "int32" },
+          "packageSha256": { "type": "string", "nullable": true },
+          "pdfSha256": { "type": "string", "nullable": true },
+          "pdfSizeBytes": { "type": "integer", "format": "int64", "nullable": true },
+          "rendererVersion": { "type": "string", "nullable": true },
+          "fileId": { "type": "string", "format": "uuid", "nullable": true }
+        },
+        "additionalProperties": false
+      },
       "ContractPaymentPlanView": {
         "type": "object",
         "properties": {
@@ -21378,6 +21542,29 @@
             "items": { "$ref": "#/components/schemas/CollectionCaseSummaryView" },
             "nullable": true
           }
+        },
+        "additionalProperties": false
+      },
+      "ContractReferences": {
+        "type": "object",
+        "properties": {
+          "quotationId": { "type": "string", "format": "uuid" },
+          "quotationVersion": { "type": "integer", "format": "int32" },
+          "surveyRequestId": { "type": "string", "format": "uuid" },
+          "surveyReportId": { "type": "string", "format": "uuid", "nullable": true },
+          "surveyVersion": { "type": "integer", "format": "int32", "nullable": true }
+        },
+        "additionalProperties": false
+      },
+      "ContractReviewActions": {
+        "type": "object",
+        "properties": {
+          "canSupplement": { "type": "boolean" },
+          "canSubmit": { "type": "boolean" },
+          "canApprove": { "type": "boolean" },
+          "canReturn": { "type": "boolean" },
+          "canReject": { "type": "boolean" },
+          "canCountersign": { "type": "boolean" }
         },
         "additionalProperties": false
       },
@@ -21417,6 +21604,79 @@
           "statusReason": { "type": "string", "nullable": true },
           "subscriptionId": { "type": "string", "format": "uuid", "nullable": true },
           "statusChangedAt": { "type": "string", "format": "date-time", "nullable": true }
+        },
+        "additionalProperties": false
+      },
+      "ContractSigningContent": {
+        "type": "object",
+        "properties": {
+          "format": { "type": "string", "nullable": true },
+          "contractId": { "type": "string", "format": "uuid" },
+          "contractNumber": { "type": "string", "nullable": true },
+          "version": { "type": "integer", "format": "int32" },
+          "approvedRevision": { "type": "integer", "format": "int32" },
+          "signingSession": { "type": "integer", "format": "int32" },
+          "canonicalHash": { "type": "string", "nullable": true },
+          "warrantyScheduleFingerprint": { "type": "string", "nullable": true },
+          "company": { "$ref": "#/components/schemas/CompanyIdentity" },
+          "customer": {},
+          "references": { "$ref": "#/components/schemas/ContractReferences" },
+          "technicalSurvey": { "$ref": "#/components/schemas/SurveyConclusion" },
+          "estimatedProduction": { "$ref": "#/components/schemas/PreSurveyEstimate" },
+          "configuration": { "$ref": "#/components/schemas/ApprovedConfiguration" },
+          "currency": { "type": "string", "nullable": true },
+          "totalAmount": { "type": "number", "format": "double" },
+          "installationTotal": { "type": "number", "format": "double", "nullable": true },
+          "servicePackagesTotal": { "type": "number", "format": "double", "nullable": true },
+          "pricing": {},
+          "paymentObligations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PaymentObligation" },
+            "nullable": true
+          },
+          "installationWarrantyMonths": { "type": "integer", "format": "int32", "nullable": true },
+          "warrantySchedule": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ContractWarrantyItemView" },
+            "nullable": true
+          },
+          "terms": { "type": "string", "nullable": true },
+          "supplement": { "nullable": true },
+          "acceptanceStatementVersion": { "type": "string", "nullable": true },
+          "disclaimer": { "type": "string", "nullable": true }
+        },
+        "additionalProperties": false
+      },
+      "ContractTechnicalReviewView": {
+        "type": "object",
+        "properties": {
+          "contractId": { "type": "string", "format": "uuid" },
+          "contractNumber": { "type": "string", "nullable": true },
+          "version": { "type": "integer", "format": "int32" },
+          "status": { "type": "string", "nullable": true },
+          "paymentPlan": { "type": "string", "nullable": true },
+          "currency": { "type": "string", "nullable": true },
+          "totalAmount": { "type": "number", "format": "double" },
+          "installationTotal": { "type": "number", "format": "double", "nullable": true },
+          "servicePackagesTotal": { "type": "number", "format": "double", "nullable": true },
+          "installationWarrantyMonths": { "type": "integer", "format": "int32", "nullable": true },
+          "customer": {},
+          "pricing": {},
+          "technicalSurvey": { "$ref": "#/components/schemas/SurveyConclusion" },
+          "paymentTerms": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/InstallmentSummary" },
+            "nullable": true
+          },
+          "warrantySchedule": { "$ref": "#/components/schemas/ContractWarrantyScheduleView" },
+          "terms": { "type": "string", "nullable": true },
+          "supplement": { "nullable": true },
+          "review": { "$ref": "#/components/schemas/TechnicalReviewState" },
+          "allowedActions": { "$ref": "#/components/schemas/ContractReviewActions" },
+          "revision": { "type": "integer", "format": "int32" },
+          "references": { "$ref": "#/components/schemas/ContractReferences" },
+          "estimatedProduction": { "$ref": "#/components/schemas/PreSurveyEstimate" },
+          "approvedConfiguration": { "$ref": "#/components/schemas/ApprovedConfiguration" }
         },
         "additionalProperties": false
       },
@@ -21487,6 +21747,59 @@
           "traceId": { "type": "string", "nullable": true },
           "data": { "$ref": "#/components/schemas/ContractView" },
           "error": { "$ref": "#/components/schemas/ApiError" }
+        },
+        "additionalProperties": false
+      },
+      "ContractWarrantyItemView": {
+        "type": "object",
+        "properties": {
+          "warrantyItemId": { "type": "string", "format": "uuid" },
+          "lineKey": { "type": "string", "nullable": true },
+          "lineNumber": { "type": "integer", "format": "int32", "nullable": true },
+          "productId": { "type": "string", "format": "uuid", "nullable": true },
+          "sku": { "type": "string", "nullable": true },
+          "name": { "type": "string", "nullable": true },
+          "manufacturer": { "type": "string", "nullable": true },
+          "model": { "type": "string", "nullable": true },
+          "productType": { "type": "string", "nullable": true },
+          "quantity": { "type": "number", "format": "double" },
+          "category": { "type": "string", "nullable": true },
+          "status": { "type": "string", "nullable": true },
+          "policyId": { "type": "string", "format": "uuid", "nullable": true },
+          "policyKey": { "type": "string", "nullable": true },
+          "policyVersion": { "type": "integer", "format": "int32", "nullable": true },
+          "provider": { "type": "string", "nullable": true },
+          "providerName": { "type": "string", "nullable": true },
+          "durationMonths": { "type": "integer", "format": "int32", "nullable": true },
+          "startRule": { "type": "string", "nullable": true },
+          "conditions": { "type": "string", "nullable": true },
+          "exclusions": { "type": "string", "nullable": true },
+          "requiredEvidence": { "type": "string", "nullable": true },
+          "remedyScope": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "sourceReference": { "type": "string", "nullable": true },
+          "coveredFaults": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SnapshotFault" },
+            "nullable": true
+          },
+          "excludedFaults": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SnapshotFault" },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContractWarrantyScheduleView": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "nullable": true },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ContractWarrantyItemView" },
+            "nullable": true
+          },
+          "missingPolicyLines": { "type": "array", "items": { "type": "string" }, "nullable": true }
         },
         "additionalProperties": false
       },
@@ -22344,6 +22657,27 @@
         },
         "additionalProperties": false
       },
+      "InAppSignatureView": {
+        "type": "object",
+        "properties": {
+          "signatureId": { "type": "string", "format": "uuid" },
+          "party": { "type": "string", "nullable": true },
+          "signerRole": { "type": "string", "nullable": true },
+          "signerUserId": { "type": "string", "format": "uuid", "nullable": true },
+          "signatoryTitle": { "type": "string", "nullable": true },
+          "method": { "type": "string", "nullable": true },
+          "documentHash": { "type": "string", "nullable": true },
+          "approvedRevision": { "type": "integer", "format": "int32" },
+          "signatureFileSha256": { "type": "string", "nullable": true },
+          "acceptanceStatementVersion": { "type": "string", "nullable": true },
+          "signedAt": { "type": "string", "format": "date-time" },
+          "signingSession": { "type": "integer", "format": "int32" },
+          "status": { "type": "string", "nullable": true },
+          "withdrawnAt": { "type": "string", "format": "date-time", "nullable": true },
+          "withdrawalReason": { "type": "string", "nullable": true }
+        },
+        "additionalProperties": false
+      },
       "InspectionReportRequest": {
         "type": "object",
         "properties": {
@@ -22683,6 +23017,17 @@
           "traceId": { "type": "string", "nullable": true },
           "data": { "$ref": "#/components/schemas/InstallmentPaymentView" },
           "error": { "$ref": "#/components/schemas/ApiError" }
+        },
+        "additionalProperties": false
+      },
+      "InstallmentSummary": {
+        "type": "object",
+        "properties": {
+          "sequence": { "type": "integer", "format": "int32" },
+          "kind": { "type": "string", "nullable": true },
+          "amount": { "type": "number", "format": "double" },
+          "status": { "type": "string", "nullable": true },
+          "dueAt": { "type": "string", "format": "date-time", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -23473,6 +23818,15 @@
         },
         "additionalProperties": false
       },
+      "PaymentObligation": {
+        "type": "object",
+        "properties": {
+          "sequence": { "type": "integer", "format": "int32" },
+          "kind": { "type": "string", "nullable": true },
+          "amount": { "type": "number", "format": "double" }
+        },
+        "additionalProperties": false
+      },
       "PendingSurveyRequestItem": {
         "type": "object",
         "properties": {
@@ -23663,6 +24017,29 @@
           "status": { "type": "string", "nullable": true },
           "description": { "type": "string", "nullable": true },
           "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "PreSurveyEstimate": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "nullable": true },
+          "preSurveyId": { "type": "string", "format": "uuid" },
+          "simulationId": { "type": "string", "format": "uuid" },
+          "selectedAt": { "type": "string", "format": "date-time" },
+          "algorithmVersion": { "type": "string", "nullable": true },
+          "energyStatus": { "type": "string", "nullable": true },
+          "mountingType": { "type": "string", "nullable": true },
+          "productId": { "type": "string", "format": "uuid" },
+          "productSku": { "type": "string", "nullable": true },
+          "productName": { "type": "string", "nullable": true },
+          "estimatedPanelCount": { "type": "integer", "format": "int32" },
+          "estimatedCapacityKwp": { "type": "number", "format": "double" },
+          "estimatedAnnualEnergyKwh": { "type": "number", "format": "double", "nullable": true },
+          "estimatedSpecificYieldKwhPerKwpYear": { "type": "number", "format": "double", "nullable": true },
+          "panelTiltDegree": { "type": "number", "format": "double" },
+          "panelAzimuthDegree": { "type": "number", "format": "double" },
+          "disclaimer": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -24440,14 +24817,6 @@
         },
         "additionalProperties": false
       },
-      "ReviewDecisionRequest": {
-        "type": "object",
-        "properties": {
-          "expectedRevision": { "type": "integer", "format": "int32" },
-          "reason": { "type": "string", "nullable": true }
-        },
-        "additionalProperties": false
-      },
       "RevisionRequest": {
         "type": "object",
         "properties": { "revision": { "type": "integer", "format": "int32" } },
@@ -25062,11 +25431,55 @@
         },
         "additionalProperties": false
       },
+      "SigningPackageView": {
+        "type": "object",
+        "properties": {
+          "contractId": { "type": "string", "format": "uuid" },
+          "contractNumber": { "type": "string", "nullable": true },
+          "contractStatus": { "type": "string", "nullable": true },
+          "state": { "type": "string", "nullable": true },
+          "documentHash": { "type": "string", "nullable": true },
+          "approvedRevision": { "type": "integer", "format": "int32", "nullable": true },
+          "statement": { "$ref": "#/components/schemas/AcceptanceStatement" },
+          "blockers": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "signatures": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/InAppSignatureView" },
+            "nullable": true
+          },
+          "contract": { "$ref": "#/components/schemas/ContractTechnicalReviewView" },
+          "disclaimer": { "type": "string", "nullable": true },
+          "signingSession": { "type": "integer", "format": "int32" },
+          "pendingResetRequest": { "$ref": "#/components/schemas/SigningResetRequestView" },
+          "finalDocument": { "$ref": "#/components/schemas/ContractFinalDocumentView" },
+          "signingContent": { "$ref": "#/components/schemas/ContractSigningContent" },
+          "signingContentFrozen": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "SigningPackageViewApiResponse": {
+        "type": "object",
+        "properties": {
+          "isSuccess": { "type": "boolean" },
+          "traceId": { "type": "string", "nullable": true },
+          "data": { "$ref": "#/components/schemas/SigningPackageView" },
+          "error": { "$ref": "#/components/schemas/ApiError" }
+        },
+        "additionalProperties": false
+      },
       "SigningReasonRequest": {
         "type": "object",
         "properties": {
           "reason": { "type": "string", "nullable": true },
           "signingSession": { "type": "integer", "format": "int32", "nullable": true }
+        },
+        "additionalProperties": false
+      },
+      "SigningRejectRequest": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string", "nullable": true },
+          "expectedRevision": { "type": "integer", "format": "int32", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -25076,6 +25489,16 @@
           "confirm": { "type": "boolean" },
           "signingSession": { "type": "integer", "format": "int32", "nullable": true },
           "resetRequestId": { "type": "string", "format": "uuid", "nullable": true }
+        },
+        "additionalProperties": false
+      },
+      "SigningResetRequestView": {
+        "type": "object",
+        "properties": {
+          "requestId": { "type": "string", "format": "uuid" },
+          "signingSession": { "type": "integer", "format": "int32" },
+          "requestedAt": { "type": "string", "format": "date-time" },
+          "reason": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -25196,6 +25619,17 @@
           "traceId": { "type": "string", "nullable": true },
           "data": { "nullable": true },
           "error": { "$ref": "#/components/schemas/ApiError" }
+        },
+        "additionalProperties": false
+      },
+      "SnapshotFault": {
+        "type": "object",
+        "properties": {
+          "faultId": { "type": "string", "format": "uuid" },
+          "code": { "type": "string", "nullable": true },
+          "name": { "type": "string", "nullable": true },
+          "description": { "type": "string", "nullable": true },
+          "treatment": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -25384,6 +25818,35 @@
         },
         "additionalProperties": false
       },
+      "SurveyConclusion": {
+        "type": "object",
+        "properties": {
+          "reportId": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "format": "int32" },
+          "status": { "type": "string", "nullable": true },
+          "feasibility": { "type": "string", "nullable": true },
+          "completedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "technicianUserId": { "type": "string", "format": "uuid" },
+          "roofType": { "type": "string", "nullable": true },
+          "roofMaterial": { "type": "string", "nullable": true },
+          "roofCondition": { "type": "string", "nullable": true },
+          "usableAreaM2": { "type": "number", "format": "double", "nullable": true },
+          "tiltDegree": { "type": "number", "format": "double", "nullable": true },
+          "azimuthDegree": { "type": "number", "format": "double", "nullable": true },
+          "electricalConnectionNotes": { "type": "string", "nullable": true },
+          "proposedInverterLocation": { "type": "string", "nullable": true },
+          "proposedPanelLayoutNotes": { "type": "string", "nullable": true },
+          "notes": { "type": "string", "nullable": true },
+          "structuralSuitability": { "type": "string", "nullable": true },
+          "structuralAssessmentNotes": { "type": "string", "nullable": true },
+          "electricalSuitability": { "type": "string", "nullable": true },
+          "safetyRequirements": { "type": "string", "nullable": true },
+          "feasibilityReasons": { "type": "string", "nullable": true },
+          "source": { "type": "string", "nullable": true },
+          "blocks": { "type": "boolean", "readOnly": true }
+        },
+        "additionalProperties": false
+      },
       "SurveyRequestAppointmentItem": {
         "type": "object",
         "properties": {
@@ -25451,6 +25914,18 @@
         },
         "additionalProperties": false
       },
+      "TechnicalReviewState": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "nullable": true },
+          "round": { "type": "integer", "format": "int32" },
+          "submittedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "reviewedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "reason": { "type": "string", "nullable": true },
+          "approvalCurrent": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
       "TechnicianAppointmentListItem": {
         "type": "object",
         "properties": {
@@ -25488,6 +25963,16 @@
       "TechnicianCartCreateRequest": {
         "type": "object",
         "properties": { "notes": { "type": "string", "nullable": true } },
+        "additionalProperties": false
+      },
+      "TechnicianCashConfirmRequest": {
+        "type": "object",
+        "properties": {
+          "paymentAttemptId": { "type": "string", "format": "uuid", "nullable": true },
+          "amount": { "type": "number", "format": "double", "nullable": true },
+          "paymentReference": { "type": "string", "nullable": true },
+          "note": { "type": "string", "nullable": true }
+        },
         "additionalProperties": false
       },
       "TechnicianJobContact": {

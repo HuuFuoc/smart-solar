@@ -40,7 +40,9 @@ const MONTHS = 6
 
 const STAGE_COLORS: Record<string, string> = {
   DRAFT_CREATED: ORDINAL[0],
-  DEPOSIT_VERIFIED: ORDINAL[1],
+  SIGNED_AWAITING_DEPOSIT: ORDINAL[1],
+  // Hợp đồng cũ trả 30% trước rồi ký giấy: còn rất ít, tô xám để không trùng màu chặng mới
+  DEPOSIT_VERIFIED: STATUS_COLOR.neutral,
   READY_FOR_INSTALLATION: ORDINAL[2],
   BALANCE_DUE: ORDINAL[3],
   FULLY_PAID: ORDINAL[4],

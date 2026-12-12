@@ -77,7 +77,7 @@ function Readiness({ view: v, canDecide }: { view: InstallationReadinessView; ca
             items={[
               { k: 'Hợp đồng', v: v.contractReady ? 'Đã trả 30% và ký đủ' : 'Chưa trả 30% hoặc chưa ký đủ' },
               {
-                k: 'Duyệt kỹ thuật hợp đồng',
+                k: 'Bước ký hợp đồng',
                 v: v.contractTechnicalReviewStatus ? reviewStatusMeta(v.contractTechnicalReviewStatus).label : '—',
               },
               {

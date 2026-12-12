@@ -22,8 +22,11 @@ import {
   replacementsBody,
 } from '../src/features/after-sales/technicianVisitRules.ts'
 import {
+  blockerText,
   canCompanySign,
+  canCustomerSign,
   canRequestReset,
+  reviewStatusMeta,
   openBlockers,
   signedByCustomerOnly,
   supplementErrors,
@@ -72,11 +75,27 @@ describe('ký trên ứng dụng', () => {
     pendingResetRequest: null,
     signatures: [customer],
   }
-  test('công ty chỉ ký sau khách, đủ điều kiện, và là quản lý hoặc quản trị', () => {
+  test('công ty chỉ ký sau khách, đủ điều kiện, và chỉ quản lý (V4: quản trị không ký)', () => {
     assert.equal(canCompanySign(ready, 'manager'), true)
     assert.equal(canCompanySign(ready, 'sales'), false)
-    assert.equal(canCompanySign({ ...ready, state: 'AWAITING_CUSTOMER_SIGNATURE' }, 'admin'), false)
-    assert.equal(canCompanySign({ ...ready, blockers: ['DEPOSIT_NOT_VERIFIED'] }, 'admin'), false)
+    assert.equal(canCompanySign(ready, 'admin'), false)
+    assert.equal(canCompanySign({ ...ready, state: 'AWAITING_CUSTOMER_SIGNATURE' }, 'manager'), false)
+    assert.equal(canCompanySign({ ...ready, blockers: ['WARRANTY_POLICY_MISSING'] }, 'manager'), false)
+    assert.equal(canCompanySign({ ...ready, pendingResetRequest: {} }, 'manager'), false)
+  })
+  test('khách ký trên web khi tới bước của khách, không còn chặn và đã có nội dung khoá', () => {
+    const awaiting = { ...ready, state: 'AWAITING_CUSTOMER_SIGNATURE', signingContent: {} }
+    assert.equal(canCustomerSign(awaiting), true)
+    assert.equal(canCustomerSign({ ...awaiting, blockers: ['CONTRACT_NOT_FINALIZED'] }), false)
+    assert.equal(canCustomerSign({ ...awaiting, signingContent: null }), false)
+    assert.equal(canCustomerSign({ ...awaiting, state: 'AWAITING_COMPANY_SIGNATURE' }), false)
+  })
+  test('V4: PENDING_REVIEW là đã hoàn tất chờ ký, APPROVED là hai bên đã ký; chặn mới có câu riêng', () => {
+    assert.equal(reviewStatusMeta('PENDING_REVIEW').label, 'Đã hoàn tất, chờ ký')
+    assert.equal(reviewStatusMeta('APPROVED').label, 'Hai bên đã ký')
+    assert.equal(reviewStatusMeta(null).tone, 'neutral')
+    assert.match(blockerText('CONTRACT_NOT_FINALIZED'), /chưa hoàn tất/)
+    assert.match(blockerText('WARRANTY_POLICY_MISSING'), /chính sách bảo hành/)
   })
   test('rút hoặc đề nghị ký lại chỉ khi mới có chữ ký còn hiệu lực của khách', () => {
     assert.equal(signedByCustomerOnly(ready), true)
@@ -86,7 +105,9 @@ describe('ký trên ứng dụng', () => {
   })
   test('đã ký xong thì không hiện điều kiện chặn', () => {
     assert.deepEqual(openBlockers({ state: 'SIGNED_IN_APP', blockers: ['CONTRACT_SIGNED'] }), [])
-    assert.deepEqual(openBlockers({ state: 'NOT_READY', blockers: ['DEPOSIT_NOT_VERIFIED'] }), ['DEPOSIT_NOT_VERIFIED'])
+    assert.deepEqual(openBlockers({ state: 'NOT_READY', blockers: ['CONTRACT_NOT_FINALIZED'] }), [
+      'CONTRACT_NOT_FINALIZED',
+    ])
   })
   test('thông tin bổ sung: khoá không dấu, không ghi đè dữ liệu đã có, không chèn giá', () => {
     assert.equal(supplementKey('Số CCCD'), 'So_CCCD')

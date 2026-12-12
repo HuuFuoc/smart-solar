@@ -1,7 +1,8 @@
 import { get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 import type { SignContractRequest, SigningResetAnswerRequest } from '@/types/req/customerContractSigningReq'
-import type { ReadinessDecisionRequest, ReviewDecisionRequest } from '@/types/req/managerTechnicalReq'
+import type { ReadinessDecisionRequest } from '@/types/req/managerTechnicalReq'
+import type { SigningRejectRequest } from '@/types/req/staffContractSigningReq'
 import type {
   ContractTechnicalReviewView,
   FinalDocumentView,
@@ -13,7 +14,8 @@ import type {
 import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type { ContractWarrantyScheduleView } from '@/types/res/warrantyRes'
 
-// Duyệt kỹ thuật, ký trên ứng dụng và điều kiện thi công của hợp đồng 30/70. Link tệp ký sẵn xin đúng lúc bấm, không giữ lại
+// Chuẩn bị hợp đồng, ký trên ứng dụng và điều kiện thi công của hợp đồng 30/70 (Business V4: kỹ thuật viên hoàn tất, khách ký, quản lý
+// ký xác nhận hoặc từ chối). Link tệp ký sẵn xin đúng lúc bấm, không giữ lại
 
 const {
   technicianContractReview: tech,
@@ -49,12 +51,6 @@ export const listTechnicalReviews = (params: { status?: string; page: number; pa
 
 export const getManagerReview = (contractId: string) => get<ContractTechnicalReviewView>(manager.base(contractId))
 
-export const approveReview = (contractId: string, body: ReviewDecisionRequest) =>
-  post<ContractTechnicalReviewView>(manager.approve(contractId), body)
-
-export const returnReview = (contractId: string, body: ReviewDecisionRequest) =>
-  post<ContractTechnicalReviewView>(manager.return(contractId), body)
-
 export const getWarrantySchedule = (viewer: SigningViewer, contractId: string) =>
   get<ContractWarrantyScheduleView>(schedule[viewer](contractId))
 
@@ -62,11 +58,20 @@ export const getWarrantySchedule = (viewer: SigningViewer, contractId: string) =
 export const getSigningPackage = (viewer: SigningViewer, contractId: string) =>
   get<SigningPackageView>(signingOf(viewer).base(contractId))
 
+/** Quản lý có uỷ quyền ký xác nhận sau khi khách đã ký. Thân lệnh giống lệnh ký của khách, chữ ký là ảnh của chính quản lý */
 export const signAsCompany = (contractId: string, body: SignContractRequest) =>
   post<SigningPackageView>(staffSigning.companySign(contractId), body)
 
-export const requestReset = (contractId: string, reason: string) =>
-  post<SigningPackageView>(staffSigning.resetRequest(contractId), { reason })
+/** Quản lý từ chối hợp đồng đã hoàn tất: hợp đồng về kỹ thuật viên, chữ ký của khách hết hiệu lực, hai bên ký lại bản mới */
+export const rejectSigning = (contractId: string, body: SigningRejectRequest) =>
+  post<SigningPackageView>(staffSigning.reject(contractId), body)
+
+export const signAsCustomer = (contractId: string, body: SignContractRequest) =>
+  post<SigningPackageView>(customerSigning.sign(contractId), body)
+
+/** Gửi kèm phiên ký đang xem: phiên đã đổi thì backend trả 409 CONTRACT_SIGNING_SESSION_MISMATCH */
+export const requestReset = (contractId: string, reason: string, signingSession: number) =>
+  post<SigningPackageView>(staffSigning.resetRequest(contractId), { reason, signingSession })
 
 export const retryFinalDocument = (contractId: string) =>
   post<FinalDocumentView>(staffSigning.finalDocumentRetry(contractId))

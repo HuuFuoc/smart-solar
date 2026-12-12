@@ -7,8 +7,7 @@ import { Notice } from '@/components/common/ui/lists'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { InstallmentCashReceipt } from '@/features/cash-receipts/InstallmentCashReceipt'
-import { acceptedReceipt, cashReceiptUnderReview, receiptPanelFor } from '@/features/cash-receipts/cashReceiptRules'
-import { CashConfirmDialog } from '@/features/contracts/CashConfirmDialog'
+import { acceptedReceipt, cashReceiptUnderReview } from '@/features/cash-receipts/cashReceiptRules'
 import { paymentStatusMeta } from '@/features/contracts/contractDisplay'
 import { formatCountdown, secondsLeft } from '@/features/contracts/customerContractRules'
 import {
@@ -28,7 +27,6 @@ import { PaymentQr } from '@/features/payments/PaymentQr'
 import { isCheckoutUrl } from '@/features/payments/payosReturn'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
-import { useConfirmAttemptCashMutation } from '@/hooks/usePaymentDesk'
 import {
   useCancelInstallmentPaymentMutation,
   useInstallmentPaymentQuery,
@@ -39,10 +37,11 @@ import type { InstallmentActor } from '@/services/installmentService'
 import type { InstallmentPaymentView } from '@/types/res/paymentPlanRes'
 
 // Thanh toán một khoản của hợp đồng 30/70. Kỹ thuật viên (tại công trình) và khách (trong ứng dụng) mở QR PayOS hoặc ghi trả
-// tiền mặt; nhân viên khác chỉ đọc, quản lý / quản trị xác nhận tiền mặt đúng số của khoản. "Đã trả" chỉ hiện khi backend trả
-// PAID; trang PayOS chuyển về hay khách nói đã quét đều không đủ. Mở / huỷ bị giới hạn số lần nên chỉ gọi khi bấm. Tiền mặt tại
-// công trình: kỹ thuật viên chụp phiếu thu gửi quản lý (InstallmentCashReceipt); phiếu đang chờ xét thì không bỏ chọn tiền mặt và
-// không xác nhận trực tiếp được (backend 409 PAYMENT_CASH_RECEIPT_UNDER_REVIEW). Khách không thấy phiếu thu
+// tiền mặt; nhân viên khác chỉ đọc. "Đã trả" chỉ hiện khi backend trả PAID; trang PayOS chuyển về hay khách nói đã quét đều không
+// đủ. Mở / huỷ bị giới hạn số lần nên chỉ gọi khi bấm. Business V4 (backend 0b95388): tiền mặt do kỹ thuật viên được giao xác nhận
+// trên ứng dụng di động khi nhận tiền, không còn phiếu thu hay nhân viên xác nhận; web không xác nhận tiền mặt. Phiếu thu gửi trước
+// V4 chỉ còn đọc (InstallmentCashReceipt); phiếu còn mở thì không bỏ chọn tiền mặt được (409 PAYMENT_CASH_RECEIPT_UNDER_REVIEW).
+// Khách không thấy phiếu thu
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now())
@@ -163,37 +162,30 @@ function Attempts({ view }: { view: InstallmentPaymentView }) {
   )
 }
 
-/**
- * `actor`: technician / customer mở và huỷ được; staff chỉ đọc. `canConfirmCash`: quản lý / quản trị xác nhận tiền mặt ngay tại
- * đây (cùng lệnh của bàn thu tiền, số tiền đúng bằng khoản)
- */
+/** `actor`: technician / customer mở và huỷ được; staff chỉ đọc */
 export function InstallmentPaymentBlock({
   actor,
   contractId,
   sequence,
-  canConfirmCash = false,
 }: {
   actor: InstallmentActor
   contractId: string
   sequence: number
-  canConfirmCash?: boolean
 }) {
   const target = { contractId, sequence }
   const query = useInstallmentPaymentQuery(actor, target)
   const writer = actor === 'staff' ? null : actor
   const start = useStartInstallmentPaymentMutation(writer ?? 'customer')
   const cancel = useCancelInstallmentPaymentMutation(writer ?? 'customer')
-  const confirm = useConfirmAttemptCashMutation()
   const [askCash, setAskCash] = useState(false)
-  const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const busy = start.isPending || cancel.isPending
   const view = query.data
   const refreshContract = useRefreshContractWorld()
   const lastState = useRef<string | null>(null)
 
-  // Khối này chỉ vẽ cho khoản hợp đồng còn ghi DUE. Lần hỏi lại thấy backend đã ghi PAID (PayOS xác minh, quản lý xác nhận tiền
-  // mặt) thì hợp đồng đã đổi chặng: tải lại hợp đồng, lịch, dự án. Chỉ báo "đã nhận" khi chính lần xem này thấy đổi sang PAID
+  // Khối này chỉ vẽ cho khoản hợp đồng còn ghi DUE. Lần hỏi lại thấy backend đã ghi PAID (PayOS xác minh, kỹ thuật viên xác nhận
+  // tiền mặt) thì hợp đồng đã đổi chặng: tải lại hợp đồng, lịch, dự án. Chỉ báo "đã nhận" khi chính lần xem này thấy đổi sang PAID
   const paymentState = view?.paymentState ?? null
   const paidAmount = view?.amount
   const paidName = view ? installmentName(view) : ''
@@ -211,7 +203,9 @@ export function InstallmentPaymentBlock({
     try {
       await start.mutateAsync({ ...target, method })
       toast.success(
-        method === 'CASH' ? 'Đã ghi trả tiền mặt. Chờ kinh doanh xác nhận đã thu.' : 'Đã tạo mã QR. Chờ PayOS xác nhận.',
+        method === 'CASH'
+          ? 'Đã ghi trả tiền mặt. Kỹ thuật viên sẽ xác nhận khi nhận tiền.'
+          : 'Đã tạo mã QR. Chờ PayOS xác nhận.',
       )
       setAskCash(false)
     } catch (e) {
@@ -262,9 +256,13 @@ export function InstallmentPaymentBlock({
       {isVerifiedInstallmentPaid(view) ? (
         <Notice tone="ok" title={`Đã nhận ${formatVnd(view.amount)}`}>
           {accepted
-            ? `Quản lý đã xác nhận phiếu thu ${accepted.receiptNumber}`
+            ? `Đã xác nhận phiếu thu ${accepted.receiptNumber}`
             : view.current?.method === 'CASH'
-              ? 'Quản lý đã xác nhận tiền mặt'
+              ? view.current.confirmedByUserId && !view.current.evidenceFileId
+                ? `Kỹ thuật viên đã xác nhận nhận tiền mặt${
+                    view.current.providerReference ? ` (số tham chiếu ${view.current.providerReference})` : ''
+                  }`
+                : 'Đã xác nhận tiền mặt'
               : 'PayOS đã xác nhận'}
           {view.paidAt ? ` lúc ${formatMoment(view.paidAt)}` : ''}
           {view.paidLate ? '. Trả sau hạn.' : '.'}
@@ -272,20 +270,27 @@ export function InstallmentPaymentBlock({
       ) : view.paymentState === 'ONLINE_IN_PROGRESS' ? (
         <QrBlock view={view} actor={actor} checking={query.isFetching} onCheck={() => void query.refetch()} />
       ) : view.paymentState === 'AWAITING_CASH_CONFIRMATION' ? (
-        receiptPanelFor(actor, view) ? (
-          <InstallmentCashReceipt actor={actor} view={view} canReview={canConfirmCash} />
-        ) : (
-          <p className="text-body text-fg-2">
-            {actor === 'customer'
-              ? 'Bạn đã chọn trả tiền mặt. Khoản này chỉ được ghi đã trả khi Smart Solar xác nhận đã thu đủ.'
-              : 'Chờ kinh doanh xác nhận đã thu (đúng số tiền, số phiếu thu, ảnh phiếu thu).'}
-          </p>
-        )
+        <div className="space-y-3">
+          {actor === 'technician' ? (
+            <Notice tone="info" title="Xác nhận tiền mặt trên ứng dụng di động">
+              Nhận đủ {formatVnd(view.amount)} thì xác nhận trên ứng dụng Smart Solar. Web không xác nhận tiền mặt.
+            </Notice>
+          ) : (
+            <p className="text-body text-fg-2">
+              {actor === 'customer'
+                ? 'Bạn đã chọn trả tiền mặt. Kỹ thuật viên sẽ xác nhận khi nhận tiền; khoản này chỉ được ghi đã trả sau đó.'
+                : 'Chờ kỹ thuật viên phụ trách xác nhận đã nhận tiền mặt.'}
+            </p>
+          )}
+          <InstallmentCashReceipt actor={actor} view={view} />
+        </div>
       ) : view.paymentState === 'NOT_PAYABLE' ? (
         <p className="text-body text-fg-2">
           {view.kind === 'BALANCE' && view.installmentStatus === 'PENDING'
             ? 'Khoản 70% mở khi khách nghiệm thu công trình, hạn trả tối đa 72 giờ sau đó.'
-            : 'Khoản này chưa trả được lúc này.'}
+            : view.kind === 'DEPOSIT' && view.installmentStatus === 'DUE'
+              ? 'Hợp đồng cần được hai bên ký trước khi đặt cọc.'
+              : 'Khoản này chưa trả được lúc này.'}
         </p>
       ) : null}
 
@@ -315,11 +320,6 @@ export function InstallmentPaymentBlock({
                 : 'Huỷ mã QR'}
           </Button>
         )}
-        {canConfirmCash && view.paymentState === 'AWAITING_CASH_CONFIRMATION' && view.current && !underReview && (
-          <Button icon="task_alt" variant="soft" onClick={() => setConfirming(true)}>
-            Xác nhận đã thu
-          </Button>
-        )}
       </div>
       {writer && canCancelInstallment(view) && !underReview && (
         <p className="text-meta text-fg-2">Muốn đổi cách trả thì huỷ lần đang mở trước.</p>
@@ -336,8 +336,8 @@ export function InstallmentPaymentBlock({
         >
           <DialogTitle>{actor === 'customer' ? 'Trả tiền mặt?' : 'Khách trả tiền mặt?'}</DialogTitle>
           <p className="mt-2 text-body text-fg-2">
-            {name} {formatVnd(view.amount)}. Chọn tiền mặt chưa phải đã trả: kinh doanh xác nhận đã thu (đúng số
-            tiền, số phiếu thu, ảnh phiếu thu) thì khoản này mới được ghi đã trả.
+            {name} {formatVnd(view.amount)}. Chọn tiền mặt chưa phải đã trả: kỹ thuật viên phụ trách xác nhận khi nhận đủ
+            tiền thì khoản này mới được ghi đã trả.
           </p>
           {error && (
             <div role="alert" className="mt-4">
@@ -353,18 +353,6 @@ export function InstallmentPaymentBlock({
             </Button>
           </DialogFooter>
         </ModalDialog>
-      )}
-      {confirming && view.current && (
-        <CashConfirmDialog
-          target={{
-            title: `${name} của hợp đồng ${view.contractNumber}`,
-            amount: view.amount,
-            currency: view.currency,
-            successText: `Đã ghi nhận ${name.toLowerCase()} trả tiền mặt.`,
-            confirm: (body) => confirm.mutateAsync({ attemptId: view.current!.paymentAttemptId, body }),
-          }}
-          onClose={() => setConfirming(false)}
-        />
       )}
     </div>
   )

@@ -119,17 +119,15 @@ describe('bước tiền mặt theo phiếu thu', () => {
 })
 
 describe('API phiếu thu', () => {
-  test('đường dẫn API đúng swagger của backend và mọi mã lỗi phiếu thu có câu tiếng Việt', () => {
-    assert.equal(
-      ENDPOINTS.technicianAfterSales.quotationCashReceipt('q1'),
-      '/technicians/me/after-sales/quotations/q1/payment/cash-receipt',
-    )
+  test('đường dẫn đọc đúng swagger của backend, lệnh ghi đã gỡ, mọi mã lỗi phiếu thu có câu tiếng Việt', () => {
+    // Business V4: gửi / xác nhận / yêu cầu bổ sung phiếu thu trả 410 ENDPOINT_RETIRED
+    assert.equal(ENDPOINTS.technicianAfterSales.quotationCashReceipt, undefined)
+    assert.equal(ENDPOINTS.managerPayments.acceptCashReceipt, undefined)
+    assert.equal(ENDPOINTS.managerPayments.rejectCashReceipt, undefined)
     assert.equal(
       ENDPOINTS.technicianAfterSales.quotationCashReceiptEvidenceUrl('q1', 'r1'),
       '/technicians/me/after-sales/quotations/q1/payment/cash-receipts/r1/evidence/url',
     )
-    assert.equal(ENDPOINTS.managerPayments.acceptCashReceipt('r1'), '/manager/payments/cash-receipts/r1/accept')
-    assert.equal(ENDPOINTS.managerPayments.rejectCashReceipt('r1'), '/manager/payments/cash-receipts/r1/reject')
     for (const code of [
       'NOT_FOUND',
       'ALREADY_SUBMITTED',

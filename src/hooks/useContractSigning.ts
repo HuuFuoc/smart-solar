@@ -1,11 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isInAppSigning } from '@/features/contract-review/reviewDisplay'
 import { contractKeys } from '@/hooks/useContracts'
 import { customerContractKeys } from '@/hooks/useCustomerContracts'
 import type { ApiError } from '@/services/api/errors'
 import * as service from '@/services/contractSigningService'
 import type { SigningViewer } from '@/services/contractSigningService'
 import type { SignContractRequest, SigningResetAnswerRequest } from '@/types/req/customerContractSigningReq'
-import type { ReadinessDecisionRequest, ReviewDecisionRequest } from '@/types/req/managerTechnicalReq'
+import type { ReadinessDecisionRequest } from '@/types/req/managerTechnicalReq'
+import type { SigningRejectRequest } from '@/types/req/staffContractSigningReq'
 import type {
   ContractTechnicalReviewView,
   FinalDocumentView,
@@ -86,12 +88,6 @@ export const useSaveSupplementMutation = (contractId: string) =>
 export const useSubmitReviewMutation = (contractId: string) =>
   useReviewMutation('technician', contractId, (revision: number) => service.submitForReview(contractId, revision))
 
-export const useApproveReviewMutation = (contractId: string) =>
-  useReviewMutation('manager', contractId, (body: ReviewDecisionRequest) => service.approveReview(contractId, body))
-
-export const useReturnReviewMutation = (contractId: string) =>
-  useReviewMutation('manager', contractId, (body: ReviewDecisionRequest) => service.returnReview(contractId, body))
-
 export function useWarrantyScheduleQuery(viewer: SigningViewer, contractId: string | undefined) {
   return useQuery<ContractWarrantyScheduleView, ApiError>({
     queryKey: contractSigningKeys.schedule(viewer, contractId ?? ''),
@@ -117,11 +113,33 @@ export function useSigningPackageQuery(viewer: SigningViewer, contractId: string
   })
 }
 
-function useSigningMutation<V, T = SigningPackageView>(
-  viewer: SigningViewer,
-  contractId: string,
-  run: (v: V) => Promise<T>,
-) {
+/**
+ * Gói ký của một hợp đồng 30/70 và cách ký: true là ký trên ứng dụng (Business V4), false là hợp đồng giấy / quy trình cũ hoặc đọc
+ * gói ký lỗi (trang giữ các khối cũ), null khi đang tải. Không có `contractId` (hợp đồng trả 100%) thì không gọi và là false
+ */
+export function useInAppSigning(viewer: SigningViewer, contractId: string | undefined) {
+  const query = useSigningPackageQuery(viewer, contractId)
+  const inApp = query.data ? isInAppSigning(query.data) : !contractId || query.isError ? false : null
+  return { query, inApp }
+}
+
+/**
+ * Link xem PDF đủ chữ ký ngay trên trang hợp đồng. Xin khi khối hiện; khoá riêng, không nằm dưới khoá gói ký để làm mới gói ký không
+ * tải lại khung PDF; bỏ khỏi bộ nhớ ngay khi khối đóng (gcTime 0), không lưu, không log
+ */
+export function useFinalDocumentLinkQuery(viewer: SigningViewer, contractId: string, fileKey: string | null) {
+  return useQuery<Awaited<ReturnType<typeof service.getFinalDocumentUrl>>, ApiError>({
+    queryKey: ['final-document-link', viewer, contractId, fileKey ?? ''],
+    queryFn: () => service.getFinalDocumentUrl(viewer, contractId, 'inline'),
+    enabled: fileKey !== null,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  })
+}
+
+function useSigningMutation<V, T = SigningPackageView>(viewer: SigningViewer, run: (v: V) => Promise<T>) {
   const queryClient = useQueryClient()
   return useMutation<T, ApiError, V>({
     mutationFn: run,
@@ -130,7 +148,8 @@ function useSigningMutation<V, T = SigningPackageView>(
         viewer === 'customer'
           ? [queryClient.invalidateQueries({ queryKey: customerContractKeys.all })]
           : [
-              queryClient.invalidateQueries({ queryKey: contractSigningKeys.package('staff', contractId) }),
+              // Ký xác nhận / từ chối đổi cả nội dung duyệt và hàng chờ của quản lý, không chỉ gói ký
+              queryClient.invalidateQueries({ queryKey: contractSigningKeys.all }),
               queryClient.invalidateQueries({ queryKey: contractKeys.all }),
             ],
       ),
@@ -138,21 +157,29 @@ function useSigningMutation<V, T = SigningPackageView>(
 }
 
 export const useCompanySignMutation = (contractId: string) =>
-  useSigningMutation('staff', contractId, (body: SignContractRequest) => service.signAsCompany(contractId, body))
+  useSigningMutation('staff', (body: SignContractRequest) => service.signAsCompany(contractId, body))
+
+export const useRejectSigningMutation = (contractId: string) =>
+  useSigningMutation('staff', (body: SigningRejectRequest) => service.rejectSigning(contractId, body))
+
+export const useCustomerSignMutation = (contractId: string) =>
+  useSigningMutation('customer', (body: SignContractRequest) => service.signAsCustomer(contractId, body))
 
 export const useRequestResetMutation = (contractId: string) =>
-  useSigningMutation('staff', contractId, (reason: string) => service.requestReset(contractId, reason))
+  useSigningMutation('staff', (v: { reason: string; signingSession: number }) =>
+    service.requestReset(contractId, v.reason, v.signingSession),
+  )
 
 export const useRetryFinalDocumentMutation = (contractId: string) =>
-  useSigningMutation<void, FinalDocumentView>('staff', contractId, () => service.retryFinalDocument(contractId))
+  useSigningMutation<void, FinalDocumentView>('staff', () => service.retryFinalDocument(contractId))
 
 export const useWithdrawSignatureMutation = (contractId: string) =>
-  useSigningMutation('customer', contractId, (v: { reason: string; signingSession: number }) =>
+  useSigningMutation('customer', (v: { reason: string; signingSession: number }) =>
     service.withdrawSignature(contractId, v.reason, v.signingSession),
   )
 
 export const useAnswerResetMutation = (contractId: string) =>
-  useSigningMutation('customer', contractId, (body: SigningResetAnswerRequest) => service.answerReset(contractId, body))
+  useSigningMutation('customer', (body: SigningResetAnswerRequest) => service.answerReset(contractId, body))
 
 export function useInstallationReadinessQuery(projectId: string | undefined) {
   return useQuery<InstallationReadinessView, ApiError>({

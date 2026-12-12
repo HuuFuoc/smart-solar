@@ -29,7 +29,7 @@ import { cx } from '@/utils/cx'
 const WAIT_TEXT: Record<NonNullable<ReturnType<typeof installmentWaitReason>>, string> = {
   'balance-after-acceptance': 'Mở khi khách nghiệm thu công trình',
   'deposit-closed': 'Không còn trả được (hợp đồng đã qua bước trả 30%)',
-  'balance-needs-signature': 'Chờ ký hợp đồng giấy',
+  'balance-needs-signature': 'Chờ ký hợp đồng',
   cancelled: 'Đã huỷ cùng hợp đồng',
 }
 
@@ -86,7 +86,9 @@ export function PlanSummary({
             v: <span className={split.overdue > 0 ? 'tnum text-danger' : 'tnum'}>{formatVnd(split.overdue)}</span>,
           },
           { k: 'Hạn gần nhất', v: plan.nextDueAt ? <span className="tnum">{formatMoment(plan.nextDueAt)}</span> : '—' },
-          { k: 'Hợp đồng giấy', v: plan.paperSigned ? 'Đã ký, đã tải đủ trang' : 'Chưa ký' },
+          ...(plan.paperSigned || plan.signature
+            ? [{ k: 'Hợp đồng giấy', v: plan.paperSigned ? 'Đã ký, đã tải đủ trang' : 'Chưa ký' }]
+            : []),
           { k: 'Quyền sở hữu thiết bị', v: ownershipText(plan.ownershipStatus) },
         ]}
       />
@@ -138,9 +140,11 @@ function PlanTiles({ plan, now }: { plan: ContractPaymentPlanView; now: number }
         <Tile label="Hạn gần nhất" value={plan.nextDueAt ? formatMoment(plan.nextDueAt) : '—'} />
       </dl>
       <dl className="grid gap-2 sm:grid-cols-2">
-        <InfoBox label="Hợp đồng giấy" icon={plan.paperSigned ? 'check' : 'schedule'} done={plan.paperSigned}>
-          {plan.paperSigned ? 'Đã ký, đã tải đủ trang' : 'Chưa ký'}
-        </InfoBox>
+        {(plan.paperSigned || plan.signature) && (
+          <InfoBox label="Hợp đồng giấy" icon={plan.paperSigned ? 'check' : 'schedule'} done={plan.paperSigned}>
+            {plan.paperSigned ? 'Đã ký, đã tải đủ trang' : 'Chưa ký'}
+          </InfoBox>
+        )}
         <InfoBox
           label="Quyền sở hữu thiết bị"
           icon={OWNERSHIP_ICONS[plan.ownershipStatus ?? ''] ?? 'remove'}
@@ -157,12 +161,10 @@ function PlanTiles({ plan, now }: { plan: ContractPaymentPlanView; now: number }
 export function InstallmentPlanPanel({
   contract: c,
   actor,
-  canConfirmCash = false,
   variant = 'plain',
 }: {
   contract: ContractView & { paymentPlan: ContractPaymentPlanView }
   actor: InstallmentActor
-  canConfirmCash?: boolean
   variant?: 'plain' | 'card'
 }) {
   const plan = c.paymentPlan
@@ -191,7 +193,7 @@ export function InstallmentPlanPanel({
     <Panel id="installments" className="scroll-mt-6">
       <PanelHeader
         title="Thanh toán theo khoản (30% và 70%)"
-        description="Trả 30% trước khi ký hợp đồng giấy; khoản 70% mở khi khách nghiệm thu, hạn tối đa 72 giờ."
+        description="Trả 30% sau khi khách và quản lý đã ký hợp đồng; khoản 70% mở khi khách nghiệm thu, hạn tối đa 72 giờ."
       />
       <PanelBody className="space-y-4">
         {plan.termsPendingLegalReview && (
@@ -213,12 +215,7 @@ export function InstallmentPlanPanel({
         <InstallmentAllocationTable plan={plan} variant={variant} />
         {live.map((i) => (
           <div key={i.installmentId} className="border-t border-line pt-4">
-            <InstallmentPaymentBlock
-              actor={actor}
-              contractId={c.contractId}
-              sequence={i.sequence}
-              canConfirmCash={canConfirmCash}
-            />
+            <InstallmentPaymentBlock actor={actor} contractId={c.contractId} sequence={i.sequence} />
           </div>
         ))}
         {plan.fullyPaid && <Notice tone="ok">Đã trả đủ 100% hợp đồng.</Notice>}

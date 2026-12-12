@@ -116,6 +116,7 @@ export function collectedComponents(v: Pick<FinanceOverviewView, 'collectedByCom
 /** Thứ tự chặng của gói 30/70 (để tô màu đậm dần theo tiến độ) */
 export const STAGE_ORDER = [
   'DRAFT_CREATED',
+  'SIGNED_AWAITING_DEPOSIT',
   'DEPOSIT_VERIFIED',
   'READY_FOR_INSTALLATION',
   'BALANCE_DUE',

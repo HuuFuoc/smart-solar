@@ -8,36 +8,45 @@ import { ListPager } from '@/components/common/ui/pagination'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { EmptyState } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
-import { REVIEW_STATUSES, reviewStatusMeta } from '@/features/contract-review/reviewDisplay'
+import {
+  DEFAULT_REVIEW_FILTER,
+  REVIEW_STATUSES,
+  reviewFilterLabel,
+  reviewStatusMeta,
+} from '@/features/contract-review/reviewDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useTechnicalReviewQueue } from '@/hooks/useContractSigning'
 import { ROUTES, withId } from '@/routes/paths'
 import { formatMoney } from '@/utils/format'
 
-// Hàng chờ duyệt kỹ thuật của quản lý. Duyệt ở trang chi tiết, sau khi đọc khảo sát, cấu hình và bảng bảo hành
+// Hàng chờ ký xác nhận của quản lý (Business V4). Mặc định là hợp đồng khách đã ký, chờ quản lý ký xác nhận hoặc từ chối; ký ở trang
+// chi tiết sau khi đọc nội dung khách đã ký, khảo sát, cấu hình và bảng bảo hành
 
 const PAGE_SIZE = 20
-const CHIPS = REVIEW_STATUSES.map((value) => ({ value, label: reviewStatusMeta(value).label }))
+const CHIPS = REVIEW_STATUSES.map((value) => ({ value, label: reviewFilterLabel(value) }))
 type Status = (typeof REVIEW_STATUSES)[number]
 
 export function ManageContractReviewsPage() {
   const [params, setParams] = useSearchParams()
   const requested = params.get('trang-thai')
-  const status: Status = REVIEW_STATUSES.find((s) => s === requested) ?? 'PENDING_REVIEW'
+  const status: Status = REVIEW_STATUSES.find((s) => s === requested) ?? DEFAULT_REVIEW_FILTER
   const [page, setPage] = useState(1)
   const query = useTechnicalReviewQueue({ status, page, pageSize: PAGE_SIZE })
 
   return (
     <>
-      <PageHeader title="Duyệt kỹ thuật hợp đồng" description="Khách chỉ trả 30% và ký được sau khi bạn duyệt." />
+      <PageHeader
+        title="Ký xác nhận hợp đồng"
+        description="Khách ký trước trên ứng dụng, bạn ký xác nhận sau. Khách chỉ trả 30% khi đủ hai chữ ký."
+      />
       <FilterChips
-        label="Trạng thái duyệt"
+        label="Bước ký"
         className="mb-4"
         chips={CHIPS}
         value={status}
         onChange={(next) => {
           setPage(1)
-          setParams(next === 'PENDING_REVIEW' ? {} : { 'trang-thai': next }, { replace: true })
+          setParams(next === DEFAULT_REVIEW_FILTER ? {} : { 'trang-thai': next }, { replace: true })
         }}
       />
       <QueryBoundary query={query}>
@@ -50,7 +59,7 @@ export function ManageContractReviewsPage() {
                 <thead>
                   <tr>
                     <Th>Hợp đồng</Th>
-                    <Th>Lần gửi</Th>
+                    <Th>Lần hoàn tất</Th>
                     <Th className="text-right">Giá trị</Th>
                     <Th>Trạng thái</Th>
                     <Th>
@@ -60,7 +69,11 @@ export function ManageContractReviewsPage() {
                 </thead>
                 <tbody>
                   {data.items.map((r) => {
-                    const meta = reviewStatusMeta(r.technicalReviewStatus)
+                    // Nhóm "chờ bạn ký" vẫn ghi PENDING_REVIEW: hiện đúng việc của quản lý thay vì "chờ ký" chung chung
+                    const meta =
+                      status === 'AWAITING_COUNTERSIGNATURE'
+                        ? { tone: 'warn' as const, label: 'Khách đã ký, chờ bạn' }
+                        : reviewStatusMeta(r.technicalReviewStatus)
                     const to = withId(ROUTES.manage.contractReview, r.contractId)
                     return (
                       <Tr key={r.contractId}>
@@ -69,8 +82,8 @@ export function ManageContractReviewsPage() {
                             {r.contractNumber}
                           </Link>
                         </Td>
-                        <Td label="Lần gửi" className="tnum">
-                          {r.submittedAt ? `Lần ${r.round}, ${formatMoment(r.submittedAt)}` : 'Chưa gửi'}
+                        <Td label="Lần hoàn tất" className="tnum">
+                          {r.submittedAt ? `Lần ${r.round}, ${formatMoment(r.submittedAt)}` : 'Chưa hoàn tất'}
                         </Td>
                         <Td label="Giá trị" className="tnum text-fg lg:text-right">
                           {formatMoney(r.totalAmount, r.currency)}

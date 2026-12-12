@@ -11,6 +11,7 @@ import { ProgressTracker } from '@/components/common/ui/progress-tracker'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { Skeleton, UnavailableState } from '@/components/common/ui/states'
 import { usePageCrumb } from '@/components/layout/page-crumb'
+import { InAppContractContent, InAppContractPanel } from '@/features/contract-review/InAppContract'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import { ContractEventLog } from '@/features/contracts/ContractEventLog'
 import { ContractPaymentPanel } from '@/features/contracts/ContractPaymentPanel'
@@ -45,10 +46,17 @@ import { InstallmentPlanPanel } from '@/features/payment-plan/InstallmentPlanPan
 import { ContractSnapshotPanel } from '@/features/payment-plan/ContractSnapshotPanel'
 import { SignatureSetPanel } from '@/features/payment-plan/SignatureSetPanel'
 import { TechContractSchedulePanel } from '@/features/installation-schedules/TechContractSchedulePanel'
-import { formatVnd, planNextStep, planTrackerSteps, stageMeta } from '@/features/payment-plan/paymentPlanDisplay'
+import {
+  formatVnd,
+  isPaperSignedPlan,
+  planNextStep,
+  planTrackerSteps,
+  stageMeta,
+} from '@/features/payment-plan/paymentPlanDisplay'
 import { isPaymentPlanContract, planPermissions } from '@/features/payment-plan/paymentPlanRules'
 import type { ContractPaymentPlanView } from '@/types/res/paymentPlanRes'
 import { isSchedulableContract } from '@/features/installation-schedules/scheduleRules'
+import { useInAppSigning } from '@/hooks/useContractSigning'
 import { useTechnicianAssignment } from '@/hooks/usePaymentPlan'
 import { StaffContractSchedulePanel } from '@/features/installation-schedules/StaffContractSchedulePanel'
 import { OfficialDocumentDialog } from '@/features/contracts/OfficialDocumentDialog'
@@ -84,6 +92,14 @@ const DETAIL_PATTERNS: Record<ContractViewer, string> = {
   technician: ROUTES.tech.contract,
   manager: ROUTES.manage.contract,
   admin: ROUTES.admin.contract,
+}
+
+/** Trang ký trên ứng dụng của hợp đồng 30/70 */
+const SIGNING_PATTERNS: Record<ContractViewer, string> = {
+  sales: ROUTES.ops.contractSigning,
+  technician: ROUTES.tech.contractSigning,
+  manager: ROUTES.manage.contractSigning,
+  admin: ROUTES.admin.contractSigning,
 }
 
 const INSTALLATIONS: Partial<Record<ContractViewer, string>> = {
@@ -319,7 +335,12 @@ function PlanAside({ contract: c, plan }: { contract: ContractView; plan: Contra
             items={[
               { k: 'Số hợp đồng', v: c.contractNumber },
               { k: 'Phiên bản', v: versionLabel(c) },
-              { k: 'Cách trả', v: 'Hai khoản: 30% trước khi ký, 70% sau nghiệm thu' },
+              {
+                k: 'Cách trả',
+                v: isPaperSignedPlan(plan)
+                  ? 'Hai khoản: 30% trước khi ký giấy, 70% sau nghiệm thu'
+                  : 'Hai khoản: 30% sau khi hai bên ký, 70% sau nghiệm thu',
+              },
               { k: 'Yêu cầu khảo sát', v: shortCode(c.surveyRequestId) },
               { k: 'Phiên bản điều khoản', v: plan.termsVersion ?? '—' },
               { k: 'Đã trả đủ', v: plan.fullyPaid ? formatMoment(c.paidAt) : 'Chưa' },
@@ -383,7 +404,8 @@ function ContractAside({ contract: c, viewer }: { contract: ContractView; viewer
 
 /**
  * Hợp đồng 30/70: hai khoản trả, hợp đồng giấy nhiều trang, lịch thi công. Ẩn mọi thao tác của luồng cũ (phát hành, PDF chính
- * thức, gửi ký, duyệt bản ký, phụ lục, thu 100%): backend trả 409 CONTRACT_PAYMENT_PLAN_NOT_APPLICABLE cho hợp đồng này
+ * thức, gửi ký, duyệt bản ký, phụ lục, thu 100%): backend trả 409 CONTRACT_PAYMENT_PLAN_NOT_APPLICABLE cho hợp đồng này. Ký trên ứng
+ * dụng (Business V4): khối hợp đồng (tình trạng ký, PDF đủ chữ ký) và nội dung đã khoá để ký thay hợp đồng giấy, bản chụp, điều khoản
  */
 function PlanContract({
   contract: c,
@@ -402,6 +424,8 @@ function PlanContract({
   const can = planPermissions(viewer, { assigned: assignment === 'assigned' })
   const observer = viewer === 'technician' && assignment !== 'assigned'
   const checking = viewer === 'technician' && assignment === 'pending'
+  const { query: signing, inApp } = useInAppSigning('staff', c.contractId)
+  const pkg = inApp ? signing.data : undefined
   return (
     <>
       <PageHeader
@@ -432,19 +456,35 @@ function PlanContract({
               Thu tiền, tải ảnh hợp đồng giấy đã ký và hẹn ngày thi công do kỹ thuật viên đã khảo sát công trình làm.
             </Notice>
           )}
+          {inApp === null ? (
+            <Skeleton className="h-40" />
+          ) : (
+            pkg && (
+              <InAppContractPanel
+                p={pkg}
+                viewer={viewer}
+                signingPath={withId(SIGNING_PATTERNS[viewer], c.contractId)}
+              />
+            )
+          )}
+          {pkg && c.discard && (
+            <Notice title={`Bản nháp đã huỷ lúc ${formatMoment(c.discard.discardedAt)}`}>
+              <span className="whitespace-pre-line">{c.discard.reason}</span>
+            </Notice>
+          )}
           {checking ? (
             <Skeleton className="h-48" />
           ) : (
             <>
-              <InstallmentPlanPanel contract={c} actor={can.installmentActor} canConfirmCash={can.canConfirmCash} />
-              <SignatureSetPanel contract={c} writer={can.signatureWriter} reader="staff" />
+              <InstallmentPlanPanel contract={c} actor={can.installmentActor} />
+              {inApp === false && <SignatureSetPanel contract={c} writer={can.signatureWriter} reader="staff" />}
               {can.canPlanSchedule && isSchedulableContract(c) && <TechContractSchedulePanel contract={c} />}
             </>
           )}
           {can.canManageSchedule && isSchedulableContract(c) && <StaffContractSchedulePanel contract={c} />}
-          <ContractSnapshotPanel contract={c} />
+          {pkg ? <InAppContractContent p={pkg} /> : inApp === false && <ContractSnapshotPanel contract={c} />}
           {viewer !== 'technician' && <EquipmentLookup scope={{ contractId: c.contractId }} hideWhenEmpty />}
-          <ContentPanel contract={c} />
+          {inApp === false && <ContentPanel contract={c} />}
         </div>
         <PlanAside contract={c} plan={plan} />
       </div>

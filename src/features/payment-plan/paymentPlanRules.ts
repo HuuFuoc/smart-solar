@@ -58,8 +58,8 @@ export type PlanViewerRole = 'customer' | 'sales' | 'technician' | 'manager' | '
 /**
  * Việc mỗi vai trò làm được trên một hợp đồng 30/70. Mọi kỹ thuật viên đọc được mọi hợp đồng, nhưng chỉ người đã khảo sát công
  * trình (`assigned`) mới thu tiền, tải trang ký, hẹn ngày: backend trả 404 cho người khác trên đường của kỹ thuật viên, nên người
- * khác đọc bằng đường chỉ đọc của nhân viên. Chỉ kinh doanh / quản trị xác nhận tiền mặt (quản lý chỉ đọc); các việc khác của
- * kinh doanh vẫn chỉ đọc; khách trả trong ứng dụng, không tải trang ký
+ * khác đọc bằng đường chỉ đọc của nhân viên. Tiền mặt của khoản 30/70 do kỹ thuật viên được giao xác nhận trên ứng dụng (Business
+ * V4): nhân viên trên web không xác nhận; khách trả trong ứng dụng, không tải trang ký
  */
 export function planPermissions(role: PlanViewerRole, { assigned = true }: { assigned?: boolean } = {}) {
   const staffWriter = role === 'manager' || role === 'admin'
@@ -69,7 +69,6 @@ export function planPermissions(role: PlanViewerRole, { assigned = true }: { ass
     installmentActor: role === 'customer' ? 'customer' : fieldTechnician ? 'technician' : 'staff',
     /** Mở / huỷ thanh toán một khoản */
     canOpenPayment: role === 'customer' || fieldTechnician,
-    canConfirmCash: role === 'sales' || role === 'admin',
     /** Tải / thay / chốt trang hợp đồng giấy */
     signatureWriter: fieldTechnician ? 'technician' : staffWriter ? 'support' : null,
     /** Ghi lịch thi công đã thống nhất với khách */
@@ -136,9 +135,14 @@ export function moneySplit(plan: Pick<ContractPaymentPlanView, 'installments' | 
 
 // ---------- Thanh toán một khoản ----------
 
-/** Việc khách phải làm trên hợp đồng 30/70 theo chặng của backend: trả 30% (bản nháp), trả 70% (đến hạn / quá hạn), không có gì */
-export function customerPlanTodo(stage: string | null | undefined): 'pay-deposit' | 'pay-balance' | null {
-  if (stage === 'DRAFT_CREATED') return 'pay-deposit'
+/**
+ * Việc khách phải làm trên hợp đồng 30/70 theo chặng của backend (Business V4): ký trong ứng dụng (đang chuẩn bị, chờ ký), trả 30%
+ * (hai bên đã ký), trả 70% (đến hạn / quá hạn), không có gì. Chặng DRAFT_CREATED không nói khách đã ký chưa: trang ký của hợp
+ * đồng mới nói, nên việc ở đây chỉ là "xem hợp đồng"
+ */
+export function customerPlanTodo(stage: string | null | undefined): 'sign' | 'pay-deposit' | 'pay-balance' | null {
+  if (stage === 'DRAFT_CREATED') return 'sign'
+  if (stage === 'SIGNED_AWAITING_DEPOSIT') return 'pay-deposit'
   if (stage === 'BALANCE_DUE' || stage === 'BALANCE_OVERDUE') return 'pay-balance'
   return null
 }
@@ -157,8 +161,9 @@ export const isVerifiedInstallmentPaid = (
 ) => view?.paymentState === 'PAID' && view.installmentStatus === 'PAID'
 
 /**
- * Vì sao chưa trả được một khoản (null là trả được hoặc đã trả), theo PayableProblem của backend: khoản 70% chỉ mở khi khách
- * nghiệm thu; khoản 30% chỉ trả khi hợp đồng còn là bản nháp
+ * Vì sao chưa trả được một khoản (null là trả được, đã trả, hoặc để trạng thái thanh toán của backend quyết định), theo
+ * PayableProblem của backend 0b95388: khoản 70% chỉ mở khi khách nghiệm thu; khoản 30% của hợp đồng mới trả khi hai bên đã ký
+ * (SIGNED), của hợp đồng cũ khi còn là bản nháp
  */
 export function installmentWaitReason(
   i: Pick<InstallmentView, 'kind' | 'status'>,
@@ -167,7 +172,7 @@ export function installmentWaitReason(
   if (i.status === 'PAID') return null
   if (i.status === 'CANCELLED') return 'cancelled'
   if (i.status === 'PENDING') return 'balance-after-acceptance'
-  if (i.kind === 'DEPOSIT' && contractStatus !== 'DRAFT') return 'deposit-closed'
+  if (i.kind === 'DEPOSIT' && contractStatus !== 'DRAFT' && contractStatus !== 'SIGNED') return 'deposit-closed'
   if (i.kind === 'BALANCE' && contractStatus !== 'SIGNED') return 'balance-needs-signature'
   return null
 }

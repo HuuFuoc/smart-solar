@@ -4,6 +4,7 @@ import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Checkbox, Field, Input, Select } from '@/components/common/ui/field'
+import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
 import { PagedList } from '@/components/common/ui/pagination'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
@@ -14,6 +15,7 @@ import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { FormError } from '@/features/warranty/FormError'
 import { useAdminUsersQuery } from '@/hooks/useAdminUsers'
+import { isApiError } from '@/services/api/errors'
 import {
   useAuthorizeSignatoryMutation,
   useRevokeSignatoryMutation,
@@ -21,8 +23,9 @@ import {
 } from '@/hooks/useWarrantyConfig'
 import type { SignatoryView } from '@/types/res/warrantyRes'
 
-// Người được uỷ quyền ký phần công ty trên ứng dụng. Chỉ tài khoản quản lý hoặc quản trị đang hoạt động; vai trò thôi thì chưa đủ để ký.
-// Thu hồi chỉ chặn lần ký sau, chữ ký đã có vẫn giữ nguyên
+// Người được uỷ quyền ký xác nhận hợp đồng trên ứng dụng (Business V4, backend 0b95388): chỉ quản lý đang hoạt động, ký sau khi khách
+// đã ký. Vai trò thôi thì chưa đủ để ký. Uỷ quyền của quản trị từ trước V4 vẫn hiện nhưng không còn ký được, không nhận thông báo và
+// không tính là sẵn sàng: đánh dấu để quản trị thu hồi. Thu hồi chỉ chặn lần ký sau, chữ ký đã có vẫn giữ nguyên
 
 const REASON_MAX = 500
 
@@ -34,13 +37,19 @@ function useStaff() {
   const managers = useAdminUsersQuery(staffQuery('MANAGER'))
   const admins = useAdminUsersQuery(staffQuery('ADMIN'))
   return [
-    ...(managers.data?.items ?? []).map((u) => ({ ...u, roleLabel: 'Quản lý' })),
-    ...(admins.data?.items ?? []).map((u) => ({ ...u, roleLabel: 'Quản trị' })),
+    ...(managers.data?.items ?? []).map((u) => ({ ...u, role: 'MANAGER' as const })),
+    ...(admins.data?.items ?? []).map((u) => ({ ...u, role: 'ADMIN' as const })),
   ]
 }
 
+/** 409 khi uỷ quyền: người được chọn không còn là quản lý đang hoạt động, hoặc đã có quyền ký đang hiệu lực */
+const authorizeError = (error: unknown) =>
+  isApiError(error) && error.code === 'CONTRACT_SIGNATORY_NOT_AUTHORIZED'
+    ? new Error('Chỉ uỷ quyền được cho quản lý đang hoạt động và chưa có quyền ký. Tải lại danh sách rồi chọn lại.')
+    : error
+
 function AuthorizeDialog({ activeUserIds, onClose }: { activeUserIds: string[]; onClose: () => void }) {
-  const staff = useStaff().filter((u) => !activeUserIds.includes(u.id))
+  const managers = useStaff().filter((u) => u.role === 'MANAGER' && !activeUserIds.includes(u.id))
   const authorize = useAuthorizeSignatoryMutation()
   const [userId, setUserId] = useState('')
   const [title, setTitle] = useState('')
@@ -77,7 +86,7 @@ function AuthorizeDialog({ activeUserIds, onClose }: { activeUserIds: string[]; 
       >
         <DialogTitle>Uỷ quyền ký hợp đồng</DialogTitle>
         <p className="mt-1 text-body text-fg-2">
-          Người này sẽ ký phần công ty trên ứng dụng, sau khi khách đã ký và quản lý đã duyệt kỹ thuật.
+          Quản lý này sẽ ký xác nhận hợp đồng trên ứng dụng, sau khi khách đã ký. Khách trả 30% khi đủ hai chữ ký.
         </p>
         <div className="mt-4 space-y-4">
           <Field label="Tài khoản" required htmlFor="signatory-user" error={userError}>
@@ -88,10 +97,10 @@ function AuthorizeDialog({ activeUserIds, onClose }: { activeUserIds: string[]; 
               aria-invalid={userError ? true : undefined}
               onChange={(e) => setUserId(e.target.value)}
             >
-              <option value="">Chọn quản lý hoặc quản trị</option>
-              {staff.map((u) => (
+              <option value="">Chọn quản lý</option>
+              {managers.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.fullName || u.email} ({u.roleLabel})
+                  {u.fullName || u.email}
                 </option>
               ))}
             </Select>
@@ -125,7 +134,7 @@ function AuthorizeDialog({ activeUserIds, onClose }: { activeUserIds: string[]; 
               onChange={(e) => setMandate(e.target.value)}
             />
           </Field>
-          <FormError error={authorize.error} />
+          <FormError error={authorizeError(authorize.error)} />
         </div>
         <DialogFooter>
           <Button icon="close" variant="secondary" disabled={authorize.isPending} onClick={onClose}>
@@ -151,18 +160,27 @@ export function AdminContractSignatoriesPage() {
     const user = staff.find((u) => u.id === userId)
     return user ? user.fullName || user.email : `Tài khoản ${shortCode(userId)}`
   }
+  const isAdminHeld = (s: SignatoryView) => staff.some((u) => u.id === s.userId && u.role === 'ADMIN')
+  const managerReady = (query.data ?? []).some(
+    (s) => !s.revokedAt && staff.some((u) => u.id === s.userId && u.role === 'MANAGER'),
+  )
 
   return (
     <>
       <PageHeader
         title="Người ký hợp đồng"
-        description="Ai được ký phần công ty trên ứng dụng."
+        description="Quản lý được ký xác nhận hợp đồng trên ứng dụng, sau khi khách đã ký."
         actions={
           <Button icon="add" variant="primary" onClick={() => setAdding(true)}>
             Uỷ quyền
           </Button>
         }
       />
+      {query.data && staff.length > 0 && !managerReady && (
+        <Notice tone="warn" className="mb-4" title="Chưa có quản lý nào ký xác nhận được">
+          Hợp đồng khách đã ký sẽ dừng ở bước ký xác nhận cho tới khi có quản lý được uỷ quyền.
+        </Notice>
+      )}
       <Checkbox
         className="mb-4"
         label="Hiện cả người đã thu hồi"
@@ -174,7 +192,7 @@ export function AdminContractSignatoriesPage() {
           items.length === 0 ? (
             <EmptyState
               title="Chưa uỷ quyền cho ai"
-              description="Công ty chưa ký được hợp đồng trên ứng dụng cho tới khi có người được uỷ quyền."
+              description="Hợp đồng khách đã ký chờ ở bước ký xác nhận cho tới khi có quản lý được uỷ quyền."
             />
           ) : (
             <PagedList items={items} noun="người ký">
@@ -203,7 +221,18 @@ export function AdminContractSignatoriesPage() {
                           {formatMoment(s.authorizedAt)}
                         </Td>
                         <Td label="Trạng thái">
-                          <Badge tone={s.revokedAt ? 'neutral' : 'ok'}>{s.revokedAt ? 'Đã thu hồi' : 'Được ký'}</Badge>
+                          {!s.revokedAt && isAdminHeld(s) ? (
+                            <>
+                              <Badge tone="warn">Không còn ký được</Badge>
+                              <p className="mt-1 text-meta text-fg-2">
+                                Quản trị không ký hợp đồng nữa. Thu hồi quyền này.
+                              </p>
+                            </>
+                          ) : (
+                            <Badge tone={s.revokedAt ? 'neutral' : 'ok'}>
+                              {s.revokedAt ? 'Đã thu hồi' : 'Được ký'}
+                            </Badge>
+                          )}
                           {s.revokedAt && (
                             <p className="tnum mt-1 text-meta text-fg-2">
                               {formatMoment(s.revokedAt)}

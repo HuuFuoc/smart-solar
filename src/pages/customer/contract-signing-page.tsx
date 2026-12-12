@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
-import { Button } from '@/components/common/ui/button'
+import { Button, ButtonLink } from '@/components/common/ui/button'
 import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
@@ -9,8 +9,9 @@ import { usePageCrumb } from '@/components/layout/page-crumb'
 import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import { ContractContent, contentOfReview, contentOfSigning } from '@/features/contract-review/ContractContent'
+import { CustomerSignDialog } from '@/features/contract-review/CustomerSignDialog'
 import { FinalDocumentPanel, SignaturesPanel, SigningStatusPanel } from '@/features/contract-review/SigningStatus'
-import { signedByCustomerOnly } from '@/features/contract-review/reviewDisplay'
+import { canCustomerSign, signedByCustomerOnly } from '@/features/contract-review/reviewDisplay'
 import {
   useAnswerResetMutation,
   useSigningPackageQuery,
@@ -20,15 +21,16 @@ import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
 import type { SigningPackageView } from '@/types/res/contractSigningRes'
 
-// Khách theo dõi việc ký trên ứng dụng: đọc nội dung, bảng bảo hành, tải PDF cuối, rút chữ ký, trả lời đề nghị ký lại. Ký tay làm trên
-// ứng dụng điện thoại, web không mở thêm chỗ ký
+// Khách ký hợp đồng trong ứng dụng (Business V4, web và điện thoại cùng lệnh): đọc nội dung, bảng bảo hành, ký tay, tải PDF cuối, rút
+// chữ ký, trả lời đề nghị ký lại. Khách ký trước, quản lý Smart Solar ký xác nhận sau; đủ hai chữ ký thì khoản 30% mở ở trang hợp đồng
 
 function CustomerSigning({ p }: { p: SigningPackageView }) {
   const withdraw = useWithdrawSignatureMutation(p.contractId)
   const answer = useAnswerResetMutation(p.contractId)
-  const [open, setOpen] = useState<'withdraw' | 'confirm' | 'decline' | null>(null)
+  const [open, setOpen] = useState<'sign' | 'withdraw' | 'confirm' | 'decline' | null>(null)
   const pending = p.pendingResetRequest
   const withdrawable = signedByCustomerOnly(p) && pending === null
+  const signable = canCustomerSign(p)
 
   return (
     <div className="space-y-6">
@@ -36,8 +38,33 @@ function CustomerSigning({ p }: { p: SigningPackageView }) {
         p={p}
         actions={
           <>
-            {p.state === 'AWAITING_CUSTOMER_SIGNATURE' && (
-              <Notice tone="info">Đọc hợp đồng bên dưới, rồi mở ứng dụng Smart Solar trên điện thoại để ký.</Notice>
+            {p.state === 'AWAITING_CUSTOMER_SIGNATURE' && signable && (
+              <>
+                <Notice tone="info">
+                  Đọc toàn bộ hợp đồng bên dưới rồi ký. Ký ở đây hay trên ứng dụng điện thoại đều được.
+                </Notice>
+                <div>
+                  <Button icon="draw" variant="primary" onClick={() => setOpen('sign')}>
+                    Ký hợp đồng
+                  </Button>
+                </div>
+              </>
+            )}
+            {p.state === 'AWAITING_COMPANY_SIGNATURE' && (
+              <Notice tone="info">Bạn đã ký. Chờ quản lý Smart Solar ký xác nhận, sau đó bạn trả khoản 30%.</Notice>
+            )}
+            {p.state === 'SIGNED_IN_APP' && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-body text-fg-2">Hai bên đã ký. Khoản 30% trả ở trang hợp đồng.</p>
+                <ButtonLink
+                  size="sm"
+                  icon="payments"
+                  variant="info"
+                  to={`${withId(ROUTES.customer.contract, p.contractId)}#installments`}
+                >
+                  Mở trang hợp đồng
+                </ButtonLink>
+              </div>
             )}
             {pending && (
               <div className="flex flex-wrap gap-3">
@@ -61,10 +88,11 @@ function CustomerSigning({ p }: { p: SigningPackageView }) {
       <SignaturesPanel p={p} viewer="customer" />
       <ContractContent content={p.signingContent ? contentOfSigning(p.signingContent) : contentOfReview(p.contract)} />
 
+      {open === 'sign' && signable && <CustomerSignDialog p={p} onClose={() => setOpen(null)} />}
       <ReasonDialog
         open={open === 'withdraw'}
         title="Rút chữ ký?"
-        description="Chỉ rút được khi công ty chưa ký. Sau khi rút, bạn ký lại trên ứng dụng hoặc chuyển sang ký bản giấy."
+        description="Chỉ rút được khi quản lý Smart Solar chưa ký xác nhận. Sau khi rút, bạn cần ký lại thì quản lý mới ký xác nhận được."
         maxLength={500}
         submitLabel="Rút chữ ký"
         icon="undo"
@@ -94,7 +122,7 @@ function CustomerSigning({ p }: { p: SigningPackageView }) {
           <p>Lý do công ty ghi: {pending.reason}</p>
           <p>
             {open === 'confirm'
-              ? 'Chữ ký hiện tại hết hiệu lực. Bạn cần ký lại trên ứng dụng hoặc ký bản giấy.'
+              ? 'Chữ ký hiện tại hết hiệu lực. Bạn cần ký lại bản hiện tại.'
               : 'Công ty sẽ ký tiếp trên bản bạn đã ký.'}
           </p>
         </ContractConfirmDialog>

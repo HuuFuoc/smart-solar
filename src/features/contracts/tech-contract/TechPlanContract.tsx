@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Icon } from '@/components/common/stitch-ui/Icon'
 import { Button, ButtonLink } from '@/components/common/ui/button'
 import { Skeleton } from '@/components/common/ui/states'
+import { InAppContractContent, InAppContractPanel, SignedPdfButton } from '@/features/contract-review/InAppContract'
 import { versionLabel, warrantyText } from '@/features/contracts/contractDisplay'
 import { openContractPrint } from '@/features/contracts/contractPrint'
 import { goToBlock } from '@/features/contracts/goToBlock'
@@ -31,6 +32,7 @@ import {
 import { formatVnd, planNextStep, stageMeta } from '@/features/payment-plan/paymentPlanDisplay'
 import { planPermissions } from '@/features/payment-plan/paymentPlanRules'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
+import { useInAppSigning } from '@/hooks/useContractSigning'
 import { useTechnicianContractScheduleQuery } from '@/hooks/useInstallationSchedules'
 import { useRefreshContractWorld, useTechnicianAssignment } from '@/hooks/usePaymentPlan'
 import { ROUTES, withId } from '@/routes/paths'
@@ -41,7 +43,8 @@ import { cx } from '@/utils/cx'
 // Trang hợp đồng 30/70 của kỹ thuật viên theo thiết kế người dùng gửi ngày 26/11/2026: thẻ đầu trang (số hợp đồng, tiến trình bốn
 // bước, thông báo), cột trái các khối làm việc (thanh toán, hợp đồng giấy, lịch thi công), bản chụp hợp đồng, điều khoản và nhật ký;
 // cột phải thông tin, việc làm nhanh, đầu mối liên hệ. Kiểu thẻ `.ct-*` (contract-detail.css). Luật ghi giữ như trang cũ: chỉ kỹ
-// thuật viên đã khảo sát công trình mới thu tiền, tải trang ký, hẹn lịch; người khác chỉ đọc
+// thuật viên đã khảo sát công trình mới thu tiền, tải trang ký, hẹn lịch; người khác chỉ đọc. Hợp đồng ký trên ứng dụng (Business V4):
+// khối hợp đồng (tình trạng ký, PDF đủ chữ ký) và nội dung đã khoá để ký thay cho hợp đồng giấy, bản chụp và điều khoản
 
 function StepItem({ step }: { step: TechStep }) {
   const todo = step.state === 'todo'
@@ -105,6 +108,8 @@ export function TechPlanContract({
   const schedules = useTechnicianContractScheduleQuery(assigned ? c.contractId : undefined)
   const live = liveSchedule(schedules.data ?? [])
   const refresh = useRefreshContractWorld()
+  const { query: signing, inApp } = useInAppSigning('staff', c.contractId)
+  const pkg = inApp ? signing.data : undefined
   const [refreshing, setRefreshing] = useState(false)
 
   const steps = techSteps(plan, live)
@@ -179,9 +184,12 @@ export function TechPlanContract({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button icon="picture_as_pdf" onClick={print} title="Mở bản in của hợp đồng, chọn Lưu thành PDF">
-              Xuất PDF
-            </Button>
+            {pkg && <SignedPdfButton p={pkg} viewer="technician" />}
+            {inApp === false && (
+              <Button icon="picture_as_pdf" onClick={print} title="Mở bản in của hợp đồng, chọn Lưu thành PDF">
+                Xuất PDF
+              </Button>
+            )}
             <Button icon="share" onClick={() => void share()}>
               Chia sẻ
             </Button>
@@ -249,17 +257,40 @@ export function TechPlanContract({
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          {inApp === null ? (
+            <Skeleton className="h-40" />
+          ) : (
+            pkg && (
+              <TechCard>
+                <InAppContractPanel
+                  p={pkg}
+                  viewer="technician"
+                  signingPath={withId(ROUTES.tech.contractSigning, c.contractId)}
+                />
+              </TechCard>
+            )
+          )}
           {checking ? (
             <Skeleton className="h-48" />
           ) : (
             <>
               <TechPaymentCard contract={c} actor={can.installmentActor} />
-              <TechSignatureCard contract={c} writer={can.signatureWriter} />
+              {inApp === false && <TechSignatureCard contract={c} writer={can.signatureWriter} />}
               {schedulable && <TechScheduleCard contract={c} />}
             </>
           )}
-          <TechSnapshotCard contract={c} />
-          <TechTermsCard contract={c} />
+          {pkg ? (
+            <TechCard>
+              <InAppContractContent p={pkg} />
+            </TechCard>
+          ) : (
+            inApp === false && (
+              <>
+                <TechSnapshotCard contract={c} />
+                <TechTermsCard contract={c} />
+              </>
+            )
+          )}
         </div>
         <TechContractAside contract={c} versions={versions} live={live} actions={actions} />
       </div>

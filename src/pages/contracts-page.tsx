@@ -54,8 +54,8 @@ const PAGE_SIZE = 20
 
 /** Hợp đồng cũ còn ở bước nháp / ký (chưa ký xong) */
 const LEGACY_PENDING = ['DRAFT', 'ISSUED', 'AWAITING_SIGNATURE', 'UNDER_REVIEW', 'SIGNATURE_REJECTED']
-/** Hợp đồng 30/70 chưa trả 30% hoặc đã trả 30% mà chưa ký giấy */
-const PLAN_PENDING = ['DRAFT_CREATED', 'DEPOSIT_VERIFIED']
+/** Hợp đồng 30/70 chưa đủ hai chữ ký, đã ký mà chưa trả 30%, hoặc (hợp đồng cũ) đã trả 30% mà chưa ký giấy */
+const PLAN_PENDING = ['DRAFT_CREATED', 'SIGNED_AWAITING_DEPOSIT', 'DEPOSIT_VERIFIED']
 
 function queryFrom(params: URLSearchParams): ContractDirectoryQuery {
   const plan = params.get('goi')
@@ -277,7 +277,7 @@ function DirectoryRow({ item, viewer }: { item: ContractDirectoryItem; viewer: V
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-meta lg:justify-end">
             {viewer === 'technician' && (
               <Link className="ui-link" to={withId(ROUTES.tech.contractReview, item.contractId)}>
-                Duyệt kỹ thuật
+                Chuẩn bị hợp đồng
               </Link>
             )}
             <Link className="ui-link" to={withId(SIGNING[viewer], item.contractId)}>

@@ -38,15 +38,21 @@ export type TodoItem = {
 }
 
 /**
- * Hợp đồng 30/70: trả 30% (bản nháp) hoặc trả 70% (sau nghiệm thu). Hợp đồng cũ: đã ký thì việc còn lại là trả tiền; chờ ký hoặc bản
- * ký bị trả lại thì ký
+ * Hợp đồng 30/70: ký trong ứng dụng, trả 30% (hai bên đã ký) hoặc trả 70% (sau nghiệm thu). Hợp đồng cũ: đã ký thì việc còn lại là
+ * trả tiền; chờ ký hoặc bản ký bị trả lại thì ký
  */
+const PLAN_ACTIONS = {
+  sign: { label: 'Xem hợp đồng', icon: 'draw' },
+  'pay-deposit': { label: 'Trả 30%', icon: 'payments' },
+  'pay-balance': { label: 'Trả 70%', icon: 'payments' },
+} as const
+
 function contractTodo(c: ContractView) {
   if (c.paymentPlan) {
     const todo = customerPlanTodo(c.paymentPlan.stage)
     return {
       label: stageMeta(c.paymentPlan.stage, 'customer').label,
-      action: { label: todo === 'pay-balance' ? 'Trả 70%' : 'Trả 30%', icon: 'payments' },
+      action: PLAN_ACTIONS[todo ?? 'pay-deposit'],
     }
   }
   return {

@@ -4,6 +4,8 @@
 import { cashReceiptKeys } from '@/hooks/cashReceiptKeys'
 import { paymentPlanKeys } from '@/hooks/paymentPlanKeys'
 import { bookingKeys } from '@/hooks/useBooking'
+import { contractKeys } from '@/hooks/useContracts'
+import { contractSigningKeys } from '@/hooks/useContractSigning'
 import { customerAfterSalesKeys } from '@/hooks/useCustomerAfterSales'
 import { customerContractKeys } from '@/hooks/useCustomerContracts'
 import { customerInstallationKeys } from '@/hooks/useCustomerInstallations'
@@ -37,6 +39,8 @@ export const FAMILY_KEYS: Record<Family, readonly Key[]> = {
   'technician.jobs': [technicianJobKeys.all],
   // visits() gồm cả visit(visitId); mã yêu cầu dịch vụ không phải mã lượt hẹn
   'technician.visits': [technicianAfterSalesKeys.visits()],
+  // Hợp đồng, hàng chờ ký xác nhận, gói ký, khoản trả (danh sách hợp đồng nằm dưới paymentPlanKeys)
+  'staff.contracts': [contractSigningKeys.all, contractKeys.all, paymentPlanKeys.all],
   'staff.surveys': [
     surveyRequestKeys.pending(),
     surveyRequestKeys.my(),
@@ -47,11 +51,10 @@ export const FAMILY_KEYS: Record<Family, readonly Key[]> = {
     [...dispatchKeys.all, 'queue'],
     [...dispatchKeys.all, 'detail'],
   ],
-  // Chỉ danh sách lần thanh toán, không gồm sổ tiền chưa áp (kinh doanh 403); hàng chờ, số đếm, chi tiết phiếu thu
+  // Chỉ danh sách lần thanh toán, không gồm sổ tiền chưa áp (kinh doanh 403); danh sách và chi tiết phiếu thu (chỉ đọc)
   'staff.payments': [
     [...paymentDeskKeys.all, 'list'],
     [...cashReceiptKeys.all, 'queue'],
-    cashReceiptKeys.pendingCount(),
     [...cashReceiptKeys.all, 'detail'],
   ],
   'sales.afterSales': [

@@ -42,7 +42,7 @@ import type { ServiceQuotationView } from '@/types/res/customerAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Hậu mãi tại công trình: kỹ thuật viên trình bày báo giá sửa chữa / bảo trì mình lập, ghi khách đồng ý / không (khách không vào
-// ứng dụng), mở QR PayOS hoặc tiền mặt (kỹ thuật viên gửi phiếu thu, quản lý duyệt). Việc có phí chỉ làm sau khi tiền được xác minh; báo giá được bảo hiểm
+// ứng dụng), mở QR PayOS hoặc tiền mặt (Business V4: kỹ thuật viên xác nhận đã nhận tiền trên ứng dụng di động). Việc có phí chỉ làm sau khi tiền được xác minh; báo giá được bảo hiểm
 // hết thì đồng ý là làm được ngay. Làm xong, khách kiểm tra cùng thì kỹ thuật viên ghi khách đã xác nhận hoàn thành
 
 function serviceError(error: unknown) {
@@ -54,16 +54,16 @@ function serviceError(error: unknown) {
     if (error.code === 'PAYMENT_CHECKOUT_IN_PROGRESS')
       return 'Đang có mã QR chờ khách quét. Huỷ mã QR trước nếu khách trả tiền mặt.'
     if (error.code === 'PAYMENT_CASH_RECEIPT_UNDER_REVIEW')
-      return 'Phiếu thu đang chờ kinh doanh duyệt nên chưa đổi được. Trang đã tải lại.'
+      return 'Còn phiếu thu gửi trước đang mở nên chưa đổi được. Xác nhận đã nhận tiền trên ứng dụng di động để đóng phiếu.'
   }
   return errorMessage(error)
 }
 
-/** Nhãn bước tiền mặt theo phiếu thu: đỏ là việc của kỹ thuật viên */
+/** Nhãn bước tiền mặt: đỏ là việc của kỹ thuật viên (xác nhận đã nhận tiền trên ứng dụng di động, Business V4) */
 const CASH_STEP_BADGE = {
-  capture: { label: 'Chưa gửi phiếu thu', tone: 'danger' },
-  review: { label: 'Chờ quản lý duyệt phiếu thu', tone: 'info' },
-  rejected: { label: 'Cần bổ sung phiếu thu', tone: 'danger' },
+  capture: { label: 'Chờ xác nhận đã nhận tiền mặt', tone: 'danger' },
+  review: { label: 'Còn phiếu thu gửi trước đang mở', tone: 'info' },
+  rejected: { label: 'Chờ xác nhận đã nhận tiền mặt', tone: 'danger' },
 } as const
 
 function DeclineDialog({ quotationId, onClose }: { quotationId: string; onClose: () => void }) {

@@ -20,9 +20,3 @@ export type ReadinessDecisionRequest = {
   approve?: boolean
   reason?: string | null
 }
-
-export type ReviewDecisionRequest = {
-  /** Format: int32 */
-  expectedRevision?: number
-  reason?: string | null
-}

@@ -15,7 +15,7 @@ import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@
 import type { EvidenceRequest } from '@/types/req/technicianInstallationsReq'
 import type { OnSiteCompletionRequest, TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
 import type { ServicePaymentMethodRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
-import type { CashReceiptRequest } from '@/types/req/cashReceiptsReq'
+
 import type { PaymentAttemptView, ServiceEvidenceUrlView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { AttachedFileUrlView } from '@/types/res/paymentPlanRes'
 import type { ServiceQuotationPaymentView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
@@ -117,11 +117,6 @@ export function getQuotationPayment(quotationId: string) {
 
 export function cancelQuotationPayment(quotationId: string) {
   return post<PaymentAttemptView>(api.quotationPaymentCancel(quotationId))
-}
-
-/** Gửi (hoặc gửi lại sau khi bị yêu cầu bổ sung) phiếu thu của lần tiền mặt đang mở; trả lại thanh toán của báo giá */
-export function submitCashReceipt(quotationId: string, body: CashReceiptRequest) {
-  return post<ServiceQuotationPaymentView>(api.quotationCashReceipt(quotationId), body)
 }
 
 /** Link xem ảnh phiếu đã gửi, sống vài phút: xin lúc bấm, không lưu */

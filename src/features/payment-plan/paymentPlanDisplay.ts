@@ -59,6 +59,7 @@ export function paymentPlanErrorMessage(error: unknown) {
 
 const STAGE_RANK: Record<string, number> = {
   DRAFT_CREATED: 0,
+  SIGNED_AWAITING_DEPOSIT: 1,
   DEPOSIT_VERIFIED: 1,
   READY_FOR_INSTALLATION: 2,
   BALANCE_DUE: 3,
@@ -66,18 +67,31 @@ const STAGE_RANK: Record<string, number> = {
   FULLY_PAID: 4,
 }
 
-/** Bốn bước của hợp đồng 30/70; hợp đồng đã huỷ không còn bước đang làm */
+/**
+ * Hợp đồng cũ trả 30% trước rồi ký giấy (đã có bộ trang ký hoặc đang ở DEPOSIT_VERIFIED). Hợp đồng theo Business V4 ký trong ứng
+ * dụng trước, trả 30% sau
+ */
+export const isPaperSignedPlan = (plan: Pick<ContractPaymentPlanView, 'stage' | 'signature' | 'paperSigned'>) =>
+  plan.stage === 'DEPOSIT_VERIFIED' || plan.signature != null || plan.paperSigned
+
+/**
+ * Bốn bước của hợp đồng 30/70; hợp đồng đã huỷ không còn bước đang làm. Business V4: ký hợp đồng, trả 30%, thi công, trả 70%; hợp
+ * đồng cũ: trả 30%, ký giấy, thi công, trả 70%
+ */
 export function planTrackerSteps(plan: ContractPaymentPlanView): TrackerStep[] {
   const ended = !(plan.stage in STAGE_RANK)
   const rank = ended ? 0 : STAGE_RANK[plan.stage]!
   const deposit = plan.installments.find((i) => i.kind === 'DEPOSIT')
   const balance = plan.installments.find((i) => i.kind === 'BALANCE')
+  const depositStep = { label: 'Trả 30%', detail: deposit?.paidAt ? formatMoment(deposit.paidAt) : undefined }
+  const signStep = isPaperSignedPlan(plan)
+    ? {
+        label: 'Ký hợp đồng giấy',
+        detail: plan.signature?.finalizedAt ? formatMoment(plan.signature.finalizedAt) : undefined,
+      }
+    : { label: 'Ký hợp đồng' }
   const steps: { label: string; detail?: string }[] = [
-    { label: 'Trả 30%', detail: deposit?.paidAt ? formatMoment(deposit.paidAt) : undefined },
-    {
-      label: 'Ký hợp đồng giấy',
-      detail: plan.signature?.finalizedAt ? formatMoment(plan.signature.finalizedAt) : undefined,
-    },
+    ...(isPaperSignedPlan(plan) ? [depositStep, signStep] : [signStep, depositStep]),
     { label: 'Thi công, nghiệm thu' },
     {
       label: 'Trả 70%',
@@ -102,21 +116,45 @@ export function planNextStep(plan: ContractPaymentPlanView, viewer: PlanViewer):
       if (viewer === 'technician')
         return {
           tone: 'danger',
+          title: 'Hoàn tất hợp đồng để khách ký',
+          body: 'Kiểm tra, bổ sung rồi hoàn tất hợp đồng. Khách ký trong ứng dụng, quản lý ký xác nhận, sau đó khách mới trả 30%.',
+        }
+      if (viewer === 'customer')
+        return {
+          tone: 'info',
+          title: 'Ký hợp đồng trong ứng dụng',
+          body: 'Khi kỹ thuật viên hoàn tất hợp đồng, đọc toàn bộ điều khoản rồi ký ở mục Ký hợp đồng. Quản lý ký xác nhận xong bạn trả 30%; khoản 70% trả sau khi nghiệm thu.',
+        }
+      if (viewer === 'manager')
+        return {
+          tone: 'info',
+          title: 'Chờ hai bên ký hợp đồng',
+          body: 'Khách ký trước trong ứng dụng, sau đó bạn ký xác nhận ở mục Ký xác nhận hợp đồng.',
+        }
+      return {
+        tone: 'info',
+        title: 'Chờ hai bên ký hợp đồng',
+        body: 'Kỹ thuật viên hoàn tất hợp đồng, khách ký trong ứng dụng, quản lý ký xác nhận. Khách trả 30% sau khi đủ hai chữ ký.',
+      }
+    case 'SIGNED_AWAITING_DEPOSIT':
+      if (viewer === 'technician')
+        return {
+          tone: 'danger',
           title: 'Thu khoản 30% của khách',
-          body: 'Khách đọc đủ điều khoản rồi trả 30% bằng mã QR hoặc tiền mặt. Có tiền được xác minh mới cho khách ký giấy.',
+          body: 'Hai bên đã ký. Khách trả bằng mã QR hoặc tiền mặt; nhận tiền mặt thì xác nhận trên ứng dụng di động.',
           action: { label: 'Thu 30%', icon: 'payments', target: 'installments' },
         }
       if (viewer === 'customer')
         return {
           tone: 'danger',
-          title: 'Đọc hợp đồng và trả 30%',
-          body: 'Đọc toàn bộ điều khoản ở mục Nội dung trước. Trả 30% xong bạn ký bản giấy với kỹ thuật viên; khoản 70% trả sau khi nghiệm thu.',
+          title: 'Trả khoản 30%',
+          body: 'Hai bên đã ký. Trả bằng mã QR hoặc tiền mặt; trả tiền mặt thì kỹ thuật viên sẽ xác nhận khi nhận tiền. Khoản 70% trả sau khi nghiệm thu.',
           action: { label: 'Trả 30%', icon: 'payments', target: 'installments' },
         }
       return {
         tone: 'info',
         title: 'Chờ khách trả 30%',
-        body: 'Kỹ thuật viên thu tại công trình hoặc khách trả trong ứng dụng.',
+        body: 'Hai bên đã ký. Khách trả trong ứng dụng hoặc trả tiền mặt cho kỹ thuật viên.',
       }
     case 'DEPOSIT_VERIFIED':
       if (viewer === 'technician' || viewer === 'manager' || viewer === 'admin')
@@ -134,7 +172,7 @@ export function planNextStep(plan: ContractPaymentPlanView, viewer: PlanViewer):
     case 'READY_FOR_INSTALLATION':
       return {
         tone: 'ok',
-        title: 'Đã ký giấy, sẵn sàng thi công',
+        title: 'Đã ký, đã nhận 30%, sẵn sàng thi công',
         body: 'Thi công theo lịch đã hẹn và các hồ sơ bắt buộc. Khoản 70% mở khi khách nghiệm thu, hạn tối đa 72 giờ.',
       }
     case 'BALANCE_DUE':
@@ -165,7 +203,7 @@ export function planNextStep(plan: ContractPaymentPlanView, viewer: PlanViewer):
     case 'FULLY_PAID':
       return { tone: 'neutral', title: 'Đã trả đủ 100%' }
     case 'DISCARDED':
-      return { tone: 'neutral', title: 'Hợp đồng đã huỷ trước khi trả 30%' }
+      return { tone: 'neutral', title: 'Hợp đồng đã huỷ trước khi ký' }
     default:
       return { tone: 'neutral', title: stageMeta(plan.stage).label }
   }

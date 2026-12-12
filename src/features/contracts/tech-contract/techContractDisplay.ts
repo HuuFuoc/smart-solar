@@ -5,6 +5,7 @@ import {
   formatVnd,
   installmentName,
   installmentStatusMeta,
+  isPaperSignedPlan,
   planTrackerSteps,
   stageMeta,
 } from '@/features/payment-plan/paymentPlanDisplay'
@@ -44,7 +45,7 @@ export function quickActions({
   onPrint: () => void
 }): QuickAction[] {
   const actions: QuickAction[] = []
-  if (plan.stage === 'DRAFT_CREATED')
+  if (plan.stage === 'SIGNED_AWAITING_DEPOSIT')
     actions.push({ icon: 'payments', label: 'Thu khoản 30%', onClick: () => goToBlock('installments') })
   if (plan.stage === 'DEPOSIT_VERIFIED')
     actions.push({
@@ -64,7 +65,8 @@ export function quickActions({
       label: live ? 'Đổi ngày thi công' : 'Hẹn ngày thi công',
       onClick: () => goToBlock('installation-schedule'),
     })
-  if (plan.stage === 'DRAFT_CREATED' || plan.stage === 'DEPOSIT_VERIFIED')
+  // Chỉ hợp đồng cũ còn ký giấy; hợp đồng theo Business V4 ký trong ứng dụng
+  if (plan.stage === 'DEPOSIT_VERIFIED')
     actions.push({ icon: 'print', label: 'In hợp đồng cho khách ký', onClick: onPrint })
   return actions
 }
@@ -78,8 +80,11 @@ export type TechStep = {
   note: string | null
 }
 
-const STEP_ICONS = ['payments', 'signature', 'engineering', 'account_balance_wallet']
-const STEP_LABELS = ['Trả 30% cọc', 'Ký hợp đồng giấy', 'Thi công, nghiệm thu', 'Trả 70% còn lại']
+// Hợp đồng cũ: trả 30% rồi ký giấy. Business V4: ký trong ứng dụng rồi trả 30%
+const PAPER_ICONS = ['payments', 'signature', 'engineering', 'account_balance_wallet']
+const PAPER_LABELS = ['Trả 30% cọc', 'Ký hợp đồng giấy', 'Thi công, nghiệm thu', 'Trả 70% còn lại']
+const V4_ICONS = ['signature', 'payments', 'engineering', 'account_balance_wallet']
+const V4_LABELS = ['Ký hợp đồng', 'Trả 30% cọc', 'Thi công, nghiệm thu', 'Trả 70% còn lại']
 
 const paidText = (i: InstallmentView) => `Đã thu ${formatVnd(i.paidAmount ?? i.amount)}`
 
@@ -93,6 +98,7 @@ export function techSteps(
   live: Pick<InstallationScheduleView, 'startsAt'> | null,
 ): TechStep[] {
   const states = planTrackerSteps(plan).map((s) => s.state)
+  const paper = isPaperSignedPlan(plan)
   const deposit = plan.installments.find((i) => i.kind === 'DEPOSIT')
   const balance = plan.installments.find((i) => i.kind === 'BALANCE')
   const sig = plan.signature
@@ -105,7 +111,18 @@ export function techSteps(
         ? paidText(deposit)
         : deposit.status === 'CANCELLED'
           ? 'Đã huỷ'
-          : 'Chờ khách trả',
+          : !paper && plan.stage === 'DRAFT_CREATED'
+            ? 'Mở sau khi hai bên ký'
+            : 'Chờ khách trả',
+  }
+  const signStep = {
+    detail: null,
+    note:
+      plan.stage === 'DRAFT_CREATED'
+        ? 'Khách ký, quản lý ký xác nhận'
+        : plan.stage === 'DISCARDED'
+          ? null
+          : 'Hai bên đã ký',
   }
   const paperStep = {
     detail: sig?.finalizedAt ? formatMoment(sig.finalizedAt) : null,
@@ -143,10 +160,15 @@ export function techSteps(
           ? { detail: formatVnd(balance.amount), note: 'Đã huỷ' }
           : { detail: formatVnd(balance.amount), note: 'Mở sau nghiệm thu' }
 
-  return [depositStep, paperStep, installStep, balanceStep].map((s, i) => ({
+  const ordered = paper
+    ? [depositStep, paperStep, installStep, balanceStep]
+    : [signStep, depositStep, installStep, balanceStep]
+  const labels = paper ? PAPER_LABELS : V4_LABELS
+  const icons = paper ? PAPER_ICONS : V4_ICONS
+  return ordered.map((s, i) => ({
     ...s,
-    label: STEP_LABELS[i]!,
-    icon: STEP_ICONS[i]!,
+    label: labels[i]!,
+    icon: icons[i]!,
     state: states[i] ?? 'todo',
   }))
 }
@@ -162,7 +184,7 @@ export function paymentProgressLabel(plan: ContractPaymentPlanView) {
 export const shortMoment = (iso: string | null | undefined) => formatMoment(iso).replace(/^(\d{2}\/\d{2})\/\d{4}/, '$1')
 
 const PURPOSES: Record<string, string> = {
-  DEPOSIT: 'Trả trước khi ký hợp đồng giấy',
+  DEPOSIT: 'Đặt cọc trước khi thi công',
   BALANCE: 'Quyết toán sau nghiệm thu',
 }
 

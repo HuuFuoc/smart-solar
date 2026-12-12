@@ -8,9 +8,9 @@ import type { ContractPaymentView } from '@/types/res/staffPaymentsRes'
 
 // Luật hợp đồng lắp đặt phía nhân viên, bám ContractHandlers của backend (CreateAsync, UpdateTermsAsync, IssueAsync,
 // AttachOfficialDocumentAsync, PublishAsync, ReviewAsync, CreateAmendmentAsync) và PaymentService.ConfirmCashAsync. Lệnh ghi hợp
-// đồng là của quản lý / quản trị. Thu tiền mặt (backend 2a93cd2, PaymentDeskRoles): kinh doanh và quản trị ghi nhận, quản lý chỉ
-// đọc. Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/" để chạy được bằng
-// node --test
+// đồng là của quản lý / quản trị. Thu tiền mặt hợp đồng trả 100% cũ (Business V4, backend 0b95388): chỉ quản trị ghi nhận; kinh
+// doanh, quản lý chỉ đọc. Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/" để
+// chạy được bằng node --test
 
 /** Điều khoản dài hơn bị backend cắt (Trim 8000) */
 export const CONTRACT_TERMS_MAX = 8000
@@ -28,8 +28,8 @@ export const canWriteContract = (viewer: ContractViewer) => viewer === 'manager'
 export const canReadPaymentDesk = (viewer: ContractViewer) =>
   viewer === 'sales' || viewer === 'manager' || viewer === 'admin'
 
-/** Xác nhận tiền mặt, duyệt / trả phiếu thu, tải ảnh phiếu thu: kinh doanh và quản trị; quản lý bị 403 */
-export const canWriteCash = (viewer: ContractViewer) => viewer === 'sales' || viewer === 'admin'
+/** Xác nhận tiền mặt hợp đồng trả 100% cũ, tải ảnh phiếu thu: chỉ quản trị (Business V4; kinh doanh, quản lý bị 403) */
+export const canWriteCash = (viewer: ContractViewer) => viewer === 'admin'
 
 export const canSeePayments = canReadPaymentDesk
 

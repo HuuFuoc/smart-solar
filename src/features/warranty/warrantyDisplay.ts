@@ -63,7 +63,7 @@ export function productScope(productType: string | null | undefined): string | n
 // ---- màn Sẵn sàng vận hành
 
 const CHECK_LABELS: Record<string, string> = {
-  COMPANY_SIGNATORY: 'Người ký hợp đồng của công ty',
+  COMPANY_SIGNATORY: 'Quản lý được uỷ quyền ký xác nhận hợp đồng',
   COMPANY_IDENTITY: 'Thông tin pháp lý của công ty',
   PRIVATE_STORAGE_CONFIGURED: 'Kho tệp riêng tư',
   DIAGNOSTIC_FAULTS: 'Mã lỗi chẩn đoán cho mọi phạm vi cần dùng',

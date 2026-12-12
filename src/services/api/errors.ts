@@ -359,7 +359,7 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Hợp đồng này trả theo hai khoản 30% và 70%. Thanh toán từng khoản ở khối "Thanh toán theo khoản".',
   CONTRACT_INSTALLMENT_NOT_FOUND: 'Không tìm thấy khoản thanh toán này của hợp đồng.',
   CONTRACT_INSTALLMENT_NOT_PAYABLE:
-    'Khoản này chưa trả được lúc này: khoản 70% mở khi khách nghiệm thu, khoản 30% chỉ trả trước khi ký hợp đồng giấy.',
+    'Khoản này chưa trả được lúc này: hợp đồng cần được hai bên ký trước khi đặt cọc 30%, khoản 70% mở khi khách nghiệm thu.',
   CONTRACT_INSTALLMENT_ALREADY_PAID: 'Khoản này đã được thanh toán. Đã tải lại.',
   CONTRACT_PAYMENT_PLAN_AMOUNT_NOT_SUPPORTED: 'Tổng báo giá quá nhỏ để chia hai khoản 30% và 70%. Lập bản sửa.',
   CONTRACT_DEPOSIT_REQUIRED: 'Khoản 30% chưa được xác minh nên chưa tải hợp đồng giấy đã ký được.',
@@ -386,7 +386,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   CONTRACT_DOCUMENT_NOT_FOUND: 'Hợp đồng chưa có tài liệu này.',
   CONTRACT_SUBMISSION_NOT_FOUND: 'Không tìm thấy bản ký này của hợp đồng.',
   CONTRACT_WRONG_DOCUMENT_VERSION: 'Bản ký không phải bản in của PDF hợp đồng chính thức hiện tại.',
-  CONTRACT_REJECTION_REASON_REQUIRED: 'Ghi lý do từ chối bản ký.',
+  CONTRACT_REJECTION_REASON_REQUIRED: 'Ghi lý do từ chối để kỹ thuật viên biết cần sửa gì.',
   CONTRACT_WARRANTY_VALIDATION_FAILED: 'Thời hạn bảo hành này không còn được dùng. Chọn lại thời hạn trong danh sách.',
   CONTRACT_WARRANTY_REQUIRED:
     'Chưa có thời hạn bảo hành lắp đặt mặc định nên chưa lập được hợp đồng. Nhờ quản trị thêm thời hạn bảo hành lắp đặt trong cài đặt.',
@@ -416,19 +416,21 @@ const ERROR_MESSAGES: Record<string, string> = {
   PAYMENT_CASH_ITEM_NOT_PAYABLE:
     'Khoản này không còn thu được (báo giá đã hết hạn, bị từ chối hoặc đã thay bản mới). Chưa ghi nhận gì. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_DUPLICATE: 'Số phiếu thu này đã dùng cho một lần thanh toán khác. Kiểm tra lại số phiếu thu.',
-  // Phiếu thu tiền mặt kỹ thuật viên gửi (khoản 30/70 và báo giá hậu mãi), kinh doanh / quản trị xét duyệt (backend 2a93cd2)
+  // Phiếu thu tiền mặt gửi trước Business V4: chỉ còn đọc (gửi / xét duyệt trả 410). Giữ câu cho lỗi đọc và lệnh cũ còn sót
   PAYMENT_CASH_RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu này.',
   PAYMENT_CASH_RECEIPT_ALREADY_SUBMITTED: 'Đã có phiếu thu đang chờ kinh doanh duyệt cho lần thu này. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_ATTEMPT_MISMATCH: 'Lần thu tiền mặt vừa thay đổi. Đã tải lại, kiểm tra rồi gửi lại.',
   PAYMENT_CASH_RECEIPT_CONTEXT_MISMATCH: 'Lần thu tiền mặt không khớp với khoản này. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_EVIDENCE_REUSED: 'Ảnh này đã là phiếu thu của lần thanh toán khác. Chụp lại phiếu thu.',
   PAYMENT_CASH_RECEIPT_UNDER_REVIEW:
-    'Phiếu thu tiền mặt của khoản này đang chờ kinh doanh duyệt nên chưa huỷ, đổi cách trả hay xác nhận trực tiếp được.',
+    'Còn phiếu thu tiền mặt gửi trước khi đổi quy trình nên chưa huỷ hay đổi cách trả được. Kỹ thuật viên xác nhận đã nhận tiền trên ứng dụng thì phiếu tự đóng.',
   PAYMENT_CASH_RECEIPT_NOT_REVIEWABLE: 'Phiếu thu này đã được xác nhận hoặc đã yêu cầu bổ sung. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_STALE: 'Phiếu thu vừa thay đổi ở nơi khác. Đã tải lại, xem lại rồi quyết định.',
-  // Backend 1cc8805: đơn mua gói riêng trả tiền mặt chỉ trả qua phiếu thu kỹ thuật viên gửi, kinh doanh xác nhận trong hàng chờ
   PAYMENT_CASH_RECEIPT_REQUIRED:
-    'Đơn mua gói dịch vụ trả tiền mặt chỉ được xác nhận qua phiếu thu kỹ thuật viên gửi. Xét duyệt ở mục Phiếu thu tiền mặt.',
+    'Đơn mua gói dịch vụ trả tiền mặt do kỹ thuật viên được giao xác nhận trên ứng dụng khi nhận tiền.',
+  // Business V4 (backend 0b95388): tiền mặt khoản 30/70, báo giá hậu mãi, gói dịch vụ chỉ kỹ thuật viên được giao xác nhận
+  PAYMENT_CASH_CONFIRMED_BY_TECHNICIAN:
+    'Khoản tiền mặt này do kỹ thuật viên được giao xác nhận trên ứng dụng khi nhận tiền. Nhân viên không xác nhận trên web.',
   // Lịch thi công đã thống nhất với khách
   INSTALLATION_SCHEDULE_NOT_FOUND: 'Không tìm thấy lịch thi công này.',
   INSTALLATION_SCHEDULE_CONTRACT_NOT_FOUND:
@@ -540,22 +542,22 @@ const ERROR_MESSAGES: Record<string, string> = {
   WARRANTY_POLICY_IMMUTABLE: 'Chỉ sửa được bản nháp. Muốn đổi chính sách đang áp dụng thì tạo phiên bản mới.',
   WARRANTY_STALE_REVISION: 'Dữ liệu vừa được sửa ở nơi khác. Đã tải lại, kiểm tra rồi làm lại.',
   WARRANTY_INVALID_STATE: 'Trạng thái hiện tại không cho phép thao tác này. Đã tải lại để xem trạng thái mới.',
-  // Duyệt kỹ thuật và ký hợp đồng trên ứng dụng
-  CONTRACT_TECHNICAL_APPROVAL_REQUIRED: 'Hợp đồng cần quản lý duyệt kỹ thuật bản hiện tại trước khi làm bước này.',
+  // Chuẩn bị và ký hợp đồng trên ứng dụng (Business V4: khách ký trước, quản lý ký xác nhận sau, không còn duyệt kỹ thuật riêng)
+  CONTRACT_TECHNICAL_APPROVAL_REQUIRED: 'Kỹ thuật viên cần hoàn tất bản hiện tại của hợp đồng trước khi làm bước này.',
   CONTRACT_WARRANTY_POLICY_MISSING:
     'Có thiết bị hoặc phần thi công chưa có chính sách bảo hành đang áp dụng. Quản trị lập chính sách, quản lý kích hoạt rồi làm lại.',
-  CONTRACT_SURVEY_NOT_FEASIBLE: 'Biên bản khảo sát kết luận không lắp được nên hợp đồng không duyệt được.',
+  CONTRACT_SURVEY_NOT_FEASIBLE:
+    'Biên bản khảo sát chưa đủ đánh giá bắt buộc hoặc kết luận không lắp được nên chưa hoàn tất hay ký hợp đồng được.',
   CONTRACT_PAYMENT_OPEN: 'Hợp đồng đang có thanh toán mở hoặc đã nhận tiền nên không đổi được.',
   CONTRACT_SIGNING_NOT_READY: 'Hợp đồng chưa đủ điều kiện ký. Xem các mục còn thiếu rồi thử lại.',
   CONTRACT_SIGNING_DOCUMENT_CHANGED: 'Nội dung hợp đồng vừa thay đổi. Đã tải lại, đọc lại bản mới rồi ký.',
   CONTRACT_SIGNING_ALREADY_SIGNED: 'Hợp đồng đã được ký ở bước này. Đã tải lại.',
   CONTRACT_SIGNING_TERMS_VALIDATION_FAILED: 'Cần xác nhận đồng ý điều khoản của đúng phiên bản đang hiển thị.',
-  CONTRACT_SIGNING_CUSTOMER_FIRST: 'Khách hàng phải ký trước, sau đó công ty mới ký.',
+  CONTRACT_SIGNING_CUSTOMER_FIRST: 'Khách hàng phải ký trước, sau đó quản lý mới ký xác nhận.',
   CONTRACT_SIGNING_METHOD_CONFLICT: 'Hợp đồng đang ký theo cách khác (giấy hoặc ứng dụng). Không ký lẫn hai cách.',
   CONTRACT_SIGNING_NOTHING_TO_RESET: 'Không có chữ ký nào cần ký lại.',
   CONTRACT_SIGNING_SESSION_MISMATCH: 'Phiên ký đã đổi. Đã tải lại, kiểm tra rồi làm lại.',
-  CONTRACT_SIGNATORY_NOT_AUTHORIZED:
-    'Tài khoản này không có uỷ quyền ký đang hiệu lực, hoặc người được chọn không uỷ quyền được.',
+  CONTRACT_SIGNATORY_NOT_AUTHORIZED: 'Bạn chưa được uỷ quyền ký hợp đồng. Liên hệ quản trị.',
   CONTRACT_SIGNATORY_NOT_FOUND: 'Không tìm thấy uỷ quyền ký này hoặc đã thu hồi.',
   CONTRACT_SIGNATURE_NOT_FOUND: 'Không tìm thấy chữ ký này.',
   CONTRACT_FINAL_DOCUMENT_NOT_FOUND: 'Chưa có bản PDF cuối của hợp đồng này.',

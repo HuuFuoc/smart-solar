@@ -8,9 +8,15 @@ import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
-import { UnavailableState } from '@/components/common/ui/states'
+import { Skeleton, UnavailableState } from '@/components/common/ui/states'
 import { usePageCrumb } from '@/components/layout/page-crumb'
 import { handedOverProjects } from '@/features/after-sales/customerServiceRules'
+import {
+  InAppContractContent,
+  InAppContractPanel,
+  SignedPdfButton,
+  SigningSwitch,
+} from '@/features/contract-review/InAppContract'
 import {
   contractStatusMeta,
   contractTitle,
@@ -35,7 +41,13 @@ import { installationStatusMeta } from '@/features/installations/installationDis
 import { ContractSnapshotPanel } from '@/features/payment-plan/ContractSnapshotPanel'
 import { InstallmentPlanPanel } from '@/features/payment-plan/InstallmentPlanPanel'
 import { SignatureSetPanel } from '@/features/payment-plan/SignatureSetPanel'
-import { formatVnd, planNextStep, planTrackerSteps, stageMeta } from '@/features/payment-plan/paymentPlanDisplay'
+import {
+  formatVnd,
+  isPaperSignedPlan,
+  planNextStep,
+  planTrackerSteps,
+  stageMeta,
+} from '@/features/payment-plan/paymentPlanDisplay'
 import { isPaymentPlanContract } from '@/features/payment-plan/paymentPlanRules'
 import { PAYOS_RETURN_PARAM } from '@/features/payments/payosReturn'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -48,7 +60,9 @@ import type { ContractView } from '@/types/res/customerContractsRes'
 // Chi tiết một phiên bản hợp đồng của khách: tình hình, ký, thanh toán, lịch thi công, nội dung. Hợp đồng 30/70 (backend 7d27054):
 // khách đọc bản nháp trước khi trả 30%, trả 30% / 70% trong ứng dụng, xem ảnh các trang đã ký; không còn tải bản ký lên (410).
 // Hợp đồng cũ vẫn ký và thanh toán 100% ở đây. Quay về từ PayOS (?payos=) chỉ làm hiện câu "đang kiểm tra", không đổi trạng thái.
-// Bố cục kiểu thẻ theo thiết kế 19/11/2026 (`.ct-page`, contract-detail.css); chỉ trang này dùng, trang nhân viên giữ kiểu chung
+// Bố cục kiểu thẻ theo thiết kế 19/11/2026 (`.ct-page`, contract-detail.css); chỉ trang này dùng, trang nhân viên giữ kiểu chung.
+// Hợp đồng ký trên ứng dụng (Business V4), như ứng dụng di động: khối hợp đồng (ký, PDF đủ chữ ký xem tại chỗ) và nội dung đã khoá để
+// ký thay hợp đồng giấy, bản chụp và điều khoản kiểu cũ; hợp đồng giấy giữ nguyên các khối cũ
 
 /** Giờ của mốc gần nhất trong các mốc đã có */
 function latestMoment(...isos: (string | null | undefined)[]) {
@@ -213,7 +227,15 @@ function ContractAside({ contract: c }: { contract: ContractView }) {
           )}
           {plan ? (
             <>
-              <InfoRow stack k="Cách trả" v="Hai khoản: 30% trước khi ký, 70% sau nghiệm thu" />
+              <InfoRow
+                stack
+                k="Cách trả"
+                v={
+                  isPaperSignedPlan(plan)
+                    ? 'Hai khoản: 30% trước khi ký giấy, 70% sau nghiệm thu'
+                    : 'Hai khoản: 30% sau khi hai bên ký, 70% sau nghiệm thu'
+                }
+              />
               <InfoRow k="Đã trả" v={<span className="tnum font-bold text-accent-fg">{formatVnd(plan.paid)}</span>} />
               <InfoRow k="Còn lại" v={<span className="tnum font-bold">{formatVnd(plan.outstanding)}</span>} />
               <InfoRow
@@ -240,7 +262,12 @@ function ContractAside({ contract: c }: { contract: ContractView }) {
           )}
         </dl>
         <div className="mt-5 space-y-2">
-          <ContractFileButton contract={c} />
+          <SigningSwitch
+            viewer="customer"
+            contractId={plan ? c.contractId : undefined}
+            inApp={(p) => <SignedPdfButton p={p} viewer="customer" className="w-full" />}
+            paper={<ContractFileButton contract={c} />}
+          />
           {/* Hỗ trợ kỹ thuật là yêu cầu bảo hành / sửa chữa: chỉ mở được cho công trình đã bàn giao */}
           {handedOver && (
             <ButtonLink to={`${ROUTES.customer.afterSales}?bao-loi=1`} icon="support_agent" className="w-full">
@@ -299,27 +326,64 @@ export function CustomerContractPage() {
                       Khoản tiền chỉ được ghi đã trả khi PayOS xác nhận với Smart Solar; trang tự cập nhật.
                     </Notice>
                   )}
-                  {c.status === 'DRAFT' && (
-                    <Notice title="Đọc kỹ toàn bộ điều khoản trước khi trả 30%">
-                      Hợp đồng gồm điều khoản thanh toán hai khoản, nghiệm thu và quyền sở hữu thiết bị. Khoản 70% đến
-                      hạn trong tối đa 72 giờ sau khi bạn nghiệm thu công trình (giờ cụ thể ghi trong điều khoản).
-                    </Notice>
-                  )}
+                  <SigningSwitch
+                    viewer="customer"
+                    contractId={c.contractId}
+                    loading={<Skeleton className="h-40" />}
+                    inApp={(p) => (
+                      <ContractCard>
+                        <InAppContractPanel
+                          p={p}
+                          viewer="customer"
+                          signingPath={withId(ROUTES.customer.contractSigning, c.contractId)}
+                        />
+                      </ContractCard>
+                    )}
+                    paper={
+                      c.status === 'DRAFT' && (
+                        <Notice title="Đọc kỹ toàn bộ điều khoản trước khi trả 30%">
+                          Hợp đồng gồm điều khoản thanh toán hai khoản, nghiệm thu và quyền sở hữu thiết bị. Khoản 70%
+                          đến hạn trong tối đa 72 giờ sau khi bạn nghiệm thu công trình (giờ cụ thể ghi trong điều
+                          khoản).
+                        </Notice>
+                      )
+                    }
+                  />
                   <ContractCard>
                     <InstallmentPlanPanel contract={c} actor="customer" variant="card" />
                   </ContractCard>
-                  <ContractCard>
-                    <SignatureSetPanel contract={c} writer={null} reader="customer" variant="card" />
-                  </ContractCard>
+                  <SigningSwitch
+                    viewer="customer"
+                    contractId={c.contractId}
+                    inApp={() => null}
+                    paper={
+                      <ContractCard>
+                        <SignatureSetPanel contract={c} writer={null} reader="customer" variant="card" />
+                      </ContractCard>
+                    }
+                  />
                   <ContractCard>
                     <CustomerSchedulePanel contract={c} />
                   </ContractCard>
-                  <ContractCard>
-                    <ContractSnapshotPanel contract={c} variant="card" />
-                  </ContractCard>
-                  <ContractCard>
-                    <ContentPanel contract={c} />
-                  </ContractCard>
+                  <SigningSwitch
+                    viewer="customer"
+                    contractId={c.contractId}
+                    inApp={(p) => (
+                      <ContractCard>
+                        <InAppContractContent p={p} />
+                      </ContractCard>
+                    )}
+                    paper={
+                      <>
+                        <ContractCard>
+                          <ContractSnapshotPanel contract={c} variant="card" />
+                        </ContractCard>
+                        <ContractCard>
+                          <ContentPanel contract={c} />
+                        </ContractCard>
+                      </>
+                    }
+                  />
                 </div>
                 <ContractAside contract={c} />
               </div>

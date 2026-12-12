@@ -11,8 +11,9 @@ import { useBusinessReadinessQuery } from '@/hooks/useWarrantyConfig'
 import { ROUTES } from '@/routes/paths'
 import type { BusinessV3ReadinessView } from '@/types/res/warrantyRes'
 
-// Những gì còn thiếu trước khi dùng quy trình duyệt kỹ thuật, ký trên ứng dụng và bảo hành theo mã lỗi. Chỉ đọc: hệ thống không tự
-// tạo chính sách hay mã lỗi. Quản trị có link tới đúng chỗ để bổ sung, quản lý chỉ có link tới chính sách chờ kích hoạt
+// Những gì còn thiếu trước khi dùng quy trình ký hợp đồng trên ứng dụng (khách ký trước, quản lý ký xác nhận sau) và bảo hành theo
+// mã lỗi. Chỉ đọc: hệ thống không tự tạo chính sách hay mã lỗi. Quản trị có link tới đúng chỗ để bổ sung, quản lý chỉ có link tới
+// chính sách chờ kích hoạt. COMPANY_SIGNATORY chỉ đạt khi có ít nhất một quản lý đang hoạt động được uỷ quyền (Business V4)
 
 const admin = ROUTES.admin
 const withParams = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params)}`
@@ -107,7 +108,7 @@ function ReadinessPage({ portal }: { portal: 'admin' | 'manage' }) {
     <>
       <PageHeader
         title="Sẵn sàng vận hành"
-        description="Điều kiện để duyệt kỹ thuật, ký hợp đồng trên ứng dụng và bảo hành theo mã lỗi."
+        description="Điều kiện để hoàn tất và ký hợp đồng trên ứng dụng, và bảo hành theo mã lỗi."
       />
       <QueryBoundary query={query}>
         {(view) => (

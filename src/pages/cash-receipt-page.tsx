@@ -1,9 +1,6 @@
-import { useIsMutating } from '@tanstack/react-query'
-import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { PAYMENT_ITEM_STATUSES, PAYMENT_ITEM_TYPES } from '@/common/paymentDesk'
 import { Badge } from '@/components/common/ui/badge'
-import { Button } from '@/components/common/ui/button'
 import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
 import { Panel, PanelHeader } from '@/components/common/ui/panel'
@@ -12,29 +9,22 @@ import { usePageCrumb } from '@/components/layout/page-crumb'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
 import { CashReceiptEvidenceViewer } from '@/features/cash-receipts/CashReceiptEvidenceViewer'
 import { CashReceiptHistory } from '@/features/cash-receipts/CashReceiptHistory'
-import {
-  AcceptReceiptDialog,
-  RejectReceiptDialog,
-  type ReviewOutcome,
-} from '@/features/cash-receipts/CashReceiptReviewDialogs'
 import { CashReceiptStatusBadge } from '@/features/cash-receipts/CashReceiptStatusBadge'
 import { readErrorText } from '@/features/cash-receipts/cashReceiptDisplay'
 import { receiptContractPath, receiptQueuePath, type ReceiptPortal } from '@/features/cash-receipts/cashReceiptRoutes'
-import { canReview, isPackageReceipt, receiptContextLabel } from '@/features/cash-receipts/cashReceiptRules'
-import { canWriteCash } from '@/features/contracts/contractRules'
+import { isPackageReceipt, receiptContextLabel } from '@/features/cash-receipts/cashReceiptRules'
 import { formatVnd } from '@/features/payment-plan/paymentPlanDisplay'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
-import { REVIEW_MUTATION_KEY, useCashReceiptDetailQuery } from '@/hooks/useCashReceipts'
+import { useCashReceiptDetailQuery } from '@/hooks/useCashReceipts'
 import { isApiError, isFeatureUnavailable, pendingMigrationsOf } from '@/services/api/errors'
 import * as service from '@/services/cashReceiptService'
 import { formatMoney } from '@/utils/format'
 
-// Xét duyệt một phiếu thu tiền mặt (kinh doanh và quản trị duyệt; quản lý chỉ xem ảnh, lịch sử): ảnh phiếu thu kỹ thuật viên đã gửi đặt trước tiên để đối
-// chiếu, cạnh đó là hợp đồng, khoản, số tiền, người thu, các mốc giờ; dưới là các dòng của lần thanh toán và mọi lần gửi phiếu của
-// cùng lần thanh toán. Xác nhận / yêu cầu bổ sung gửi kèm revision của phiếu; phiếu đổi ở nơi khác thì tải lại và xem lại
-
-type Dialog = 'accept' | 'reject' | null
+// Một phiếu thu tiền mặt gửi trước Business V4, chỉ đọc (kinh doanh, quản lý, quản trị): ảnh phiếu thu đặt trước tiên, cạnh đó là
+// hợp đồng, khoản, số tiền, người thu, các mốc giờ; dưới là các dòng của lần thanh toán và mọi lần gửi phiếu của cùng lần thanh
+// toán. Không còn xác nhận hay yêu cầu bổ sung (backend trả 410): kỹ thuật viên xác nhận đã nhận tiền trên ứng dụng thì phiếu còn
+// mở tự đóng
 
 function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
   const { id } = useParams()
@@ -42,18 +32,7 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
   const queueSearch = (location.state as { queueSearch?: string } | null)?.queueSearch ?? ''
   const query = useCashReceiptDetailQuery(id)
   usePageCrumb(query.data ? `Phiếu thu ${query.data.current.receipt.receiptNumber}` : null)
-  const reviewing = useIsMutating({ mutationKey: REVIEW_MUTATION_KEY }) > 0
-  const [dialog, setDialog] = useState<Dialog>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const back = { to: `${receiptQueuePath(portal)}${queueSearch}`, label: 'Phiếu thu tiền mặt' }
-
-  function closeDialog(outcome?: ReviewOutcome) {
-    setDialog(null)
-    if (outcome?.kind === 'reload') {
-      setNotice(outcome.message)
-      void query.refetch()
-    } else if (outcome?.kind === 'done') setNotice(null)
-  }
 
   if (query.isPending) return <PageSkeleton />
   const data = query.data
@@ -87,7 +66,6 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
 
   const row = data.current
   const r = row.receipt
-  const reviewable = canWriteCash(portal) && canReview(row)
   const payment = paymentStatusMeta(row.paymentStatus, 'CASH')
   const history = [...data.history].sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))
   const lines = data.lines ?? []
@@ -104,26 +82,9 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
             <span>{receiptContextLabel(row)}</span>
           </>
         }
-        actions={
-          reviewable && (
-            <>
-              <Button icon="assignment_return" variant="warn" disabled={reviewing} onClick={() => setDialog('reject')}>
-                Yêu cầu bổ sung
-              </Button>
-              <Button icon="task_alt" variant="primary" disabled={reviewing} onClick={() => setDialog('accept')}>
-                Xác nhận phiếu thu
-              </Button>
-            </>
-          )
-        }
       />
 
       <div className="space-y-6">
-        {notice && (
-          <div role="status">
-            <Notice tone="warn">{notice}</Notice>
-          </div>
-        )}
         {query.isError && (
           <Notice tone="warn">
             Không làm mới được phiếu thu, đang hiện bản tải lúc trước.{' '}
@@ -139,6 +100,17 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
         )}
         {r.status === 'REJECTED' && (
           <Notice tone="warn" title={`Đã yêu cầu bổ sung lúc ${formatMoment(r.reviewedAt)}`}>
+            {r.reviewReason}
+          </Notice>
+        )}
+        {r.status === 'SUBMITTED' && (
+          <Notice tone="info" title="Phiếu này không còn được xét duyệt">
+            Kỹ thuật viên phụ trách xác nhận đã nhận tiền mặt trên ứng dụng. Khi đó lần thanh toán được ghi đã trả và
+            phiếu này tự đóng.
+          </Notice>
+        )}
+        {r.status === 'WITHDRAWN' && r.reviewReason && (
+          <Notice tone="neutral" title="Phiếu đã đóng">
             {r.reviewReason}
           </Notice>
         )}
@@ -222,9 +194,6 @@ function CashReceiptPage({ portal }: { portal: ReceiptPortal }) {
           />
         </Panel>
       </div>
-
-      {dialog === 'accept' && reviewable && <AcceptReceiptDialog row={row} onClose={closeDialog} />}
-      {dialog === 'reject' && reviewable && <RejectReceiptDialog row={row} onClose={closeDialog} />}
     </>
   )
 }

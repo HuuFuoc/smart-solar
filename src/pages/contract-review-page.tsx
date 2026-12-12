@@ -7,125 +7,199 @@ import { Notice } from '@/components/common/ui/lists'
 import { PageHeader } from '@/components/common/ui/page-header'
 import { Panel, PanelHeader } from '@/components/common/ui/panel'
 import { QueryBoundary } from '@/components/common/ui/query-boundary'
+import { Skeleton } from '@/components/common/ui/states'
 import { usePageCrumb } from '@/components/layout/page-crumb'
 import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
-import { ContractContent, contentOfReview } from '@/features/contract-review/ContractContent'
+import { CompanySignDialog } from '@/features/contract-review/CompanySignDialog'
+import { ContractContent, contentOfReview, contentOfSigning } from '@/features/contract-review/ContractContent'
+import { FinalDocumentPanel, SignaturesPanel } from '@/features/contract-review/SigningStatus'
 import { SupplementForm } from '@/features/contract-review/SupplementForm'
-import { reviewStatusMeta } from '@/features/contract-review/reviewDisplay'
+import {
+  REJECT_REASON_MAX,
+  blockerText,
+  canCompanySign,
+  openBlockers,
+  reviewStatusMeta,
+  signingStateMeta,
+} from '@/features/contract-review/reviewDisplay'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import {
-  useApproveReviewMutation,
-  useReturnReviewMutation,
+  useRejectSigningMutation,
+  useSigningPackageQuery,
   useSubmitReviewMutation,
   useTechnicalReviewQuery,
   type Reviewer,
 } from '@/hooks/useContractSigning'
 import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
-import type { ContractTechnicalReviewView } from '@/types/res/contractSigningRes'
+import type { ContractTechnicalReviewView, SigningPackageView } from '@/types/res/contractSigningRes'
 
-// Duyệt kỹ thuật một hợp đồng. Kỹ thuật viên đã khảo sát bổ sung thông tin và gửi; quản lý duyệt hoặc trả lại đúng bản đang xem. Nút
-// hiện theo quyền backend trả (`allowedActions`)
+// Chuẩn bị và ký xác nhận một hợp đồng 30/70 (Business V4). Kỹ thuật viên bổ sung thông tin rồi hoàn tất để ký; khách ký trên ứng
+// dụng; quản lý đọc nội dung khách đã ký rồi ký xác nhận hoặc từ chối kèm lý do. Không còn bước quản lý duyệt riêng. Nút hiện theo
+// quyền backend trả (`allowedActions` của người đang đọc) và gói ký của nhân viên
 
-function ReviewState({ c, reviewer }: { c: ContractTechnicalReviewView; reviewer: Reviewer }) {
+function missingPolicies(c: ContractTechnicalReviewView) {
+  return c.warrantySchedule.items.filter((i) => i.status === 'POLICY_MISSING')
+}
+
+/** Phần của kỹ thuật viên: hoàn tất (hoặc hoàn tất lại) để mời khách ký */
+function TechnicianState({ c }: { c: ContractTechnicalReviewView }) {
   const meta = reviewStatusMeta(c.review.status)
   const submit = useSubmitReviewMutation(c.contractId)
-  const approve = useApproveReviewMutation(c.contractId)
-  const sendBack = useReturnReviewMutation(c.contractId)
-  const [open, setOpen] = useState<'submit' | 'approve' | 'return' | null>(null)
-  const { canSubmit, canApprove, canReturn } = c.allowedActions
-  const missing = c.warrantySchedule.items.filter((i) => i.status === 'POLICY_MISSING')
+  const [open, setOpen] = useState(false)
+  const missing = missingPolicies(c)
 
   return (
     <Panel>
-      <PanelHeader title="Tình trạng duyệt" action={<Badge tone={meta.tone}>{meta.label}</Badge>} />
+      <PanelHeader title="Tình trạng hợp đồng" action={<Badge tone={meta.tone}>{meta.label}</Badge>} />
       <div className="space-y-4">
         {c.review.status === 'RETURNED' && c.review.reason && (
-          <Notice tone="danger" title="Quản lý trả lại">
-            {c.review.reason}
+          <Notice tone="danger" title="Quản lý đã từ chối">
+            {c.review.reason}. Sửa rồi hoàn tất lại; khách và quản lý ký lại bản mới.
           </Notice>
         )}
-        {c.review.status === 'APPROVED' && !c.review.approvalCurrent && (
-          <Notice tone="warn">Nội dung hợp đồng đã đổi sau khi duyệt. Cần gửi duyệt lại.</Notice>
-        )}
-        {reviewer === 'manager' && canApprove && missing.length > 0 && (
-          <Notice tone="warn" title="Chưa duyệt được vì thiếu chính sách bảo hành">
-            {missing.map((i) => i.name).join(', ')}. Kích hoạt chính sách rồi trả lại để kỹ thuật viên gửi lại.
+        {missing.length > 0 && (
+          <Notice tone="warn" title="Còn hạng mục chưa có chính sách bảo hành">
+            {missing.map((i) => i.name).join(', ')}. Quản trị lập chính sách, quản lý kích hoạt, rồi bạn hoàn tất lại để
+            bảng bảo hành lấy chính sách mới.
           </Notice>
         )}
         <Facts
           items={[
-            { k: 'Lần gửi', v: c.review.round === 0 ? 'Chưa gửi' : `Lần ${c.review.round}` },
-            { k: 'Gửi lúc', v: c.review.submittedAt ? formatMoment(c.review.submittedAt) : '—' },
-            { k: 'Quyết định lúc', v: c.review.reviewedAt ? formatMoment(c.review.reviewedAt) : '—' },
-            ...(c.review.status === 'APPROVED' && c.review.reason ? [{ k: 'Ghi chú duyệt', v: c.review.reason }] : []),
+            { k: 'Lần hoàn tất', v: c.review.round === 0 ? 'Chưa hoàn tất' : `Lần ${c.review.round}` },
+            { k: 'Hoàn tất lúc', v: c.review.submittedAt ? formatMoment(c.review.submittedAt) : '—' },
+            { k: 'Quản lý quyết định lúc', v: c.review.reviewedAt ? formatMoment(c.review.reviewedAt) : '—' },
           ]}
         />
-        <div className="flex flex-wrap gap-3">
-          {canSubmit && (
-            <Button icon="send" variant="primary" onClick={() => setOpen('submit')}>
-              Gửi quản lý duyệt
-            </Button>
-          )}
-          {canApprove && (
-            <Button icon="verified" variant="primary" disabled={missing.length > 0} onClick={() => setOpen('approve')}>
-              Duyệt
-            </Button>
-          )}
-          {canReturn && (
-            <Button icon="undo" variant="warn" onClick={() => setOpen('return')}>
-              Trả lại
-            </Button>
-          )}
-        </div>
+        {c.allowedActions.canSubmit && (
+          <Button icon="send" variant="primary" onClick={() => setOpen(true)}>
+            {c.review.round > 0 ? 'Hoàn tất lại để ký' : 'Hoàn tất để ký'}
+          </Button>
+        )}
       </div>
 
-      {open === 'submit' && (
+      {open && (
         <ContractConfirmDialog
-          title="Gửi quản lý duyệt?"
-          confirmLabel="Gửi duyệt"
+          title="Hoàn tất để ký?"
+          confirmLabel="Hoàn tất"
           icon="send"
-          successText="Đã gửi quản lý duyệt"
+          successText="Đã hoàn tất. Khách được mời ký trên ứng dụng."
           run={() => submit.mutateAsync(c.revision)}
           formatError={errorMessage}
-          onClose={() => setOpen(null)}
+          onClose={() => setOpen(false)}
         >
           <p>
-            Bảng bảo hành được chụp lại theo chính sách đang áp dụng lúc gửi. Trong lúc chờ duyệt bạn không sửa được hợp
-            đồng.
+            Bảng bảo hành được chụp lại theo chính sách đang áp dụng lúc hoàn tất. Khách ký đúng bản này. Sửa trước khi
+            khách ký thì phải hoàn tất lại; khách đã ký thì chỉ quản lý từ chối mới mở lại được.
           </p>
         </ContractConfirmDialog>
       )}
+    </Panel>
+  )
+}
+
+/** Phần của quản lý: ký xác nhận sau khi khách đã ký, hoặc từ chối kèm lý do */
+function ManagerState({ c, p }: { c: ContractTechnicalReviewView; p: SigningPackageView | undefined }) {
+  const meta = reviewStatusMeta(c.review.status)
+  const reject = useRejectSigningMutation(c.contractId)
+  const [open, setOpen] = useState<'sign' | 'reject' | null>(null)
+  const canReject = c.allowedActions.canReject === true
+  // Nút ký cần cả quyền của backend lẫn gói ký đúng bước (mã băm, bản đã hoàn tất để gửi kèm)
+  const canSign = c.allowedActions.canCountersign === true && p !== undefined && canCompanySign(p, 'manager')
+  const blockers = p ? openBlockers(p) : []
+  const state = p ? signingStateMeta(p.state) : null
+  const missing = missingPolicies(c)
+
+  return (
+    <Panel>
+      <PanelHeader title="Ký xác nhận" action={<Badge tone={meta.tone}>{meta.label}</Badge>} />
+      <div className="space-y-4">
+        {c.review.status === 'RETURNED' && c.review.reason && (
+          <Notice tone="danger" title="Đã từ chối">
+            {c.review.reason}. Chờ kỹ thuật viên sửa và hoàn tất lại.
+          </Notice>
+        )}
+        {missing.length > 0 && (
+          <Notice tone="warn" title="Còn hạng mục chưa có chính sách bảo hành">
+            {missing.map((i) => i.name).join(', ')}. Kích hoạt chính sách ở mục Chính sách bảo hành, rồi kỹ thuật viên
+            hoàn tất lại.
+          </Notice>
+        )}
+        {p?.state === 'AWAITING_CUSTOMER_SIGNATURE' && (
+          <Notice tone="info">Khách chưa ký. Bạn ký xác nhận được sau khi khách ký trên ứng dụng.</Notice>
+        )}
+        {blockers.length > 0 && (
+          <Notice tone="warn" title="Chưa ký được vì">
+            <ul className="list-disc space-y-1 pl-5">
+              {blockers.map((code) => (
+                <li key={code}>{blockerText(code)}</li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+        <Facts
+          items={[
+            { k: 'Tình trạng ký', v: state ? <Badge tone={state.tone}>{state.label}</Badge> : '—' },
+            { k: 'Lần hoàn tất', v: c.review.round === 0 ? 'Chưa hoàn tất' : `Lần ${c.review.round}` },
+            { k: 'Hoàn tất lúc', v: c.review.submittedAt ? formatMoment(c.review.submittedAt) : '—' },
+            { k: 'Quyết định lúc', v: c.review.reviewedAt ? formatMoment(c.review.reviewedAt) : '—' },
+          ]}
+        />
+        {(canSign || canReject) && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-3">
+              {canSign && (
+                <Button icon="draw" variant="primary" onClick={() => setOpen('sign')}>
+                  Ký xác nhận
+                </Button>
+              )}
+              {canReject && (
+                <Button icon="block" variant="warn" onClick={() => setOpen('reject')}>
+                  Từ chối
+                </Button>
+              )}
+            </div>
+            <p className="text-meta text-fg-2">
+              Chỉ quản lý được quản trị uỷ quyền mới ký được. Đọc hết nội dung khách đã ký bên dưới trước khi quyết
+              định. Ký xong thì khách trả được khoản 30%.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {open === 'sign' && p && <CompanySignDialog p={p} onClose={() => setOpen(null)} />}
       <ReasonDialog
-        open={open === 'approve'}
-        title="Duyệt kỹ thuật?"
-        description="Khách sẽ trả 30% và ký đúng bản này. Duyệt không thay cho chữ ký của công ty."
-        label="Ghi chú"
-        optional
-        submitLabel="Duyệt"
-        icon="verified"
-        onSubmit={async (reason) => {
-          await approve.mutateAsync({ expectedRevision: c.revision, reason: reason || null })
-          toast.success('Đã duyệt kỹ thuật')
-        }}
-        onClose={() => setOpen(null)}
-      />
-      <ReasonDialog
-        open={open === 'return'}
-        title="Trả lại kỹ thuật viên?"
-        description="Ghi rõ phần cần sửa. Kỹ thuật viên sửa rồi gửi lại."
-        submitLabel="Trả lại"
-        icon="undo"
+        open={open === 'reject'}
+        title="Từ chối hợp đồng?"
+        description="Hợp đồng về lại kỹ thuật viên để sửa. Chữ ký của khách hết hiệu lực (vẫn lưu làm bằng chứng); hai bên ký lại bản mới."
+        maxLength={REJECT_REASON_MAX}
+        submitLabel="Từ chối"
+        icon="block"
         variant="warn"
         onSubmit={async (reason) => {
-          await sendBack.mutateAsync({ expectedRevision: c.revision, reason })
-          toast.success('Đã trả lại kỹ thuật viên')
+          await reject.mutateAsync({ reason, expectedRevision: c.revision })
+          toast.success('Đã từ chối. Hợp đồng về lại kỹ thuật viên.')
         }}
         onClose={() => setOpen(null)}
       />
     </Panel>
+  )
+}
+
+function ManagerReview({ c }: { c: ContractTechnicalReviewView }) {
+  const pkg = useSigningPackageQuery('staff', c.contractId)
+  const p = pkg.data
+  return (
+    <div className="space-y-6">
+      {pkg.isPending ? <Skeleton className="h-40" /> : <ManagerState c={c} p={p} />}
+      {pkg.isError && <Notice tone="danger">{errorMessage(pkg.error)}</Notice>}
+      {p && <SignaturesPanel p={p} viewer="staff" />}
+      {p && <FinalDocumentPanel p={p} viewer="staff" />}
+      {/* Khách đã ký thì hiện đúng nội dung đã khoá để ký (cùng mã băm), không phải bản đang sửa */}
+      <ContractContent content={p?.signingContent ? contentOfSigning(p.signingContent) : contentOfReview(c)} />
+    </div>
   )
 }
 
@@ -139,10 +213,18 @@ function ContractReviewPage({ reviewer }: { reviewer: Reviewer }) {
       <PageHeader
         back={
           reviewer === 'manager'
-            ? { to: ROUTES.manage.contractReviews, label: 'Duyệt kỹ thuật hợp đồng' }
+            ? { to: ROUTES.manage.contractReviews, label: 'Ký xác nhận hợp đồng' }
             : { to: withId(ROUTES.tech.contract, id), label: 'Trang hợp đồng' }
         }
-        title={query.data ? `Duyệt kỹ thuật ${query.data.contractNumber}` : 'Duyệt kỹ thuật hợp đồng'}
+        title={
+          reviewer === 'manager'
+            ? query.data
+              ? `Ký xác nhận ${query.data.contractNumber}`
+              : 'Ký xác nhận hợp đồng'
+            : query.data
+              ? `Chuẩn bị hợp đồng ${query.data.contractNumber}`
+              : 'Chuẩn bị hợp đồng'
+        }
         actions={
           <>
             <ButtonLink to={withId(portal.contract, id)} icon="description">
@@ -155,13 +237,17 @@ function ContractReviewPage({ reviewer }: { reviewer: Reviewer }) {
         }
       />
       <QueryBoundary query={query}>
-        {(c) => (
-          <div className="space-y-6">
-            <ReviewState c={c} reviewer={reviewer} />
-            {c.allowedActions.canSupplement && <SupplementForm key={c.contractId} review={c} />}
-            <ContractContent content={contentOfReview(c)} />
-          </div>
-        )}
+        {(c) =>
+          reviewer === 'manager' ? (
+            <ManagerReview key={c.contractId} c={c} />
+          ) : (
+            <div className="space-y-6">
+              <TechnicianState c={c} />
+              {c.allowedActions.canSupplement && <SupplementForm key={c.contractId} review={c} />}
+              <ContractContent content={contentOfReview(c)} />
+            </div>
+          )
+        }
       </QueryBoundary>
     </>
   )

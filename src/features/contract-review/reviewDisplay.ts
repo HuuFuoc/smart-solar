@@ -1,26 +1,42 @@
 import type { SigningPackageView } from '@/types/res/contractSigningRes'
 
-// Nhãn và luật hiển thị của duyệt kỹ thuật, ký trên ứng dụng, điều kiện thi công (backend a36a92c). Không import giá trị qua "@/" để
-// chạy được bằng node --test
+// Nhãn và luật hiển thị của chuẩn bị hợp đồng, ký trên ứng dụng, điều kiện thi công (backend a36a92c, Business V4 20f05cf). Từ V4
+// không còn bước quản lý duyệt riêng: PENDING_REVIEW là "đã hoàn tất, mở cho hai bên ký", APPROVED là "quản lý đã ký xác nhận". Không
+// import giá trị qua "@/" để chạy được bằng node --test
 
 type Tone = 'neutral' | 'info' | 'ok' | 'warn' | 'danger'
 type Meta = { label: string; tone: Tone }
 
-export const REVIEW_STATUSES = ['PENDING_REVIEW', 'RETURNED', 'DRAFT', 'APPROVED'] as const
+/**
+ * Bộ lọc hàng chờ của quản lý. AWAITING_COUNTERSIGNATURE (mặc định của backend) không phải trạng thái của hợp đồng mà là nhóm "khách
+ * đã ký, chờ quản lý"; các dòng trong nhóm vẫn ghi PENDING_REVIEW
+ */
+export const REVIEW_STATUSES = ['AWAITING_COUNTERSIGNATURE', 'PENDING_REVIEW', 'RETURNED', 'DRAFT', 'APPROVED'] as const
+export const DEFAULT_REVIEW_FILTER = 'AWAITING_COUNTERSIGNATURE'
+
+const REVIEW_FILTER_LABELS: Record<(typeof REVIEW_STATUSES)[number], string> = {
+  AWAITING_COUNTERSIGNATURE: 'Chờ bạn ký xác nhận',
+  PENDING_REVIEW: 'Đã hoàn tất, đang chờ ký',
+  RETURNED: 'Đã từ chối',
+  DRAFT: 'Kỹ thuật viên đang soạn',
+  APPROVED: 'Hai bên đã ký',
+}
+
+export const reviewFilterLabel = (status: (typeof REVIEW_STATUSES)[number]) => REVIEW_FILTER_LABELS[status]
 
 export function reviewStatusMeta(status: string | null | undefined): Meta {
   switch (status) {
     case 'DRAFT':
-      return { label: 'Chưa gửi duyệt', tone: 'warn' }
+      return { label: 'Kỹ thuật viên đang soạn', tone: 'warn' }
     case 'PENDING_REVIEW':
-      return { label: 'Chờ quản lý duyệt', tone: 'info' }
+      return { label: 'Đã hoàn tất, chờ ký', tone: 'info' }
     case 'APPROVED':
-      return { label: 'Đã duyệt kỹ thuật', tone: 'ok' }
+      return { label: 'Hai bên đã ký', tone: 'ok' }
     case 'RETURNED':
-      return { label: 'Bị trả lại', tone: 'danger' }
+      return { label: 'Quản lý đã từ chối', tone: 'danger' }
     case null:
     case undefined:
-      return { label: 'Không cần duyệt (hợp đồng cũ)', tone: 'neutral' }
+      return { label: 'Hợp đồng cũ, không qua bước này', tone: 'neutral' }
     default:
       return { label: status, tone: 'neutral' }
   }
@@ -33,7 +49,7 @@ export function signingStateMeta(state: string): Meta {
     case 'AWAITING_CUSTOMER_SIGNATURE':
       return { label: 'Chờ khách ký', tone: 'info' }
     case 'AWAITING_COMPANY_SIGNATURE':
-      return { label: 'Chờ công ty ký', tone: 'warn' }
+      return { label: 'Chờ quản lý ký xác nhận', tone: 'warn' }
     case 'SIGNED_IN_APP':
       return { label: 'Đã ký trên ứng dụng', tone: 'ok' }
     case 'SIGNED_ON_PAPER':
@@ -43,10 +59,13 @@ export function signingStateMeta(state: string): Meta {
   }
 }
 
+// Business V4 bỏ DEPOSIT_NOT_VERIFIED và MANAGER_TECHNICAL_APPROVAL_NOT_CURRENT: ký trước, trả 30% sau, không còn duyệt riêng
 const BLOCKERS: Record<string, string> = {
+  CONTRACT_NOT_FINALIZED: 'Kỹ thuật viên chưa hoàn tất hợp đồng để ký.',
+  SURVEY_NOT_FEASIBLE: 'Biên bản khảo sát chưa đủ đánh giá bắt buộc hoặc kết luận không lắp được.',
+  WARRANTY_POLICY_MISSING: 'Có hạng mục chưa có chính sách bảo hành đang áp dụng.',
+  SIGNING_RESET_PENDING: 'Đang chờ khách trả lời đề nghị ký lại.',
   LEGACY_CONTRACT_PAPER_FLOW_ONLY: 'Hợp đồng lập theo quy trình cũ, chỉ ký bản giấy.',
-  MANAGER_TECHNICAL_APPROVAL_NOT_CURRENT: 'Quản lý chưa duyệt kỹ thuật bản hiện tại.',
-  DEPOSIT_NOT_VERIFIED: 'Chưa xác nhận được khoản trả 30%.',
   COMPANY_IDENTITY_NOT_CONFIGURED: 'Hệ thống chưa có thông tin pháp lý của công ty.',
   SIGNED_ON_PAPER: 'Hợp đồng đã ký bản giấy.',
   PAPER_SIGNATURE_IN_PROGRESS: 'Đang ký bản giấy. Một hợp đồng chỉ ký theo một cách.',
@@ -79,15 +98,15 @@ export function readinessMeta(status: string | null, gated: boolean): Meta {
 }
 
 /**
- * Điều kiện hiện nút ký của công ty. Gói ký không cho biết người đang xem có được uỷ quyền hay không: người chưa được uỷ quyền vẫn
- * thấy nút và nhận lỗi của backend
+ * Điều kiện hiện nút ký xác nhận phía công ty: chỉ quản lý (Business V4, quản trị không ký), sau khi khách đã ký. Gói ký không cho biết
+ * người đang xem có được uỷ quyền hay không: người chưa được uỷ quyền vẫn thấy nút và nhận 409 CONTRACT_SIGNATORY_NOT_AUTHORIZED
  */
 export function canCompanySign(
   p: Pick<SigningPackageView, 'state' | 'blockers' | 'documentHash' | 'approvedRevision' | 'pendingResetRequest'>,
   role: string | null | undefined,
 ) {
   return (
-    (role === 'manager' || role === 'admin') &&
+    role === 'manager' &&
     p.state === 'AWAITING_COMPANY_SIGNATURE' &&
     p.blockers.length === 0 &&
     p.pendingResetRequest === null &&
@@ -105,6 +124,18 @@ export function signedByCustomerOnly(p: Pick<SigningPackageView, 'signatures'>) 
   return valid.includes('CUSTOMER') && !valid.includes('COMPANY')
 }
 
+/** Khách ký được trên web: đúng bước chờ khách, không còn điều kiện chặn, đã có nội dung khoá để ký */
+export const canCustomerSign = (
+  p: Pick<SigningPackageView, 'state' | 'blockers' | 'documentHash' | 'approvedRevision' | 'signingContent'>,
+) =>
+  p.state === 'AWAITING_CUSTOMER_SIGNATURE' &&
+  p.blockers.length === 0 &&
+  Boolean(p.documentHash) &&
+  p.approvedRevision !== null &&
+  p.signingContent !== null
+
+export const REJECT_REASON_MAX = 1000
+
 export const canRequestReset = (
   p: Pick<SigningPackageView, 'signatures' | 'pendingResetRequest'>,
   role: string | null | undefined,
@@ -113,6 +144,48 @@ export const canRequestReset = (
 /** Điều kiện còn chặn để hiện. Đã ký xong thì backend vẫn trả CONTRACT_SIGNED, không phải việc cần làm */
 export const openBlockers = (p: Pick<SigningPackageView, 'state' | 'blockers'>) =>
   p.state.startsWith('SIGNED_') ? [] : p.blockers.filter((code) => code !== 'SIGNING_RESET_PENDING')
+
+const PAPER_BLOCKERS = ['LEGACY_CONTRACT_PAPER_FLOW_ONLY', 'SIGNED_ON_PAPER', 'PAPER_SIGNATURE_IN_PROGRESS']
+
+/**
+ * Hợp đồng ký trên ứng dụng (Business V4): trang hợp đồng hiện khối ký, PDF đủ chữ ký và nội dung đã khoá để ký thay cho các khối
+ * hợp đồng giấy. Hợp đồng lập theo quy trình cũ, đã ký hoặc đang ký bản giấy thì giữ các khối cũ
+ */
+export const isInAppSigning = (p: Pick<SigningPackageView, 'state' | 'blockers'>) =>
+  p.state !== 'SIGNED_ON_PAPER' && !p.blockers.some((code) => PAPER_BLOCKERS.includes(code))
+
+export type InAppViewer = 'customer' | 'sales' | 'technician' | 'manager' | 'admin'
+
+/** Câu tình trạng ký ở khối hợp đồng trên trang hợp đồng, theo người xem */
+export function inAppContractNote(
+  p: Pick<SigningPackageView, 'state' | 'blockers' | 'pendingResetRequest'>,
+  viewer: InAppViewer,
+): string {
+  const customer = viewer === 'customer'
+  if (p.pendingResetRequest)
+    return customer
+      ? 'Smart Solar đề nghị bạn ký lại. Mở trang ký để trả lời.'
+      : 'Đang chờ khách trả lời đề nghị ký lại.'
+  switch (p.state) {
+    case 'AWAITING_CUSTOMER_SIGNATURE':
+      return customer
+        ? 'Đọc toàn bộ nội dung hợp đồng bên dưới rồi ký. Ký trên web hay ứng dụng điện thoại đều được.'
+        : 'Chờ khách ký trên web hoặc ứng dụng điện thoại.'
+    case 'AWAITING_COMPANY_SIGNATURE':
+      if (customer) return 'Bạn đã ký. Chờ quản lý Smart Solar ký xác nhận, sau đó bạn trả khoản 30%.'
+      return viewer === 'manager'
+        ? 'Khách đã ký. Đọc hợp đồng rồi ký xác nhận hoặc từ chối.'
+        : 'Khách đã ký, chờ quản lý ký xác nhận.'
+    case 'SIGNED_IN_APP':
+      return customer
+        ? 'Hai bên đã ký. Bản PDF bên dưới là hợp đồng có hiệu lực.'
+        : 'Hai bên đã ký trên ứng dụng. Bản PDF bên dưới là hợp đồng có hiệu lực.'
+    default:
+      return customer
+        ? 'Smart Solar đang hoàn tất hợp đồng. Bạn ký được khi hợp đồng sẵn sàng.'
+        : 'Hợp đồng chưa ký được.'
+  }
+}
 
 // ---- thông tin bổ sung của hợp đồng: cặp mục / nội dung, backend chỉ nhận tên mục là chữ không dấu, số, gạch dưới
 

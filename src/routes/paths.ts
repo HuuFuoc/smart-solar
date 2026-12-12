@@ -95,7 +95,7 @@ export const ROUTES = {
     contracts: '/tech/contracts',
     contract: '/tech/contracts/:id',
     contractSigning: '/tech/contracts/:id/signing',
-    /** Bổ sung thông tin kỹ thuật và gửi quản lý duyệt (chỉ người đã khảo sát) */
+    /** Bổ sung thông tin hợp đồng và hoàn tất để ký (chỉ người đã khảo sát) */
     contractReview: '/tech/contracts/:id/technical-review',
     /** Buổi hẹn bảo hành, sửa chữa, bảo trì; chi tiết theo mã buổi hẹn */
     afterSales: '/tech/after-sales',
@@ -124,7 +124,7 @@ export const ROUTES = {
     /** Một phiên bản hợp đồng: soạn, phát hành, gửi ký, duyệt bản ký, xác nhận tiền mặt (dùng chung trang với quản trị) */
     contract: '/manage/contracts/:id',
     contractSigning: '/manage/contracts/:id/signing',
-    /** Hợp đồng chờ duyệt kỹ thuật */
+    /** Hợp đồng chờ quản lý ký xác nhận (Business V4) */
     contractReviews: '/manage/contract-reviews',
     contractReview: '/manage/contract-reviews/:id',
     /** Lịch thi công kỹ thuật viên đã thống nhất với khách: cần hẹn lại, xác nhận lại, huỷ */

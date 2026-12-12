@@ -26,7 +26,7 @@ import { cx } from '@/utils/cx'
 const WAIT_TEXT: Record<NonNullable<ReturnType<typeof installmentWaitReason>>, string> = {
   'balance-after-acceptance': 'Mở khi khách ký nghiệm thu công trình',
   'deposit-closed': 'Không còn trả được (hợp đồng đã qua bước trả 30%)',
-  'balance-needs-signature': 'Chờ ký hợp đồng giấy',
+  'balance-needs-signature': 'Chờ ký hợp đồng',
   cancelled: 'Đã huỷ cùng hợp đồng',
 }
 

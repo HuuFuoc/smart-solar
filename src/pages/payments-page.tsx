@@ -21,10 +21,8 @@ import { EmptyState } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
 import { receiptDetailPath } from '@/features/cash-receipts/cashReceiptRoutes'
-import { isPackageOnlyCash } from '@/features/cash-receipts/cashReceiptRules'
 import { CashConfirmDialog } from '@/features/contracts/CashConfirmDialog'
-import { canWriteCash } from '@/features/contracts/contractRules'
-import { unappliedReasonText } from '@/features/payments/paymentDeskDisplay'
+import { adminCashConfirmable, cashConfirmerLabel, unappliedReasonText } from '@/features/payments/paymentDeskDisplay'
 import { formatMoment, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
 import { useCashReceiptQueueQuery } from '@/hooks/useCashReceipts'
 import {
@@ -37,11 +35,11 @@ import { ROUTES, withId } from '@/routes/paths'
 import type { StaffPaymentAttemptView } from '@/types/res/staffPaymentsRes'
 import { formatMoney } from '@/utils/format'
 
-// Bàn thu tiền (kinh doanh, quản lý, quản trị dùng chung): mặc định là các lần khách chọn trả tiền mặt đang chờ thu. Kinh doanh
-// và quản trị xác nhận đã thu theo từng lần thanh toán (hợp đồng, gói, báo giá sửa chữa); quản lý chỉ xem (backend 403). Số tiền
-// phải đúng bằng số cần thu. Tab "Tiền chưa áp" là sổ chỉ đọc các khoản tiền đã nhận mà không áp vào khoản nào, chỉ quản lý /
-// quản trị (kinh doanh 403): không duyệt hay hoàn tiền trên web. Mọi danh sách phân trang ở backend. Lần trả tiền mặt có phiếu
-// thu đang chờ thì mở trang phiếu thu, không xác nhận trực tiếp (backend trả 409)
+// Bàn thu tiền (kinh doanh, quản lý, quản trị dùng chung): mặc định là các lần khách chọn trả tiền mặt đang chờ thu. Từ Business V4
+// (backend 0b95388) kỹ thuật viên được giao xác nhận tiền mặt khoản 30/70, báo giá hậu mãi, gói dịch vụ trên ứng dụng khi nhận tiền:
+// bàn này chỉ đọc với kinh doanh, quản lý. Quản trị còn xác nhận được luồng trả 100% cũ (adminCashConfirmable), số tiền đúng bằng số
+// cần thu. Tab "Tiền chưa áp" là sổ chỉ đọc các khoản tiền đã nhận mà không áp vào khoản nào, chỉ quản lý / quản trị (kinh doanh
+// 403). Mọi danh sách phân trang ở backend. Phiếu thu gửi trước V4 còn mở thì có link xem, không xét duyệt
 
 const PAGE_SIZE = 20
 
@@ -57,7 +55,7 @@ const isInstallment = (row: StaffPaymentAttemptView) => row.lines.some((l) => l.
 
 const pageOf = (raw: string | null) => Math.max(1, Number.parseInt(raw ?? '1', 10) || 1)
 
-/** Phiếu thu đang chờ, theo lần thanh toán (tối đa 100 phiếu mới nhất; máy chủ chưa có phiếu thu thì rỗng) */
+/** Phiếu thu gửi trước V4 còn mở, theo lần thanh toán (tối đa 100 phiếu mới nhất; máy chủ chưa có phiếu thu thì rỗng) */
 const RECEIPTS_UNDER_REVIEW = { status: 'SUBMITTED', page: 1, pageSize: 100 } as const
 
 function Lines({ row }: { row: StaffPaymentAttemptView }) {
@@ -94,7 +92,6 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
     pageSize: PAGE_SIZE,
   })
   const confirm = useConfirmAttemptCashMutation()
-  const canWrite = canWriteCash(viewer)
   const [confirming, setConfirming] = useState<StaffPaymentAttemptView | null>(null)
   const reviewQueue = useCashReceiptQueueQuery(RECEIPTS_UNDER_REVIEW)
   const underReview = new Map((reviewQueue.data?.items ?? []).map((r) => [r.receipt.paymentAttemptId, r.receipt]))
@@ -183,8 +180,8 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                     const installment = isInstallment(row)
                     const cashPending = a.method === 'CASH' && a.status === 'PENDING'
                     const receipt = cashPending ? underReview.get(a.paymentAttemptId) : undefined
-                    // Đơn mua gói trả tiền mặt chỉ trả qua phiếu thu kỹ thuật viên gửi (backend 1cc8805): không xác nhận trực tiếp
-                    const needsReceipt = cashPending && isPackageOnlyCash(row)
+                    const legacyConfirm = adminCashConfirmable(row, viewer)
+                    const confirmer = cashConfirmerLabel(a)
                     return (
                       <Tr key={a.paymentAttemptId}>
                         <Td label="Lần thanh toán">
@@ -202,13 +199,14 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                           {a.providerReference && a.method === 'CASH' && (
                             <p className="text-meta text-fg-2">Phiếu thu {a.providerReference}</p>
                           )}
+                          {confirmer && <p className="text-meta text-fg-2">{confirmer}</p>}
                           {receipt && (
                             <p className="text-meta text-fg-2">
-                              Kỹ thuật viên đã gửi phiếu thu {receipt.receiptNumber}
+                              Còn phiếu thu {receipt.receiptNumber} gửi trước, đóng khi kỹ thuật viên xác nhận
                             </p>
                           )}
-                          {needsReceipt && !receipt && (
-                            <p className="text-meta text-fg-2">Chờ kỹ thuật viên thu tiền và gửi phiếu thu</p>
+                          {cashPending && !legacyConfirm && !receipt && (
+                            <p className="text-meta text-fg-2">Chờ kỹ thuật viên xác nhận khi nhận tiền</p>
                           )}
                         </Td>
                         <Td label="Số tiền" className="tnum xl:text-right">
@@ -216,23 +214,20 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                         </Td>
                         <Td>
                           <div className="flex flex-wrap gap-2 xl:justify-end">
-                            {receipt ? (
+                            {receipt && (
                               <ButtonLink
                                 size="sm"
-                                icon={canWrite ? 'fact_check' : 'visibility'}
+                                icon="visibility"
                                 variant="soft"
                                 to={receiptDetailPath(viewer, receipt.cashReceiptId)}
                               >
-                                {canWrite ? 'Xét duyệt phiếu thu' : 'Xem phiếu thu'}
+                                Xem phiếu thu
                               </ButtonLink>
-                            ) : (
-                              cashPending &&
-                              canWrite &&
-                              !needsReceipt && (
-                                <Button size="sm" icon="task_alt" variant="soft" onClick={() => setConfirming(row)}>
-                                  Xác nhận đã thu
-                                </Button>
-                              )
+                            )}
+                            {legacyConfirm && !receipt && (
+                              <Button size="sm" icon="task_alt" variant="soft" onClick={() => setConfirming(row)}>
+                                Xác nhận đã thu
+                              </Button>
                             )}
                             {contractId && (
                               <ButtonLink
@@ -276,22 +271,20 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
         }
       </QueryBoundary>
 
-      {confirming && canWrite && (
+      {confirming && adminCashConfirmable(confirming, viewer) && (
         <CashConfirmDialog
           target={{
             title: `Lần thanh toán #${confirming.attempt.orderCode} (${
               confirming.lines.map((l) => PAYMENT_ITEM_TYPES[l.itemType] ?? l.itemType).join(', ') || 'Hợp đồng lắp đặt'
             })`,
-            // Một khoản 30/70: số phải thu đúng bằng khoản đó (backend ghi trong `amount` của lần thanh toán)
             amount: confirming.attempt.amount,
             currency: confirming.attempt.currency,
             successText: confirming.lines.some((l) => l.itemType === 'INSTALLATION_QUOTATION')
               ? 'Đã ghi nhận khách trả tiền mặt. Hợp đồng được lập từ báo giá đã thanh toán.'
-              : isInstallment(confirming)
-                ? 'Đã ghi nhận khách trả tiền mặt cho khoản này của hợp đồng 30/70.'
-                : 'Đã ghi nhận khách trả tiền mặt.',
+              : 'Đã ghi nhận khách trả tiền mặt.',
             confirm: (body) => {
-              if (!canWrite) return Promise.reject(new Error('Không có quyền xác nhận tiền mặt'))
+              if (!adminCashConfirmable(confirming, viewer))
+                return Promise.reject(new Error('Không có quyền xác nhận tiền mặt'))
               return confirm.mutateAsync({ attemptId: confirming.attempt.paymentAttemptId, body })
             },
           }}
@@ -407,13 +400,11 @@ function PaymentsPage({ viewer }: { viewer: Viewer }) {
       <PageHeader
         title="Thu tiền"
         description={
-          pendingText ? (
-            canWriteCash(viewer) ? (
-              <span className="text-danger">{pendingText}</span>
-            ) : (
-              pendingText
-            )
-          ) : undefined
+          pendingText
+            ? `${pendingText}. Kỹ thuật viên được giao xác nhận trên ứng dụng khi nhận tiền${
+                viewer === 'admin' ? '; quản trị chỉ xác nhận hợp đồng trả 100% theo cách cũ' : ''
+              }.`
+            : undefined
         }
       />
       {unapplied && (

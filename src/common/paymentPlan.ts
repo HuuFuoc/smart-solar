@@ -11,15 +11,24 @@ export const PAYMENT_PLAN_FILTERS: Record<string, string> = {
   LEGACY: 'Trả 100% (cách cũ)',
 }
 
-/** Chặng của hợp đồng 30/70, theo người xem */
+/**
+ * Chặng của hợp đồng 30/70, theo người xem. Business V4 (backend 0b95388): ký trong ứng dụng trước (DRAFT_CREATED: kỹ thuật viên
+ * chuẩn bị, khách ký, quản lý ký xác nhận), rồi mới trả 30% (SIGNED_AWAITING_DEPOSIT). DEPOSIT_VERIFIED chỉ còn ở hợp đồng cũ trả
+ * 30% trước rồi ký giấy
+ */
 export const PAYMENT_PLAN_STAGES: Record<string, { staff: string; customer: string; tone: Tone }> = {
-  DRAFT_CREATED: { staff: 'Chờ khách trả 30%', customer: 'Chờ bạn trả 30%', tone: 'info' },
+  DRAFT_CREATED: { staff: 'Đang chuẩn bị, chờ ký', customer: 'Đang chuẩn bị, chờ ký', tone: 'info' },
+  SIGNED_AWAITING_DEPOSIT: { staff: 'Đã ký, chờ khách trả 30%', customer: 'Đã ký, chờ bạn trả 30%', tone: 'info' },
   DEPOSIT_VERIFIED: { staff: 'Đã nhận 30%, chờ ký giấy', customer: 'Đã trả 30%, chờ ký giấy', tone: 'info' },
-  READY_FOR_INSTALLATION: { staff: 'Đã ký giấy, sẵn sàng thi công', customer: 'Đã ký giấy, chờ thi công', tone: 'ok' },
+  READY_FOR_INSTALLATION: {
+    staff: 'Đã ký, đã nhận 30%, sẵn sàng thi công',
+    customer: 'Đã ký, đã trả 30%, chờ thi công',
+    tone: 'ok',
+  },
   BALANCE_DUE: { staff: 'Khoản 70% đến hạn', customer: 'Khoản 70% đến hạn', tone: 'info' },
   BALANCE_OVERDUE: { staff: 'Khoản 70% quá hạn', customer: 'Khoản 70% quá hạn', tone: 'danger' },
   FULLY_PAID: { staff: 'Đã trả đủ 100%', customer: 'Đã trả đủ 100%', tone: 'neutral' },
-  DISCARDED: { staff: 'Đã huỷ trước khi trả 30%', customer: 'Đã huỷ', tone: 'neutral' },
+  DISCARDED: { staff: 'Đã huỷ trước khi ký', customer: 'Đã huỷ', tone: 'neutral' },
   /** Hợp đồng cũ trong danh sách hợp đồng */
   LEGACY: { staff: 'Trả 100% (cách cũ)', customer: 'Trả 100%', tone: 'neutral' },
 }

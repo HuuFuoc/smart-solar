@@ -42,7 +42,7 @@ export function SigningStatusPanel({ p, actions }: { p: SigningPackageView; acti
         <Facts
           items={[
             { k: 'Lần ký', v: p.signingSession.toLocaleString('vi-VN') },
-            { k: 'Bản đã duyệt', v: p.approvedRevision === null ? 'Chưa duyệt' : `Số ${p.approvedRevision}` },
+            { k: 'Bản hoàn tất', v: p.approvedRevision === null ? 'Chưa hoàn tất' : `Số ${p.approvedRevision}` },
             { k: 'Nội dung', v: p.signingContentFrozen ? 'Đã khoá để ký' : 'Chưa khoá' },
             ...(p.documentHash
               ? [{ k: 'Mã băm nội dung', v: <span className="text-meta break-all">{p.documentHash}</span> }]

@@ -5,6 +5,6 @@ import type { CashReceiptQuery } from '@/types/req/paymentPlanReq'
 export const cashReceiptKeys = {
   all: ['cash-receipts'] as const,
   queue: (query: CashReceiptQuery) => [...cashReceiptKeys.all, 'queue', query] as const,
-  pendingCount: () => [...cashReceiptKeys.all, 'pending-count'] as const,
+
   detail: (receiptId: string) => [...cashReceiptKeys.all, 'detail', receiptId] as const,
 }

@@ -265,6 +265,24 @@ describe('FE-RT-06/09/10/11 gói tin -> nhóm query theo vai trò', () => {
     }
   })
 
+  test('Business V4: gói tin CONTRACT_* chỉ là tín hiệu tải lại hợp đồng, gói ký, khoản trả của kỹ thuật viên / quản lý / quản trị', () => {
+    for (const type of [
+      'CONTRACT_AWAITING_COMPANY_SIGNATURE',
+      'CONTRACT_SIGNED_IN_APP',
+      'CONTRACT_REJECTED_BY_MANAGER',
+    ])
+      for (const role of ['technician', 'manager', 'admin'])
+        assert.deepEqual(familiesFor(role, env({ notificationType: type })), ['staff.contracts'], `${role} ${type}`)
+    // Kinh doanh không nhận gói tin hợp đồng; khách giữ nhóm của khách
+    assert.deepEqual(familiesFor('sales', env({ notificationType: 'CONTRACT_SIGNED_IN_APP' })), ['sales.afterSales'])
+    assert.ok(
+      familiesFor('customer', env({ notificationType: 'CONTRACT_READY_FOR_SIGNATURE' })).includes('customer.contracts'),
+    )
+    for (const role of ['technician', 'manager', 'admin'])
+      assert.ok(resyncFamilies(role).includes('staff.contracts'), role)
+    for (const role of ['customer', 'sales']) assert.ok(!resyncFamilies(role).includes('staff.contracts'), role)
+  })
+
   test('nhân viên không bao giờ tải nhóm của khách, kể cả khi đồng bộ lại', () => {
     for (const role of ROLES.slice(1)) {
       for (const raw of Object.values(FIXTURES)) {

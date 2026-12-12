@@ -211,11 +211,8 @@ describe('Quyền theo vai trò', () => {
       assert.doesNotMatch(read(p), /useTechnicianQuotations|useManagerAfterSales|technicianQuotationService/, p)
   })
 
-  test('Xác nhận tiền mặt chỉ kinh doanh / quản trị (backend 2a93cd2)', () => {
-    assert.equal(planPermissions('technician').canConfirmCash, false)
-    assert.equal(planPermissions('customer').canConfirmCash, false)
-    assert.equal(planPermissions('sales').canConfirmCash, true)
-    assert.equal(planPermissions('manager').canConfirmCash, false)
-    assert.equal(planPermissions('admin').canConfirmCash, true)
+  test('Tiền mặt khoản 30/70 không xác nhận trên web (Business V4: kỹ thuật viên được giao xác nhận trên ứng dụng)', () => {
+    for (const role of ['technician', 'customer', 'sales', 'manager', 'admin'])
+      assert.equal('canConfirmCash' in planPermissions(role), false, role)
   })
 })

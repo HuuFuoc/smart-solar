@@ -26,8 +26,16 @@ export const CUSTOMER_TODO_CONTRACT_STATUSES: readonly string[] = ['AWAITING_SIG
 export const isPrepaid = (c: Pick<ContractView, 'paymentCompleted' | 'paymentAttemptId'>) =>
   c.paymentCompleted === true && c.paymentAttemptId != null
 
-/** Chặng của hợp đồng 30/70 mà khách phải trả tiền: 30% (bản nháp) hoặc 70% (sau khi nghiệm thu, kể cả quá hạn) */
-export const CUSTOMER_TODO_PLAN_STAGES: readonly string[] = ['DRAFT_CREATED', 'BALANCE_DUE', 'BALANCE_OVERDUE']
+/**
+ * Chặng của hợp đồng 30/70 còn việc của khách (Business V4): ký trong ứng dụng (đang chuẩn bị, chờ ký), trả 30% (hai bên đã ký)
+ * hoặc 70% (sau khi nghiệm thu, kể cả quá hạn)
+ */
+export const CUSTOMER_TODO_PLAN_STAGES: readonly string[] = [
+  'DRAFT_CREATED',
+  'SIGNED_AWAITING_DEPOSIT',
+  'BALANCE_DUE',
+  'BALANCE_OVERDUE',
+]
 
 export const isCustomerTodo = (
   c: Pick<ContractView, 'status' | 'paymentCompleted' | 'paymentAttemptId'> &

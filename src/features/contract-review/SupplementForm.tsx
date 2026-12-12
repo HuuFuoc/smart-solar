@@ -23,7 +23,8 @@ let seed = 0
 const withKey = (row: SupplementRow): Row => ({ ...row, key: ++seed })
 
 /**
- * Kỹ thuật viên ghi thêm thông tin còn thiếu của hợp đồng. Lưu là thay cả danh sách. Sửa sau khi đã duyệt thì hợp đồng phải duyệt lại
+ * Kỹ thuật viên ghi thêm thông tin còn thiếu của hợp đồng. Lưu là thay cả danh sách. Sửa sau khi đã hoàn tất (khách chưa ký) thì hợp
+ * đồng về bản đang soạn, phải hoàn tất lại (Business V4)
  */
 export function SupplementForm({ review: c }: { review: ContractTechnicalReviewView }) {
   const save = useSaveSupplementMutation(c.contractId)
@@ -62,8 +63,10 @@ export function SupplementForm({ review: c }: { review: ContractTechnicalReviewV
           void submit()
         }}
       >
-        {c.review.status === 'APPROVED' && (
-          <Notice tone="warn">Hợp đồng đã được duyệt. Lưu thay đổi thì phải gửi quản lý duyệt lại.</Notice>
+        {c.review.status === 'PENDING_REVIEW' && (
+          <Notice tone="warn">
+            Hợp đồng đã hoàn tất để ký. Lưu thay đổi thì phải hoàn tất lại rồi khách mới ký được.
+          </Notice>
         )}
         {rows.length === 0 && <p className="text-body text-fg-2">Chưa có mục nào.</p>}
         {rows.map((row, i) => {

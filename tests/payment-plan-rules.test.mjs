@@ -309,15 +309,15 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(t.canOpenPayment, true)
     assert.equal(t.signatureWriter, 'technician')
     assert.equal(t.canPlanSchedule, true)
-    assert.equal(t.canConfirmCash, false)
+    assert.equal('canConfirmCash' in t, false, 'tiền mặt xác nhận trên ứng dụng di động')
     assert.equal(t.canAccept, false)
   })
 
-  test('kinh doanh xác nhận tiền mặt; còn lại vẫn chỉ đọc, ghi công nợ được nhưng không quyết định pháp lý / đóng hồ sơ', () => {
+  test('kinh doanh chỉ đọc khoản trả (Business V4: kỹ thuật viên xác nhận tiền mặt), ghi công nợ được nhưng không quyết định pháp lý / đóng hồ sơ', () => {
     const s = planPermissions('sales')
     assert.equal(s.installmentActor, 'staff')
     assert.equal(s.canOpenPayment, false)
-    assert.equal(s.canConfirmCash, true)
+    assert.equal('canConfirmCash' in s, false)
     assert.equal(s.signatureWriter, null)
     assert.equal(s.canPlanSchedule, false)
     assert.equal(s.canManageSchedule, false)
@@ -326,10 +326,10 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(s.canDecideCollection, false)
   })
 
-  test('quản lý, quản trị hỗ trợ trang ký, lịch, công nợ, không tự nghiệm thu thay khách; chỉ quản trị xác nhận tiền mặt', () => {
+  test('quản lý, quản trị hỗ trợ trang ký, lịch, công nợ, không tự nghiệm thu thay khách; không xác nhận tiền mặt khoản 30/70', () => {
     for (const role of ['manager', 'admin']) {
       const m = planPermissions(role)
-      assert.equal(m.canConfirmCash, role === 'admin', role)
+      assert.equal('canConfirmCash' in m, false, role)
       assert.equal(m.installmentActor, 'staff', role)
       assert.equal(m.signatureWriter, 'support', role)
       assert.equal(m.canManageSchedule, true, role)
@@ -346,7 +346,7 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(c.canOpenPayment, true)
     assert.equal(c.canAccept, true)
     assert.equal(c.signatureWriter, null)
-    assert.equal(c.canConfirmCash, false)
+    assert.equal('canConfirmCash' in c, false)
   })
 })
 
@@ -420,7 +420,7 @@ describe('Kỹ thuật viên không khảo sát công trình chỉ đọc hợp 
     assert.equal(t.canOpenPayment, false)
     assert.equal(t.signatureWriter, null)
     assert.equal(t.canPlanSchedule, false)
-    assert.equal(t.canConfirmCash, false)
+    assert.equal('canConfirmCash' in t, false)
     assert.equal(t.canAccept, false)
   })
 
@@ -462,8 +462,9 @@ describe('Khách đổi ý sau khi đã đồng ý báo giá', () => {
 })
 
 describe('Việc của khách trên hợp đồng 30/70', () => {
-  test('bản nháp là trả 30%; khoản 70% đến hạn / quá hạn là trả 70%; các chặng khác không có việc', () => {
-    assert.equal(customerPlanTodo('DRAFT_CREATED'), 'pay-deposit')
+  test('Business V4: đang chuẩn bị / chờ ký là ký; hai bên đã ký là trả 30%; khoản 70% đến hạn / quá hạn là trả 70%', () => {
+    assert.equal(customerPlanTodo('DRAFT_CREATED'), 'sign')
+    assert.equal(customerPlanTodo('SIGNED_AWAITING_DEPOSIT'), 'pay-deposit')
     assert.equal(customerPlanTodo('BALANCE_DUE'), 'pay-balance')
     assert.equal(customerPlanTodo('BALANCE_OVERDUE'), 'pay-balance')
     for (const stage of ['DEPOSIT_VERIFIED', 'READY_FOR_INSTALLATION', 'FULLY_PAID', 'DISCARDED', null])

@@ -1,7 +1,7 @@
 import type { ContractWarrantyItemView, ContractWarrantyScheduleView } from '@/types/res/warrantyRes'
 
-// Viết tay vì swagger chỉ khai "200 OK". Theo record C# của backend a36a92c: ContractTechnicalReviewHandlers,
-// ContractSigningHandlers, ContractSigningSnapshots, InstallationViews, PreSurveyEstimates
+// Viết tay vì swagger chỉ khai "200 OK". Theo record C# của backend a36a92c (cập nhật Business V4 20f05cf):
+// ContractTechnicalReviewHandlers, ContractSigningHandlers, ContractSigningSnapshots, InstallationViews, PreSurveyEstimates
 
 /** Kết luận khảo sát dùng để duyệt hợp đồng (bản biên bản mới nhất lúc đọc) */
 export type SurveyConclusionView = {
@@ -97,7 +97,7 @@ export type ContractTechnicalReviewView = {
   terms: string | null
   supplement: unknown
   review: TechnicalReviewStateView
-  allowedActions: { canSupplement: boolean; canSubmit: boolean; canApprove: boolean; canReturn: boolean }
+  allowedActions: ContractReviewActionsView
   revision: number
   references: {
     quotationId: string
@@ -108,6 +108,19 @@ export type ContractTechnicalReviewView = {
   } | null
   estimatedProduction: PreSurveyEstimateView | null
   approvedConfiguration: ApprovedConfigurationView | null
+}
+
+/**
+ * Quyền theo người đọc (kỹ thuật viên hay quản lý). Business V4: `canApprove` / `canReturn` luôn false (giữ cho bản cũ); nút lấy từ
+ * `canSubmit` (hoàn tất để ký), `canReject`, `canCountersign`. Backend cũ không trả hai trường mới thì coi như false
+ */
+export type ContractReviewActionsView = {
+  canSupplement: boolean
+  canSubmit: boolean
+  canApprove: boolean
+  canReturn: boolean
+  canReject?: boolean
+  canCountersign?: boolean
 }
 
 /** GET /api/manager/contracts/technical-reviews */

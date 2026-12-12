@@ -185,9 +185,9 @@ describe('máy trạng thái hợp đồng', () => {
     assert.equal(canSeePayments('technician'), false, 'kỹ thuật viên bị 403 ở GET /contracts/{id}/payments')
   })
 
-  test('ghi tiền mặt: kinh doanh, quản trị; quản lý và kỹ thuật viên chỉ đọc / không có', () => {
-    assert.equal(canWriteCash('sales'), true)
+  test('ghi tiền mặt hợp đồng trả 100% cũ: chỉ quản trị (Business V4); kinh doanh, quản lý, kỹ thuật viên không', () => {
     assert.equal(canWriteCash('admin'), true)
+    assert.equal(canWriteCash('sales'), false, 'kinh doanh bị 403 từ Business V4')
     assert.equal(canWriteCash('manager'), false, 'quản lý bị 403 ở mọi lệnh ghi tiền mặt')
     assert.equal(canWriteCash('technician'), false)
     for (const v of ['sales', 'manager', 'admin']) assert.equal(canReadPaymentDesk(v), true, v)
@@ -331,15 +331,15 @@ describe('xác nhận tiền mặt (ConfirmCashAsync)', () => {
     note: ' Nhận tại công trình ',
   }
 
-  test('chỉ khi khách đã chọn tiền mặt, và chỉ kinh doanh / quản trị', () => {
+  test('chỉ khi khách đã chọn tiền mặt, và chỉ quản trị (hợp đồng trả 100% cũ, Business V4)', () => {
     assert.equal(awaitingCashConfirmation(awaiting), true)
-    assert.equal(canConfirmCash(awaiting, 'sales'), true)
     assert.equal(canConfirmCash(awaiting, 'admin'), true)
+    assert.equal(canConfirmCash(awaiting, 'sales'), false)
     assert.equal(canConfirmCash(awaiting, 'manager'), false)
     assert.equal(canConfirmCash(awaiting, 'technician'), false)
     for (const paymentState of ['AWAITING_PAYMENT', 'ONLINE_IN_PROGRESS', 'PAID', 'NOT_PAYABLE'])
-      assert.equal(canConfirmCash({ paymentState, current: null }, 'sales'), false, paymentState)
-    assert.equal(canConfirmCash(undefined, 'sales'), false)
+      assert.equal(canConfirmCash({ paymentState, current: null }, 'admin'), false, paymentState)
+    assert.equal(canConfirmCash(undefined, 'admin'), false)
   })
 
   test('form hợp lệ: body cắt khoảng trắng, ghi chú trống thành null', () => {

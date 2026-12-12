@@ -7,6 +7,7 @@ import { CardTabs, InfoRow, TechCard } from '@/features/contracts/tech-contract/
 import { paidPercent, type QuickAction } from '@/features/contracts/tech-contract/techContractDisplay'
 import { scheduleStatusMeta, scheduleWhen } from '@/features/installation-schedules/scheduleDisplay'
 import { readContractSnapshot } from '@/features/payment-plan/contractSnapshot'
+import { isPaperSignedPlan } from '@/features/payment-plan/paymentPlanDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { ROUTES } from '@/routes/paths'
@@ -92,7 +93,15 @@ export function TechContractAside({
               />
               <InfoRow k="Phiên bản lưu hành" v={`${versionLabel(c)}${latest ? ' (mới nhất)' : ''}`} />
               <InfoRow k="Yêu cầu khảo sát" v={<span className="tnum">{shortCode(c.surveyRequestId)}</span>} />
-              <InfoRow stack k="Cách trả" v="30% trước khi ký giấy, 70% sau nghiệm thu" />
+              <InfoRow
+                stack
+                k="Cách trả"
+                v={
+                  isPaperSignedPlan(plan)
+                    ? '30% trước khi ký giấy, 70% sau nghiệm thu'
+                    : '30% sau khi hai bên ký, 70% sau nghiệm thu'
+                }
+              />
               <InfoRow
                 stack
                 k="Mã phiên bản điều khoản"
