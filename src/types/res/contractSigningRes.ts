@@ -203,7 +203,15 @@ export type SigningContentView = {
   installationTotal: number | null
   servicePackagesTotal: number | null
   pricing: unknown
-  paymentObligations: { sequence: number; kind: string; amount: number }[]
+  paymentObligations: {
+    sequence: number
+    kind: string
+    amount: number
+    /** AFTER_BOTH_SIGNATURES | WITHIN_HOURS_AFTER_ACCEPTANCE; nội dung chốt trước backend eaea35b không có */
+    dueRule?: string | null
+    /** Hạn trả bằng tiếng Việt do backend soạn, hiện nguyên văn; nội dung cũ không có */
+    dueText?: string | null
+  }[]
   installationWarrantyMonths: number | null
   warrantySchedule: ContractWarrantyItemView[]
   terms: string | null

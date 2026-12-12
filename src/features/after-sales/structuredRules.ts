@@ -226,7 +226,10 @@ export function replacementEntitled(coverage: string, diagnosis: ServiceItemDiag
   )
 }
 
-/** Quản lý còn quyết được gì với thiết bị sửa không thành công */
+/**
+ * Quản lý còn quyết được gì với thiết bị sửa không thành công. Đề xuất thay có tính tiền đã bỏ (backend eaea35b, 410): khách muốn mua
+ * thiết bị mới thì kỹ thuật viên mở hợp đồng mua thay thế ở buổi trả thiết bị. Đề xuất cũ đã trả tiền vẫn ghi được thiết bị thay
+ */
 export function failedPickupActions(
   receipt: Receipt,
   item: Item,
@@ -242,7 +245,6 @@ export function failedPickupActions(
   const proposal = items.find((i) => i.itemId === resolution.replacementItemId)
   const paid = proposal?.status === 'AUTHORIZED' || proposal?.status === 'DONE'
   return {
-    propose: failed && !entitled && !resolution.replacementItemId && !resolution.returnAuthorized,
     returnUnrepaired: failed && !resolution.returnAuthorized && !paid,
     /** Thiết bị thay thế khách đã trả tiền: ghi được dù không thuộc bảo hành */
     purchasedReplacement: failed && !entitled && paid,

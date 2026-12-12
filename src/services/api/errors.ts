@@ -602,6 +602,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   SERVICE_PACKAGE_PRICING_UNIT_VALIDATION_FAILED:
     'Gói tính theo tấm và gói cho cả công trình phải mua riêng. Kiểm tra lại gói và số tấm.',
   SERVICE_PANEL_SELECTION_VALIDATION_FAILED: 'Các tấm pin đã chọn không hợp lệ cho gói này. Chọn lại.',
+  // Tấm pin đang mang đi sửa trong lựa chọn mua gói (backend eaea35b): `details` là bản công bố mới
+  SERVICE_PACKAGE_DISCLOSURE_ACKNOWLEDGEMENT_REQUIRED:
+    'Có tấm pin đang mang đi sửa trong lựa chọn. Đọc thông tin về các tấm này và tick ô đồng ý trước khi mua.',
+  SERVICE_PACKAGE_DISCLOSURE_CHANGED:
+    'Tình trạng tấm pin đang mang đi sửa vừa thay đổi. Đọc lại thông tin mới và tick ô đồng ý lần nữa.',
+  AFTER_SALES_REPLACEMENT_PURCHASE_EXISTS: 'Thiết bị này đã được mua thay thế theo cách cũ và đã thanh toán.',
   QUOTATION_INVALID_PANEL_QUANTITY: 'Có gói tính theo tấm nên số tấm pin phải là số nguyên.',
   QUOTATION_NO_ELIGIBLE_PANELS: 'Gói tính theo tấm cần có tấm pin trong báo giá. Thêm tấm pin hoặc bỏ gói.',
   QUOTATION_SERVICE_PACKAGE_INACTIVE: 'Gói này đã ngừng bán. Chọn gói khác.',

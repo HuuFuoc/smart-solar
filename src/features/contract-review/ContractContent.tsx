@@ -6,7 +6,11 @@ import { formatDurationMonths } from '@/features/after-sales/afterSalesDisplay'
 import { PreSurveyEstimateFacts } from '@/features/contract-review/PreSurveyEstimate'
 import { SurveyConclusion } from '@/features/contract-review/SurveyConclusion'
 import { WarrantySchedule } from '@/features/contract-review/WarrantySchedule'
-import { supplementRows } from '@/features/contract-review/reviewDisplay'
+import {
+  paymentDueText,
+  paymentObligationLabel,
+  supplementPresentationRows,
+} from '@/features/contract-review/reviewDisplay'
 import { readContractSnapshot } from '@/features/payment-plan/contractSnapshot'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatQuantity, lineIdentity } from '@/features/quotations/quotationDisplay'
@@ -21,7 +25,8 @@ import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 import { formatMoney } from '@/utils/format'
 
 // Nội dung hợp đồng để duyệt và để ký: vẽ đúng dữ liệu backend trả, không tự dựng lại hay tự tính. Khi có nội dung đã khoá để ký thì
-// dùng nội dung đó
+// dùng nội dung đó. Tách riêng khách hàng, thiết bị, bảo hành, điều khoản thanh toán; hạn trả từng đợt là câu backend soạn (`dueText`,
+// backend eaea35b), nội dung cũ không có thì dẫn về điều khoản. Không in mã băm, phiên bản duyệt hay mã kỹ thuật
 
 export type ContractContentData = {
   customer: unknown
@@ -31,7 +36,9 @@ export type ContractContentData = {
   installationTotal: number | null
   servicePackagesTotal: number | null
   installationWarrantyMonths: number | null
-  payments: { sequence: number; kind: string; amount: number }[]
+  payments: { sequence: number; kind: string; amount: number; dueText?: string | null }[]
+  /** Nội dung đã khoá để ký (hai bên ký đúng bản này) */
+  frozen: boolean
   survey: SurveyConclusionView | null
   estimate: PreSurveyEstimateView | null
   configuration: ApprovedConfigurationView | null
@@ -43,6 +50,7 @@ export type ContractContentData = {
 export const contentOfReview = (c: ContractTechnicalReviewView): ContractContentData => ({
   ...c,
   payments: c.paymentTerms,
+  frozen: false,
   survey: c.technicalSurvey,
   estimate: c.estimatedProduction,
   configuration: c.approvedConfiguration,
@@ -52,6 +60,7 @@ export const contentOfReview = (c: ContractTechnicalReviewView): ContractContent
 export const contentOfSigning = (c: SigningContentView): ContractContentData => ({
   ...c,
   payments: c.paymentObligations,
+  frozen: true,
   survey: c.technicalSurvey,
   estimate: c.estimatedProduction,
   warranty: c.warrantySchedule,
@@ -60,7 +69,7 @@ export const contentOfSigning = (c: SigningContentView): ContractContentData => 
 export function ContractContent({ content: c }: { content: ContractContentData }) {
   const s = readContractSnapshot(c.pricing, c.customer)
   const money = (amount: number | null) => (amount === null ? '—' : formatMoney(amount, c.currency))
-  const supplement = supplementRows(c.supplement)
+  const supplement = supplementPresentationRows(c.supplement)
   return (
     <div className="space-y-6">
       <Panel>
@@ -131,10 +140,37 @@ export function ContractContent({ content: c }: { content: ContractContentData }
             ...(c.installationTotal !== null ? [{ k: 'Lắp đặt', v: money(c.installationTotal) }] : []),
             ...(c.servicePackagesTotal ? [{ k: 'Gói dịch vụ đi kèm', v: money(c.servicePackagesTotal) }] : []),
             { k: 'Tổng giá trị hợp đồng', v: money(c.totalAmount) },
-            ...c.payments.map((p) => ({ k: `Đợt ${p.sequence}`, v: money(p.amount) })),
           ]}
         />
       </Panel>
+
+      {c.payments.length > 0 && (
+        <Panel>
+          <PanelHeader title="Điều khoản thanh toán" />
+          <Table stack>
+            <thead>
+              <tr>
+                <Th>Đợt</Th>
+                <Th className="text-right">Số tiền</Th>
+                <Th>Thời hạn thanh toán</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.payments.map((p) => (
+                <Tr key={p.sequence}>
+                  <Td label="Đợt">
+                    <span className="text-fg">{paymentObligationLabel(p)}</span>
+                  </Td>
+                  <Td label="Số tiền" className="tnum text-fg lg:text-right">
+                    {money(p.amount)}
+                  </Td>
+                  <Td label="Thời hạn thanh toán">{paymentDueText(p, c.frozen)}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        </Panel>
+      )}
 
       <Panel>
         <PanelHeader title="Kết luận khảo sát" />

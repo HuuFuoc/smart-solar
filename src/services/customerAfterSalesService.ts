@@ -4,12 +4,15 @@ import type {
   CreateFaultRequest,
   FaultFromMaintenanceRequest,
   OneTimeMaintenanceRequest,
+  PackageDisclosureAcknowledgementRequest,
   PreferredTimeRequest,
   PurchaseRequest,
   ReconsiderationRequest,
 } from '@/types/req/customerAfterSalesReq'
 import type {
   NotificationView,
+  PackageDisclosureAcknowledgementView,
+  PackageDisclosureView,
   PackagePaymentView,
   PackageView,
   PanelEligibilityView,
@@ -51,6 +54,25 @@ export function purchase(body: PurchaseRequest) {
  */
 export function getPanelCoverage(contractId: string) {
   return get<PanelEligibilityView>(ENDPOINTS.customerAfterSales.panelCoverage(contractId))
+}
+
+/**
+ * Bản công bố các tấm đang mang đi sửa trong lựa chọn (backend eaea35b). Chỉ đọc, không ghi gì. Có tấm thuộc diện không mua được
+ * (không sửa được, đã duyệt thay) thì 400 SERVICE_PANEL_SELECTION_VALIDATION_FAILED
+ */
+export function previewPackageDisclosure(contractId: string, assetIds: string[] | null) {
+  return post<PackageDisclosureView>(ENDPOINTS.customerAfterSales.packageDisclosures(contractId), { assetIds })
+}
+
+/**
+ * Ghi nhận khách đồng ý bản công bố đang hiện (201). Dùng một lần cho đúng các tấm này trong 24 giờ. Token cũ thì 409
+ * SERVICE_PACKAGE_DISCLOSURE_CHANGED, `details` là bản công bố mới
+ */
+export function acknowledgePackageDisclosure(contractId: string, body: PackageDisclosureAcknowledgementRequest) {
+  return post<PackageDisclosureAcknowledgementView>(
+    ENDPOINTS.customerAfterSales.packageDisclosureAcknowledgements(contractId),
+    body,
+  )
 }
 
 /** GET .../subscriptions: mọi gói đã mua của khách, mọi loại */

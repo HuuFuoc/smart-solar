@@ -119,6 +119,11 @@ export const ENDPOINTS = {
     subscriptions: '/customers/me/after-sales/subscriptions',
     /** Gói tính theo tấm pin: tấm pin của công trình, số tấm còn mua được theo loại gói (backend 763cb0b) */
     panelCoverage: (contractId: string) => `/customers/me/after-sales/contracts/${encode(contractId)}/panel-coverage`,
+    /** Công bố tấm pin đang mang đi sửa trong lựa chọn mua gói và ghi nhận khách đồng ý (backend eaea35b) */
+    packageDisclosures: (contractId: string) =>
+      `/customers/me/after-sales/contracts/${encode(contractId)}/package-disclosures`,
+    packageDisclosureAcknowledgements: (contractId: string) =>
+      `/customers/me/after-sales/contracts/${encode(contractId)}/package-disclosures/acknowledgements`,
     cancelSubscription: (subscriptionId: string) =>
       `/customers/me/after-sales/subscriptions/${encode(subscriptionId)}/cancel`,
     payment: (attemptId: string) => `/customers/me/after-sales/payments/${encode(attemptId)}`,
@@ -670,8 +675,6 @@ export const ENDPOINTS = {
       `/manager/after-sales/requests/${encode(requestId)}/items/${encode(itemId)}/policy-facts`,
     diagnosisCorrection: (requestId: string, itemId: string) =>
       `/manager/after-sales/requests/${encode(requestId)}/items/${encode(itemId)}/diagnosis-correction`,
-    chargeableReplacement: (pickupItemId: string) =>
-      `/manager/after-sales/pickup-items/${encode(pickupItemId)}/chargeable-replacement`,
     unrepairedReturn: (pickupItemId: string) =>
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/unrepaired-return`,
     returnAcknowledgement: (pickupItemId: string) =>

@@ -107,6 +107,58 @@ export type PanelAssetView = {
   quantity: number
   positionCode: string | null
   coverage: PanelUnitsView[]
+  /** Tấm đang được mang đi sửa, vẫn mua gói được nhưng phải đọc và đồng ý bản công bố (backend eaea35b); null khi đang ở công trình */
+  offSite?: OffSiteDisclosure | null
+}
+
+/**
+ * Tình trạng một tấm pin đang mang đi sửa (OffSiteDisclosure). `message` là câu cảnh báo tiếng Việt backend soạn, hiện nguyên văn.
+ * `expectedReturnAt` chỉ có khi đã ghi, không bao giờ là ước tính
+ */
+export type OffSiteDisclosure = {
+  assetId: string
+  productName: string | null
+  manufacturer: string | null
+  model: string | null
+  serialNumber: string | null
+  contractNumber: string | null
+  receiptNumber: string | null
+  collectedAt: string
+  /** MANUFACTURER | WORKSHOP | SERVICE_CENTER… */
+  destinationType: string | null
+  destinationName: string | null
+  /** AWAITING_PICKUP_ACKNOWLEDGEMENT | UNDER_REPAIR | REPAIRED_AWAITING_RETURN */
+  repairStatus: string | null
+  /** null | REPAIRED */
+  latestOutcome: string | null
+  expectedReturnAt: string | null
+  resultUnknown: boolean
+  message: string | null
+}
+
+/**
+ * POST …/contracts/{contractId}/package-disclosures (PackageDisclosureView). Chỉ liệt kê các tấm đã chọn đang mang đi sửa; không có tấm
+ * nào thì `devices` rỗng, `disclosureToken` null, `acknowledgementRequired` false. Token đổi khi tình trạng tấm hay lựa chọn đổi
+ */
+export type PackageDisclosureView = {
+  contractId: string
+  contractNumber: string | null
+  devices: OffSiteDisclosure[]
+  version: string | null
+  disclosureToken: string | null
+  acknowledgementStatement: string | null
+  acknowledgementRequired: boolean
+}
+
+/** 201 của POST …/package-disclosures/acknowledgements: dùng một lần, cho đúng các tấm này, trong 24 giờ */
+export type PackageDisclosureAcknowledgementView = {
+  acknowledgementId: string
+  contractId: string
+  assetIds: string[]
+  disclosureToken: string
+  acknowledgedAt: string
+  expiresAt: string
+  consumed: boolean
 }
 
 /** Sức chứa mua thêm của một loại gói (KindCapacityView) */
@@ -126,7 +178,7 @@ export type KindCapacityView = {
   selectionRequired?: boolean
 }
 
-/** Tấm pin không mua gói được và vì sao: NON_OPERATIONAL | PENDING_ACCEPTANCE | REPLACED */
+/** Tấm pin không mua gói được và vì sao: NON_OPERATIONAL | PENDING_ACCEPTANCE | REPLACED | NOT_REPAIRED | REPLACEMENT_APPROVED */
 export type ExcludedPanelView = {
   assetId: string
   serialNumber: string | null

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/common/ui/badge'
 import { KeyValueList, type KV } from '@/components/common/ui/lists'
+import { ReplacementPurchaseFacts } from '@/features/after-sales/ReplacementPurchaseFacts'
 import { destinationLabel, pickupItemState, receiptStatusMeta } from '@/features/after-sales/pickupRules'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
@@ -49,10 +50,16 @@ export function PickupReceiptList({
   receipts,
   receiptActions,
   itemActions,
+  viewer = 'staff',
+  contractHref,
 }: {
   receipts: PickupReceiptView[]
   receiptActions?: (receipt: PickupReceiptView) => ReactNode
   itemActions?: (receipt: PickupReceiptView, item: PickupItemView) => ReactNode
+  /** Ai đang xem: nhãn trạng thái của khối mua thiết bị thay thế theo người xem */
+  viewer?: 'staff' | 'customer'
+  /** Link chi tiết hợp đồng mua thiết bị thay thế mà vai trò này được mở */
+  contractHref?: (contractId: string) => string
 }) {
   return (
     <ul className="divide-y divide-line">
@@ -81,6 +88,13 @@ export function PickupReceiptList({
                     </div>
                     <ItemDetail item={item} />
                     {itemActions?.(r, item)}
+                    {item.replacementPurchase && (
+                      <ReplacementPurchaseFacts
+                        purchase={item.replacementPurchase}
+                        viewer={viewer}
+                        contractHref={contractHref}
+                      />
+                    )}
                   </li>
                 )
               })}

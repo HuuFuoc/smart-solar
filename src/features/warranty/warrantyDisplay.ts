@@ -35,13 +35,16 @@ export const REMEDIES = [
   { value: 'TRANSPORT', label: 'Vận chuyển' },
 ] as const
 
+// Mã đóng không có nhãn (bản backend sau) thì ghi "Không xác định", không in mã thô
+const UNKNOWN = 'Không xác định'
+
 const labelIn = (list: readonly { value: string; label: string }[], value: string) =>
-  list.find((x) => x.value === value)?.label ?? value
+  list.find((x) => x.value === value)?.label ?? UNKNOWN
 
 export const scopeLabel = (scope: string) => labelIn(FAULT_SCOPES, scope)
 export const categoryLabel = (category: string) => labelIn(POLICY_CATEGORIES, category)
 export const remedyLabel = (remedy: string) => labelIn(REMEDIES, remedy)
-export const startRuleLabel = (rule: string | null) => (rule ? (START_RULES[rule] ?? rule) : '—')
+export const startRuleLabel = (rule: string | null) => (rule ? (START_RULES[rule] ?? UNKNOWN) : '—')
 export const remediesText = (remedies: readonly string[] | null | undefined) =>
   remedies && remedies.length > 0 ? remedies.map(remedyLabel).join(', ') : 'Không có'
 

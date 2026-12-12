@@ -6,7 +6,10 @@ import { Checkbox, Field, Select } from '@/components/common/ui/field'
 import { KeyValueList, Notice } from '@/components/common/ui/lists'
 import { Segmented } from '@/components/common/ui/segmented'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
+import { DisclosureBlock, offSiteSummary } from '@/features/after-sales/OffSiteDisclosure'
 import { PackageFacts } from '@/features/after-sales/PackageList'
+import { excludedPanelReasonLabel, offSiteSelection } from '@/features/after-sales/packageDisclosureRules'
+import { useDisclosureGate } from '@/features/after-sales/useDisclosureGate'
 import {
   defaultPurchaseBody,
   defaultUnits,
@@ -38,16 +41,11 @@ import { formatMoney } from '@/utils/format'
 // chọn ở thẻ gói. Tấm còn mua được, lý do chưa mua được là số backend trả (GET …/panel-coverage); FE chỉ cộng số tấm đã chọn. Trả
 // 100% trước bằng một link riêng, không gộp với hợp đồng; gói chỉ được ghi nhận khi backend báo đã nhận tiền. Backend 45e0452: mua
 // theo số tấm mặc định (`defaultQuantity`, không gửi quantity / targetAssets) hoặc chọn từng tấm; `selectionRequired` thì bắt buộc
-// chọn. Lô không serial mua nguyên lô. Số tiền thật là của lần thanh toán backend tạo
+// chọn. Lô không serial mua nguyên lô. Số tiền thật là của lần thanh toán backend tạo. Backend eaea35b: tấm đang mang đi sửa vẫn mua được
+// nhưng khách phải đọc bản công bố và tự tick đồng ý; đổi lựa chọn hay tình trạng tấm đổi thì phải đồng ý lại
 
 type Method = (typeof PURCHASE_METHODS)[number]['value']
 type Mode = 'DEFAULT' | 'PICK'
-
-const EXCLUDED_REASONS: Record<string, string> = {
-  NON_OPERATIONAL: 'Không hoạt động',
-  PENDING_ACCEPTANCE: 'Thiết bị thay chờ nghiệm thu',
-  REPLACED: 'Đã được thay',
-}
 
 // Tấm pin vừa có người mua / không còn hợp lệ: danh sách tấm pin đã tải lại, bỏ lựa chọn cũ để khách chọn lại theo số mới
 const RESELECT_ON = new Set(['SERVICE_SUBSCRIPTION_OVERLAP', 'SERVICE_PANEL_SELECTION_VALIDATION_FAILED'])
@@ -84,7 +82,12 @@ function PanelRow({
         disabled={disabled || available === 0}
         onChange={(e) => onChange(e.target.checked ? (panel.isLot ? panel.quantity : 1) : 0)}
         label={panelLabel(panel)}
-        description={panel.isLot && available > 0 ? `${status}. Lô không serial chỉ mua nguyên lô.` : status}
+        description={[
+          panel.isLot && available > 0 ? `${status}. Lô không serial chỉ mua nguyên lô.` : status,
+          panel.offSite && `Đang mang đi sửa: ${offSiteSummary(panel.offSite).toLocaleLowerCase('vi')}.`,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       />
       {error && (
         <p className="mt-1 text-meta text-danger" role="alert">
@@ -125,7 +128,10 @@ export function PanelPurchaseDialog({
   const mode: Mode = fallback > 0 ? pickedMode : 'PICK'
   const errors = view ? selectionErrors(view, kind, selection) : { rows: {}, total: null }
   const units = mode === 'DEFAULT' ? fallback : selectionUnits(selection)
-  const busy = purchase.isPending
+  const offSiteIds = view && !block ? offSiteSelection(view.panels, kind, mode, selection) : []
+  const gate = useDisclosureGate(contractId, offSiteIds, pkg !== null)
+  const busy = purchase.isPending || gate.acknowledging
+  const resetDisclosure = gate.reset
 
   function reset() {
     setPicked('')
@@ -134,6 +140,7 @@ export function PanelPurchaseDialog({
     setMethod('ONLINE')
     setChecked(false)
     setError(null)
+    resetDisclosure()
   }
 
   function close() {
@@ -147,18 +154,29 @@ export function PanelPurchaseDialog({
     setChecked(true)
     setError(null)
     if (mode === 'PICK' && hasSelectionErrors(errors)) return
+    if (gate.blocking) {
+      if (!gate.loading && !gate.failed)
+        setError('Đọc thông tin tấm pin đang mang đi sửa và tick ô đồng ý trước khi mua.')
+      return
+    }
     try {
-      const result = await purchase.mutateAsync(
+      // Ghi nhận đồng ý của chính khách cho đúng bản đang hiện; lệnh mua sau đó dùng lần đồng ý này (cùng token, cùng các tấm)
+      const token = await gate.acknowledge()
+      const body =
         mode === 'DEFAULT'
           ? defaultPurchaseBody({ contractId, kind, packageId: pkg.packageId, paymentMethod: method })
-          : panelPurchaseBody({ contractId, kind, packageId: pkg.packageId, selection, paymentMethod: method }),
-      )
+          : panelPurchaseBody({ contractId, kind, packageId: pkg.packageId, selection, paymentMethod: method })
+      const result = await purchase.mutateAsync(token ? { ...body, offSiteDisclosureToken: token } : body)
       reset()
       onPurchased(result.checkout)
     } catch (e) {
       // Tấm pin, gói và hợp đồng được tải lại sau mọi lần mua (usePurchaseMutation); không tự thử lại với số lượng khác
       setError(panelPurchaseErrorMessage(e))
-      if (isApiError(e) && e.code && RESELECT_ON.has(e.code)) setSelection({})
+      if (gate.take(e)) return
+      if (isApiError(e) && e.code && RESELECT_ON.has(e.code)) {
+        setSelection({})
+        resetDisclosure()
+      }
     }
   }
 
@@ -207,6 +225,7 @@ export function PanelPurchaseDialog({
                     setPickedMode('DEFAULT')
                     setChecked(false)
                     setError(null)
+                    resetDisclosure()
                   }}
                 >
                   {!contractId && <option value="">Chọn hợp đồng</option>}
@@ -262,6 +281,7 @@ export function PanelPurchaseDialog({
                         onChange={(next) => {
                           setPickedMode(next)
                           setChecked(false)
+                          resetDisclosure()
                         }}
                         className="w-fit"
                       />
@@ -285,7 +305,10 @@ export function PanelPurchaseDialog({
                             units={selection[panel.assetId] ?? 0}
                             error={checked ? errors.rows[panel.assetId] : undefined}
                             disabled={busy}
-                            onChange={(next) => setSelection((s) => ({ ...s, [panel.assetId]: next }))}
+                            onChange={(next) => {
+                              setSelection((s) => ({ ...s, [panel.assetId]: next }))
+                              resetDisclosure()
+                            }}
                           />
                         ))}
                       </ul>
@@ -303,12 +326,13 @@ export function PanelPurchaseDialog({
                         {view.excludedPanels!.map((p) => (
                           <li key={p.assetId}>
                             {p.serialNumber ? `S/N ${p.serialNumber}` : `Lô ${p.quantity} tấm, không ghi serial`}:{' '}
-                            {EXCLUDED_REASONS[p.reason] ?? p.reason}
+                            {excludedPanelReasonLabel(p.reason)}
                           </li>
                         ))}
                       </ul>
                     </div>
                   )}
+                  <DisclosureBlock gate={gate} disabled={busy} onChange={() => setError(null)} />
                   <p className="text-meta text-fg-2">
                     Số tiền phải trả là số trên đơn thanh toán Smart Solar tạo sau khi bạn xác nhận.
                   </p>
@@ -347,14 +371,16 @@ export function PanelPurchaseDialog({
             <Button
               icon="payments"
               variant="primary"
-              disabled={!view || Boolean(block) || busy}
+              disabled={!view || Boolean(block) || busy || gate.blocking}
               onClick={() => void confirm()}
             >
-              {busy
-                ? 'Đang gửi…'
-                : method === 'CASH'
-                  ? `Mua ${units} tấm, trả tiền mặt`
-                  : `Mua ${units} tấm và thanh toán`}
+              {gate.acknowledging
+                ? 'Đang ghi nhận đồng ý…'
+                : busy
+                  ? 'Đang gửi…'
+                  : method === 'CASH'
+                    ? `Mua ${units} tấm, trả tiền mặt`
+                    : `Mua ${units} tấm và thanh toán`}
             </Button>
           </DialogFooter>
         </>

@@ -11,6 +11,7 @@ import { ACK_NOTE_MAX } from '@/features/after-sales/pickupRules'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useAcknowledgePickupMutation, useBookEquipmentReturnMutation } from '@/hooks/useCustomerServiceRequests'
 import { useAcknowledgeReturnMutation } from '@/hooks/useStructuredAfterSales'
+import { ROUTES, withId } from '@/routes/paths'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
 // Khách xem thiết bị kỹ thuật viên mang đi sửa, xác nhận đã giao theo phiếu nhận, hẹn một lần trả cho các thiết bị đã sẵn sàng
@@ -73,6 +74,8 @@ export function CustomerPickupPanel({ requestId, receipts }: { requestId: string
         )}
         <PickupReceiptList
           receipts={receipts}
+          viewer="customer"
+          contractHref={(id) => withId(ROUTES.customer.contract, id)}
           itemActions={(_, item) => (
             <>
               <ReturnState item={item} />

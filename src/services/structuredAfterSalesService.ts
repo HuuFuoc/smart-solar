@@ -40,9 +40,6 @@ export const recordPolicyFact = (requestId: string, itemId: string, body: Policy
 export const demandDiagnosisCorrection = (requestId: string, itemId: string, reason: string) =>
   post<unknown>(api.diagnosisCorrection(requestId, itemId), { reason })
 
-export const proposeChargeableReplacement = (pickupItemId: string, reason: string) =>
-  post<unknown>(api.chargeableReplacement(pickupItemId), { reason })
-
 export const authorizeUnrepairedReturn = (pickupItemId: string, reason: string) =>
   post<unknown>(api.unrepairedReturn(pickupItemId), { reason })
 

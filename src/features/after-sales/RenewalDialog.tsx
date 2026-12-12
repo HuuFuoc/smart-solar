@@ -7,6 +7,7 @@ import { Notice } from '@/components/common/ui/lists'
 import { Segmented } from '@/components/common/ui/segmented'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { formatDurationMonths } from '@/features/after-sales/afterSalesDisplay'
+import { DisclosureBlock } from '@/features/after-sales/OffSiteDisclosure'
 import { isRenewable, perPanelPackagesOfKind, renewalBody } from '@/features/after-sales/panelCoverageRules'
 import {
   bundledKindLabel,
@@ -14,13 +15,15 @@ import {
   formatUnitPrice,
   panelPurchaseErrorMessage,
 } from '@/features/after-sales/servicePackageDisplay'
+import { useDisclosureGate } from '@/features/after-sales/useDisclosureGate'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { usePanelCoverageQuery, usePurchaseMutation } from '@/hooks/useCustomerAfterSales'
 import type { PaymentAttemptView, SubscriptionView } from '@/types/res/customerAfterSalesRes'
 
 // Gia hạn một kỳ gói theo tấm pin (backend 763cb0b, `renewsSubscriptionId`): kỳ mới bảo vệ đúng các tấm của kỳ cũ, bắt đầu khi kỳ cũ
 // hết (liền kỳ, không chờ lại). Gia hạn được hay không theo `renewableSubscriptionIds` của backend, không tự suy theo ngày. Trả 100%
-// trước bằng một link riêng; số tiền là số của link backend trả về
+// trước bằng một link riêng; số tiền là số của link backend trả về. Kỳ có tấm đang mang đi sửa (backend eaea35b) thì khách đọc công bố và
+// tự tick đồng ý trước khi gia hạn, như khi mua mới
 
 type Method = (typeof PURCHASE_METHODS)[number]['value']
 
@@ -47,33 +50,55 @@ export function RenewalDialog({
     packages.find((p) => p.name === s?.packageName) ??
     (packages.length === 1 ? packages[0] : undefined)
   const renewable = view && s ? isRenewable(view, s.kind, s.subscriptionId) : false
-  const busy = purchase.isPending
+  // Tấm đang mang đi sửa trong các tấm kỳ này: backend gia hạn các phân bổ còn hiệu lực của kỳ cũ và đòi công bố cho đúng các tấm đó
+  const covered = new Set((s?.coveredPanels ?? []).map((a) => a.assetId))
+  const offSiteIds =
+    view && renewable
+      ? view.panels
+          .filter((p) => p.offSite && covered.has(p.assetId))
+          .map((p) => p.assetId)
+          .sort()
+      : []
+  const gate = useDisclosureGate(s?.contractId ?? '', offSiteIds, s !== null && renewable)
+  const busy = purchase.isPending || gate.acknowledging
 
   function close() {
     if (busy) return
     setPackageId('')
     setMethod('ONLINE')
     setError(null)
+    gate.reset()
     onClose()
   }
 
   async function confirm() {
     if (!s || !chosen || !renewable || busy) return
+    if (gate.blocking) {
+      if (!gate.loading && !gate.failed)
+        setError('Đọc thông tin tấm pin đang mang đi sửa và tick ô đồng ý trước khi gia hạn.')
+      return
+    }
     setError(null)
     try {
-      const result = await purchase.mutateAsync(
-        renewalBody({
+      // Ghi nhận đồng ý của chính khách cho bản công bố đang hiện, rồi gia hạn kèm token đó
+      const token = await gate.acknowledge()
+      const result = await purchase.mutateAsync({
+        ...renewalBody({
           contractId: s.contractId,
           kind: s.kind,
           packageId: chosen.packageId,
           renewsSubscriptionId: s.subscriptionId,
           paymentMethod: method,
         }),
-      )
+        ...(token && { offSiteDisclosureToken: token }),
+      })
       setPackageId('')
       setMethod('ONLINE')
+      gate.reset()
       onPurchased(result.checkout)
     } catch (e) {
+      // 409 kèm bản công bố mới: hiện bản đó và bỏ đồng ý cũ; lỗi vẫn báo để khách biết vì sao phải tick lại
+      gate.take(e)
       setError(panelPurchaseErrorMessage(e))
     }
   }
@@ -151,6 +176,7 @@ export function RenewalDialog({
                     className="w-fit"
                   />
                 </Field>
+                <DisclosureBlock gate={gate} disabled={busy} onChange={() => setError(null)} />
               </>
             )}
           </div>
@@ -168,10 +194,16 @@ export function RenewalDialog({
             <Button
               icon="autorenew"
               variant="primary"
-              disabled={!renewable || !chosen || busy}
+              disabled={!renewable || !chosen || busy || gate.blocking}
               onClick={() => void confirm()}
             >
-              {busy ? 'Đang gửi…' : method === 'CASH' ? 'Gia hạn, trả tiền mặt' : 'Gia hạn và thanh toán'}
+              {gate.acknowledging
+                ? 'Đang ghi nhận đồng ý…'
+                : busy
+                  ? 'Đang gửi…'
+                  : method === 'CASH'
+                    ? 'Gia hạn, trả tiền mặt'
+                    : 'Gia hạn và thanh toán'}
             </Button>
           </DialogFooter>
         </>

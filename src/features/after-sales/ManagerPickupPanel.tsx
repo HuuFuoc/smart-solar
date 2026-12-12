@@ -40,23 +40,22 @@ import {
   useUpdatePickupTrackingMutation,
 } from '@/hooks/useManagerAfterSales'
 import { useCatalogPickerQuery } from '@/hooks/useProducts'
-import {
-  useChargeableReplacementMutation,
-  useDiagnosisQuery,
-  useUnrepairedReturnMutation,
-} from '@/hooks/useStructuredAfterSales'
+import { useDiagnosisQuery, useUnrepairedReturnMutation } from '@/hooks/useStructuredAfterSales'
+import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
 // Thiết bị mang đi sửa. Quản trị ghi số theo dõi của hãng; quản lý ghi đã sửa xong, không sửa được, duyệt thiết bị thay thế. Sửa không
-// được không tự thành đổi mới: chỉ đổi miễn phí khi backend đánh giá được đổi (ELIGIBLE), không thì đề xuất thay có tính tiền hoặc cho
-// trả lại nguyên trạng. Thiết bị về công ty thì khách hẹn ngày trả, quản trị xếp buổi hẹn, kỹ thuật viên trả / lắp
+// được không tự thành đổi mới: chỉ đổi miễn phí khi backend đánh giá được đổi (ELIGIBLE), không thì cho trả lại nguyên trạng. Đề xuất thay
+// có tính tiền đã bỏ (backend eaea35b, 410): khách muốn mua thiết bị mới thì kỹ thuật viên lập hợp đồng mua ở buổi trả, web chỉ theo dõi
+// (khối Thông tin mua thiết bị thay thế). Đề xuất cũ đã trả tiền vẫn ghi được thiết bị thay. Thiết bị về công ty thì khách hẹn ngày trả,
+// quản trị xếp buổi hẹn, kỹ thuật viên trả / lắp
 
 type Dialog =
   | { kind: 'tracking'; receipt: PickupReceiptView }
   | {
-      kind: 'repaired' | 'failed' | 'replacement' | 'purchased' | 'propose' | 'return'
+      kind: 'repaired' | 'failed' | 'replacement' | 'purchased' | 'return'
       receipt: PickupReceiptView
       item: PickupItemView
     }
@@ -215,8 +214,8 @@ function FailedDialog({ item, onClose }: { item: PickupItemView; onClose: () => 
     if (problem) return setError(problem)
     void run(
       () => save.mutateAsync({ pickupItemId: item.pickupItemId, draft }),
-      // Không sửa được không tự thành đổi mới: quản lý chọn một trong ba hướng
-      'Đã ghi không sửa được. Chọn đổi mới, thay có tính tiền hoặc trả nguyên trạng.',
+      // Không sửa được không tự thành đổi mới: đổi miễn phí khi được bảo hành, không thì trả nguyên trạng
+      'Đã ghi không sửa được. Duyệt đổi mới miễn phí nếu được bảo hành, không thì cho trả lại nguyên trạng.',
     )
   }
   return (
@@ -389,7 +388,6 @@ function ReplacementDialog({
 export function ManagerPickupPanel({ request, role }: { request: ServiceRequestView; role: 'manager' | 'admin' }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const diagnosis = useDiagnosisQuery(request.requestId)
-  const propose = useChargeableReplacementMutation(request.requestId)
   const giveBack = useUnrepairedReturnMutation(request.requestId)
   const ready = useMarkReadyForReturnMutation()
   const manager = role === 'manager'
@@ -426,6 +424,7 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
       <PanelBody>
         <PickupReceiptList
           receipts={receipts}
+          contractHref={(id) => withId(manager ? ROUTES.manage.contract : ROUTES.admin.contract, id)}
           receiptActions={(r) =>
             !manager &&
             canTrack(r) && (
@@ -499,16 +498,6 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                           {covered ? 'Duyệt đổi mới miễn phí' : 'Duyệt thiết bị thay (khách đã trả)'}
                         </Button>
                       )}
-                      {actions.propose && (
-                        <Button
-                          icon="request_quote"
-                          size="sm"
-                          variant="primary"
-                          onClick={() => setDialog({ kind: 'propose', receipt: r, item })}
-                        >
-                          Đề xuất thay có tính tiền
-                        </Button>
-                      )}
                       {actions.returnUnrepaired && (
                         <Button
                           icon="undo"
@@ -527,7 +516,8 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                   !item.replacement &&
                   !actions.purchasedReplacement && (
                     <Notice tone="info">
-                      Đã đề xuất thay có tính tiền. Khách đồng ý và trả tiền xong mới ghi được thiết bị thay thế.
+                      Có đề xuất thay có tính tiền từ trước. Khách đồng ý và trả tiền xong mới ghi được thiết bị thay
+                      thế.
                     </Notice>
                   )}
                 {resolution.financial === 'UNRESOLVED' && (
@@ -558,22 +548,9 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
         <ReplacementDialog item={dialog.item} purchased={dialog.kind === 'purchased'} onClose={close} />
       )}
       <ReasonDialog
-        open={dialog?.kind === 'propose'}
-        title="Đề xuất thay thiết bị có tính tiền?"
-        description="Thêm một hạng mục thay thiết bị vào yêu cầu. Khách nhận báo giá, đồng ý và trả tiền xong mới thay."
-        submitLabel="Đề xuất"
-        icon="request_quote"
-        onSubmit={async (reason) => {
-          if (dialog?.kind !== 'propose') return
-          await propose.mutateAsync({ pickupItemId: dialog.item.pickupItemId, reason })
-          toast.success('Đã đề xuất thay thiết bị. Chốt chi phí của hạng mục mới ở khối Xét bảo hành.')
-        }}
-        onClose={close}
-      />
-      <ReasonDialog
         open={dialog?.kind === 'return'}
         title="Cho trả lại nguyên trạng?"
-        description="Dùng khi khách không đồng ý thay. Thiết bị được ghi sẵn sàng trả và khách hẹn ngày nhận lại; đề xuất thay đang chờ khách cũng đóng."
+        description="Thiết bị được ghi sẵn sàng trả và khách hẹn ngày nhận lại; đề xuất thay cũ đang chờ khách cũng đóng. Khách muốn mua thiết bị mới thì kỹ thuật viên lập hợp đồng mua ở buổi trả."
         submitLabel="Cho trả lại"
         icon="undo"
         variant="warn"

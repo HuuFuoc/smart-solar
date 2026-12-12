@@ -1,4 +1,4 @@
-import type { PurchaseRequest } from '@/types/req/customerAfterSalesReq'
+import type { PackageDisclosureAcknowledgementRequest, PurchaseRequest } from '@/types/req/customerAfterSalesReq'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { PAYABLE_ATTEMPT_STATUSES } from '@/common/afterSales'
@@ -6,6 +6,8 @@ import { customerContractKeys } from '@/hooks/useCustomerContracts'
 import * as afterSalesService from '@/services/customerAfterSalesService'
 import type { ApiError } from '@/services/api/errors'
 import type {
+  PackageDisclosureAcknowledgementView,
+  PackageDisclosureView,
   PackagePaymentView,
   PackageView,
   PanelEligibilityView,
@@ -25,6 +27,9 @@ export const customerAfterSalesKeys = {
   payment: (attemptId: string) => [...customerAfterSalesKeys.all, 'payment', attemptId] as const,
   packagePayment: (attemptId: string) => [...customerAfterSalesKeys.all, 'package-payment', attemptId] as const,
   panelCoverage: (contractId: string) => [...customerAfterSalesKeys.all, 'panel-coverage', contractId] as const,
+  // Nằm dưới panel-coverage: mọi lần tải lại tấm pin (mua xong, gói tin realtime) cũng tải lại bản công bố
+  packageDisclosure: (contractId: string, key: string) =>
+    [...customerAfterSalesKeys.all, 'panel-coverage', contractId, 'disclosure', key] as const,
 }
 
 // Backend giới hạn 30 lần xem trạng thái thanh toán mỗi phút, 10 giây một lần là đủ xa
@@ -76,6 +81,36 @@ export function usePanelCoverageQuery(
     queryKey: customerAfterSalesKeys.panelCoverage(contractId ?? ''),
     queryFn: () => afterSalesService.getPanelCoverage(contractId!),
     enabled: enabled && Boolean(contractId),
+  })
+}
+
+/**
+ * Bản công bố các tấm đang mang đi sửa trong lựa chọn (backend eaea35b). Chỉ gọi khi lựa chọn có tấm như vậy. Không giữ bản cũ lâu:
+ * token phải khớp tình trạng hiện tại của tấm
+ */
+export function usePackageDisclosureQuery(
+  contractId: string | null | undefined,
+  assetIds: string[],
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  const key = assetIds.join(',')
+  return useQuery<PackageDisclosureView, ApiError>({
+    queryKey: customerAfterSalesKeys.packageDisclosure(contractId ?? '', key),
+    queryFn: () => afterSalesService.previewPackageDisclosure(contractId!, assetIds),
+    enabled: enabled && Boolean(contractId) && assetIds.length > 0,
+    staleTime: 0,
+  })
+}
+
+/** Ghi nhận khách đồng ý bản công bố đang hiện. Không thử lại tự động */
+export function useAcknowledgeDisclosureMutation() {
+  return useMutation<
+    PackageDisclosureAcknowledgementView,
+    ApiError,
+    { contractId: string; body: PackageDisclosureAcknowledgementRequest }
+  >({
+    mutationFn: ({ contractId, body }) => afterSalesService.acknowledgePackageDisclosure(contractId, body),
+    retry: false,
   })
 }
 

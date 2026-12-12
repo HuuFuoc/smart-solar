@@ -15,7 +15,7 @@ import { getFinalDocumentUrl, getSignatureUrl, type SigningViewer } from '@/serv
 import type { SigningPackageView } from '@/types/res/contractSigningRes'
 
 // Trạng thái ký, các chữ ký và bản PDF cuối, dùng chung cho nhân viên và khách. Link tệp xin lúc bấm. Hợp đồng đã ký vẫn là đã ký khi
-// PDF chưa tạo được
+// PDF chưa tạo được. Mã băm nội dung chỉ dùng để gửi kèm lệnh ký, không hiện
 
 export function SigningStatusPanel({ p, actions }: { p: SigningPackageView; actions?: ReactNode }) {
   const state = signingStateMeta(p.state)
@@ -44,9 +44,6 @@ export function SigningStatusPanel({ p, actions }: { p: SigningPackageView; acti
             { k: 'Lần ký', v: p.signingSession.toLocaleString('vi-VN') },
             { k: 'Bản hoàn tất', v: p.approvedRevision === null ? 'Chưa hoàn tất' : `Số ${p.approvedRevision}` },
             { k: 'Nội dung', v: p.signingContentFrozen ? 'Đã khoá để ký' : 'Chưa khoá' },
-            ...(p.documentHash
-              ? [{ k: 'Mã băm nội dung', v: <span className="text-meta break-all">{p.documentHash}</span> }]
-              : []),
           ]}
         />
         {actions}

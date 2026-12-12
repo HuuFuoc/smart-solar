@@ -225,6 +225,98 @@ export function supplementKey(label: string) {
 
 export const supplementLabel = (key: string) => SUPPLEMENT_SUGGESTIONS[key] ?? key.replace(/_/g, ' ')
 
+// Nhãn thông tin bổ sung khi trình bày hợp đồng, cùng bảng với PDF (backend eaea35b, ContractPresentation.SupplementLabels): so khoá
+// không phân biệt hoa thường, bỏ "_" và "-". Khoá không có nhãn định sẵn ghi "Thông tin bổ sung khác", giá trị giữ nguyên như đã nhập
+const PRESENTATION_SUPPLEMENT_LABELS: Record<string, string> = {
+  customerName: 'Tên khách hàng',
+  customerPhone: 'Số điện thoại khách hàng',
+  customerEmail: 'Email khách hàng',
+  propertyName: 'Tên công trình',
+  province: 'Tỉnh/Thành phố',
+  district: 'Quận/Huyện',
+  ward: 'Phường/Xã',
+  commune: 'Phường/Xã',
+  streetLine: 'Số nhà, đường',
+  address: 'Địa chỉ',
+  representativeName: 'Người đại diện',
+  representativeTitle: 'Chức vụ người đại diện',
+  representativePosition: 'Chức vụ người đại diện',
+  representativePhone: 'Số điện thoại người đại diện',
+  representativeEmail: 'Email người đại diện',
+  authorizationDocument: 'Giấy ủy quyền',
+  authorizationNumber: 'Số giấy ủy quyền',
+  identityDocumentType: 'Loại giấy tờ tùy thân',
+  identityDocumentNumber: 'Số giấy tờ tùy thân',
+  identityNumber: 'Số giấy tờ tùy thân',
+  identityIssuedAt: 'Ngày cấp giấy tờ tùy thân',
+  identityIssuedDate: 'Ngày cấp giấy tờ tùy thân',
+  identityIssuedBy: 'Nơi cấp giấy tờ tùy thân',
+  idNumber: 'Số CCCD',
+  citizenId: 'Số CCCD',
+  citizenIdNumber: 'Số CCCD',
+  passportNumber: 'Số hộ chiếu',
+  dateOfBirth: 'Ngày sinh',
+  birthDate: 'Ngày sinh',
+  permanentAddress: 'Địa chỉ thường trú',
+  taxCode: 'Mã số thuế',
+  companyName: 'Tên doanh nghiệp',
+  businessRegistrationNumber: 'Số đăng ký kinh doanh',
+  contactName: 'Người liên hệ',
+  contactPhone: 'Số điện thoại liên hệ',
+  contactEmail: 'Email liên hệ',
+  email: 'Email',
+  phone: 'Số điện thoại',
+  siteAccess: 'Lối vào công trình',
+  siteAccessNotes: 'Ghi chú lối vào công trình',
+  bankAccount: 'Số tài khoản ngân hàng',
+  bankAccountNumber: 'Số tài khoản ngân hàng',
+  bankAccountName: 'Chủ tài khoản ngân hàng',
+  bankName: 'Ngân hàng',
+  invoiceName: 'Tên xuất hóa đơn',
+  invoiceAddress: 'Địa chỉ xuất hóa đơn',
+  invoiceEmail: 'Email nhận hóa đơn',
+  note: 'Ghi chú',
+  notes: 'Ghi chú',
+}
+
+const normalizeSupplementKey = (key: string) => key.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+
+const PRESENTATION_LABELS_BY_KEY = new Map(
+  Object.entries(PRESENTATION_SUPPLEMENT_LABELS).map(([key, label]) => [normalizeSupplementKey(key), label]),
+)
+
+export const UNKNOWN_SUPPLEMENT_LABEL = 'Thông tin bổ sung khác'
+
+/** Nhãn một mục thông tin bổ sung trên nội dung hợp đồng, giống PDF */
+export const supplementPresentationLabel = (key: string) =>
+  PRESENTATION_LABELS_BY_KEY.get(normalizeSupplementKey(key)) ?? UNKNOWN_SUPPLEMENT_LABEL
+
+/** Thông tin bổ sung để trình bày (không dùng cho form sửa: form cần nhãn đảo lại được thành khoá) */
+export const supplementPresentationRows = (supplement: unknown): SupplementRow[] =>
+  supplement && typeof supplement === 'object' && !Array.isArray(supplement)
+    ? Object.entries(supplement).map(([key, value]) => ({
+        label: supplementPresentationLabel(key),
+        value: String(value ?? ''),
+      }))
+    : []
+
+// Hạn trả của một đợt khi nội dung không có `dueText` (nội dung chốt trước backend eaea35b, hoặc bản chưa khoá để ký)
+export const PAYMENT_DUE_FALLBACK_SIGNED = 'Theo các điều khoản thanh toán trong phần điều khoản hợp đồng đã ký'
+export const PAYMENT_DUE_FALLBACK_DRAFT = 'Theo các điều khoản thanh toán trong phần điều khoản hợp đồng'
+
+const PAYMENT_KINDS: Record<string, string> = {
+  DEPOSIT: 'Đặt cọc',
+  BALANCE: 'Thanh toán phần còn lại',
+}
+
+/** Tên một đợt thanh toán: "Đợt 1: Đặt cọc"; loại lạ thì chỉ ghi số đợt */
+export const paymentObligationLabel = (p: { sequence: number; kind: string }) =>
+  PAYMENT_KINDS[p.kind] ? `Đợt ${p.sequence}: ${PAYMENT_KINDS[p.kind]}` : `Đợt ${p.sequence}`
+
+/** Hạn trả hiện cho khách và nhân viên: câu backend soạn, không có thì câu dẫn về điều khoản */
+export const paymentDueText = (p: { dueText?: string | null }, frozen: boolean) =>
+  p.dueText?.trim() || (frozen ? PAYMENT_DUE_FALLBACK_SIGNED : PAYMENT_DUE_FALLBACK_DRAFT)
+
 export const supplementRows = (supplement: unknown): SupplementRow[] =>
   supplement && typeof supplement === 'object' && !Array.isArray(supplement)
     ? Object.entries(supplement).map(([key, value]) => ({ label: supplementLabel(key), value: String(value ?? '') }))

@@ -81,6 +81,29 @@ export type PickupItemView = {
   canBookReturn?: boolean
   /** Khách phải xác nhận đã nhận lại thiết bị không sửa được */
   returnReceiptConfirmationRequired?: boolean
+  /** Lần mua thiết bị thay thế mới nhất của thiết bị này (hợp đồng mới, backend eaea35b); null khi chưa mở */
+  replacementPurchase?: ReplacementPurchaseFact | null
+}
+
+/**
+ * Theo dõi mua thiết bị thay thế (ReplacementPurchaseFact): kỹ thuật viên mở từ buổi trả thiết bị không sửa được, đi theo quy trình hợp
+ * đồng lắp đặt mới (hợp đồng B). Bước chưa tới thì null. Hợp đồng gốc (A) giữ nguyên
+ */
+export type ReplacementPurchaseFact = {
+  surveyRequestId: string
+  pickupItemId: string
+  serviceRequestId: string
+  /** Trạng thái yêu cầu khảo sát, viết như backend (vd. Scheduled) */
+  surveyRequestStatus: string | null
+  appointmentId: string | null
+  appointmentTechnicianUserId: string | null
+  appointmentStatus: string | null
+  quotationId: string | null
+  quotationStatus: string | null
+  contractId: string | null
+  contractNumber: string | null
+  contractStatus: string | null
+  openedAt: string
 }
 
 /** Phiếu nhận thiết bị: GET của khách / kỹ thuật viên / quản lý và mọi lệnh ghi trên phiếu đều trả view này */

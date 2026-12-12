@@ -245,6 +245,8 @@ export type PaymentObligation = {
   kind?: string | null
   /** Format: double */
   amount?: number
+  dueRule?: string | null
+  dueText?: string | null
 }
 
 export type PreSurveyEstimate = {

@@ -485,8 +485,9 @@ const RETURN_KINDS: Record<string, string> = {
 
 const BLOCKERS: Record<string, string> = {
   AWAITING_REPLACEMENT_DEVICE: 'Được đổi mới, chờ thiết bị thay của hãng.',
+  // Chỉ còn ở đề xuất thay có tính tiền cũ (đã bỏ từ backend eaea35b)
   FINANCIAL_ELIGIBILITY_UNRESOLVED: 'Thay có tính tiền: chờ khách đồng ý và trả tiền.',
-  RESOLUTION_REQUIRED: 'Sửa không được: chờ quản lý chọn đổi mới, thay có tính tiền hoặc trả nguyên trạng.',
+  RESOLUTION_REQUIRED: 'Sửa không được: chờ quản lý chọn đổi mới miễn phí hoặc trả nguyên trạng.',
 }
 
 /**

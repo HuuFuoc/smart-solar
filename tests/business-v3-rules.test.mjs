@@ -252,17 +252,16 @@ describe('thay thiết bị và thiết bị sửa không được', () => {
     // Thiết bị khác không bị ảnh hưởng
     assert.equal(pickupResolution(history, receipt, { ...device, serviceItemId: NEW }).financial, null)
   })
-  test('chưa quyết thì đề xuất hoặc trả lại; đã trả tiền thay thì chỉ ghi thiết bị thay', () => {
+  test('chưa quyết thì chỉ còn trả lại nguyên trạng (bỏ đề xuất thay có tính tiền); đề xuất cũ đã trả tiền thì chỉ ghi thiết bị thay', () => {
     const none = { replacementItemId: null, returnAuthorized: false, financial: null }
     assert.deepEqual(failedPickupActions(receipt, device, none, false, []), {
-      propose: true,
       returnUnrepaired: true,
       purchasedReplacement: false,
     })
     const paid = failedPickupActions(receipt, device, { ...none, replacementItemId: NEW }, false, [
       { itemId: NEW, status: 'AUTHORIZED' },
     ])
-    assert.deepEqual(paid, { propose: false, returnUnrepaired: false, purchasedReplacement: true })
+    assert.deepEqual(paid, { returnUnrepaired: false, purchasedReplacement: true })
   })
   test('bảo hành không gồm đổi thiết bị thì không được đổi miễn phí', () => {
     const diagnosis = (remedyScope) => ({

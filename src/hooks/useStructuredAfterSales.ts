@@ -95,12 +95,6 @@ export const useDemandCorrectionMutation = (requestId: string) =>
     managerAfterSalesKeys.request(requestId),
   )
 
-export const useChargeableReplacementMutation = (requestId: string) =>
-  useInvalidating(
-    (v: { pickupItemId: string; reason: string }) => service.proposeChargeableReplacement(v.pickupItemId, v.reason),
-    managerAfterSalesKeys.request(requestId),
-  )
-
 export const useUnrepairedReturnMutation = (requestId: string) =>
   useInvalidating(
     (v: { pickupItemId: string; reason: string }) => service.authorizeUnrepairedReturn(v.pickupItemId, v.reason),
