@@ -178,29 +178,20 @@ export type InstallationStaffView = {
   evidence: EvidenceView[]
   assets: AssetView[]
   acceptances: AcceptanceView[]
+  /** Checklist cũ, chỉ xem: không còn chặn bắt đầu thi công hay nghiệm thu */
   checklist: ChecklistItemView[]
   events: InstallationEventView[]
   /** Thiết bị đã lắp so với hợp đồng; null với dự án cũ */
   equipment: EquipmentComparisonView | null
-  /** Mọi điều kiện bắt đầu thi công (backend 41c6517); null với máy chủ cũ */
+  /** Điều kiện bắt đầu thi công; null với máy chủ cũ */
   startConditions?: StartConditionsView | null
 }
 
-/**
- * Điều kiện bắt đầu thi công, cùng bản cho quản lý / quản trị và kỹ thuật viên. `blockedReason` là mã lỗi lệnh bắt đầu sẽ trả (null là
- * bắt đầu được). Các trường safetyCheck* là của phân công đang hiệu lực: đổi người thì cần xác nhận lại
- */
+/** StartConditionsView: hợp đồng đủ hai chữ ký và đã nhận cọc, khảo sát kết luận lắp được */
 export type StartConditionsView = {
   contractReady: boolean
-  surveyValid: boolean
-  surveyConditionsConfirmed: boolean
-  /** Mã giấy tờ khảo sát yêu cầu mà chưa ghi nhận (GRID_CONNECTION_APPROVAL, FIRE_SAFETY_APPROVAL, STRUCTURAL_ASSESSMENT) */
-  missingDocuments: string[]
-  /** CONFIRMED | ISSUE_REPORTED | null */
-  safetyCheckStatus: string | null
-  safetyCheckedAt: string | null
-  safetyCheckedByUserId: string | null
-  safetyCheckNote: string | null
+  surveyFeasible: boolean
+  /** INSTALLATION_CONTRACT_NOT_PAID | INSTALLATION_SURVEY_NOT_VALID | null */
   blockedReason: string | null
 }
 

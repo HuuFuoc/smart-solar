@@ -9,7 +9,7 @@ import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { ServicePhotos } from '@/features/after-sales/ServicePhotos'
 import { photoCaption } from '@/features/after-sales/serviceDisplay'
 import { FACTS, factError, pendingFacts, type PendingFact } from '@/features/after-sales/structuredRules'
-import { WarrantyEvaluation } from '@/features/after-sales/WarrantyEvaluation'
+import { ReplacementEvaluation, WarrantyEvaluation } from '@/features/after-sales/WarrantyEvaluation'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { diagnosisStateMeta, repairMethodLabel, warrantyTypeLabel } from '@/features/warranty/warrantyDisplay'
@@ -153,7 +153,7 @@ export function DiagnosisReview({
   const [fact, setFact] = useState<PendingFact | null>(null)
   const [correcting, setCorrecting] = useState(false)
   const state = diagnosisStateMeta(d.diagnosisState)
-  const facts = d.diagnosisState === 'CLASSIFIED' ? pendingFacts(d.evaluation) : []
+  const facts = d.diagnosisState === 'CLASSIFIED' ? pendingFacts(d.evaluation, d.replacementEvaluation) : []
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -175,6 +175,11 @@ export function DiagnosisReview({
       {d.diagnosisState === 'CLASSIFIED' && d.evaluation && (
         <div className="rounded-container border border-line p-3">
           <WarrantyEvaluation evaluation={d.evaluation} />
+        </div>
+      )}
+      {d.replacementEvaluation && (
+        <div className="rounded-container border border-line p-3">
+          <ReplacementEvaluation evaluation={d.replacementEvaluation} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">

@@ -97,61 +97,27 @@ export const TECHNICIAN_ASSIGNMENT_STATUSES: Record<string, string> = {
   CANCELLED: 'Đã huỷ',
 }
 
-// Vì sao kỹ thuật viên chưa bắt đầu lắp đặt được (startBlockedReason, startConditions.blockedReason). Từ 12/12/2026 không còn bước
-// quản lý duyệt sẵn sàng: kỹ thuật viên xác nhận công trình an toàn ngay lúc bắt đầu
+// Vì sao kỹ thuật viên chưa bắt đầu lắp đặt được (startBlockedReason). null = không ghi lý do, chỉ khoá nút
 export const START_BLOCKED_REASONS: Record<string, string | null> = {
   INSTALLATION_ASSIGNMENT_NOT_ACCEPTED: 'Nhận việc trước rồi mới bắt đầu lắp đặt được.',
+  INSTALLATION_CONTRACT_NOT_PAID: 'Hợp đồng chưa đủ chữ ký của khách và quản lý hoặc chưa nhận tiền cọc.',
+  INSTALLATION_SURVEY_NOT_VALID: 'Biên bản khảo sát chưa kết luận lắp được. Báo quản lý xử lý.',
+  INSTALLATION_INVALID_STATE: null,
   INSTALLATION_TOO_EARLY_TO_START: 'Chưa tới ngày lắp đặt.',
   INSTALLATION_SCHEDULE_EXPIRED: 'Đã hết khung giờ lắp đặt. Báo quản lý xếp lại lịch trước khi bắt đầu.',
-  INSTALLATION_CONTRACT_NOT_PAID: 'Hợp đồng chưa đủ chữ ký của hai bên hoặc khách chưa trả 30%.',
-  INSTALLATION_SURVEY_NOT_VALID:
-    'Biên bản khảo sát không còn cho phép lắp đặt (không lắp được, không phù hợp hoặc thiếu đánh giá).',
-  INSTALLATION_SURVEY_CONDITIONS_NOT_CONFIRMED: 'Điều kiện trong biên bản khảo sát chưa được xác nhận là đã đáp ứng.',
-  INSTALLATION_CHECKLIST_INCOMPLETE: 'Còn giấy tờ pháp lý theo khảo sát chưa được quản lý ghi nhận.',
-  INSTALLATION_SITE_ISSUE_REPORTED:
-    'Đã báo công trình chưa an toàn hoặc khác khảo sát. Đánh giá lại trước khi bắt đầu.',
-  INSTALLATION_SITE_SAFETY_NOT_CONFIRMED: 'Xác nhận công trình an toàn và khớp khảo sát khi bắt đầu.',
+  INSTALLATION_CHECKLIST_INCOMPLETE: null,
 }
 
-/** Lý do chặn bắt đầu mà kỹ thuật viên tự gỡ được ngay tại công trình bằng xác nhận an toàn */
-export const START_CONFIRMABLE_REASONS: readonly string[] = [
-  'INSTALLATION_SITE_SAFETY_NOT_CONFIRMED',
-  'INSTALLATION_SITE_ISSUE_REPORTED',
-]
-
-/** Điều kiện bắt đầu thi công theo `blockedReason`, cho quản lý / quản trị: thiếu gì và ai xử lý (thứ tự kiểm tra của backend) */
+/** Điều kiện bắt đầu thi công theo `startConditions.blockedReason`, cho quản lý / quản trị: thiếu gì và ai xử lý */
 export const START_CONDITION_BLOCKERS: Record<string, { title: string; owner: string }> = {
   INSTALLATION_CONTRACT_NOT_PAID: {
     title: 'Hợp đồng chưa đủ hai chữ ký hoặc chưa nhận 30%',
     owner: 'Khách ký và trả 30%, quản lý ký xác nhận hợp đồng.',
   },
   INSTALLATION_SURVEY_NOT_VALID: {
-    title: 'Biên bản khảo sát không còn cho phép lắp đặt',
+    title: 'Biên bản khảo sát chưa kết luận lắp được',
     owner: 'Kỹ thuật viên khảo sát bổ sung biên bản; đã ký hợp đồng thì theo thủ tục thay đổi hợp đồng.',
   },
-  INSTALLATION_SURVEY_CONDITIONS_NOT_CONFIRMED: {
-    title: 'Điều kiện của khảo sát chưa được xác nhận',
-    owner: 'Kỹ thuật viên khảo sát xác nhận điều kiện đã đáp ứng cho bản biên bản hiện tại.',
-  },
-  INSTALLATION_CHECKLIST_INCOMPLETE: {
-    title: 'Thiếu giấy tờ pháp lý theo khảo sát',
-    owner: 'Quản lý ghi nhận giấy tờ ở khối Giấy tờ pháp lý.',
-  },
-  INSTALLATION_SITE_ISSUE_REPORTED: {
-    title: 'Kỹ thuật viên báo công trình chưa an toàn hoặc khác khảo sát',
-    owner:
-      'Kỹ thuật viên đánh giá lại tại công trình. Thay đổi ảnh hưởng hợp đồng đã ký thì theo thủ tục thay đổi hợp đồng.',
-  },
-  INSTALLATION_SITE_SAFETY_NOT_CONFIRMED: {
-    title: 'Chờ kỹ thuật viên xác nhận an toàn tại công trình',
-    owner: 'Kỹ thuật viên xác nhận khi tới công trình và bắt đầu thi công.',
-  },
-}
-
-/** Kết quả kiểm tra an toàn tại công trình của phân công hiện tại (startConditions.safetyCheckStatus) */
-export const SAFETY_CHECK_STATUSES: Record<string, { label: string; tone: Tone }> = {
-  CONFIRMED: { label: 'An toàn, khớp khảo sát', tone: 'ok' },
-  ISSUE_REPORTED: { label: 'Đã báo chưa an toàn hoặc khác khảo sát', tone: 'danger' },
 }
 
 // Các khoá dưới đây chỉ quản lý / quản trị thấy (checklist, lịch sử phân công, nhật ký là dữ liệu nội bộ)
@@ -166,8 +132,8 @@ export const ASSIGNMENT_STATUSES: Record<string, { label: string; tone: Tone }> 
   CANCELLED: { label: 'Đã huỷ', tone: 'neutral' },
 }
 
-// Tình trạng một giấy tờ pháp lý trước khi thi công. Giấy tờ khảo sát yêu cầu còn PENDING thì kỹ thuật viên chưa bắt đầu được;
-// SATISFIED là quản lý ghi nhận, tệp đính kèm không bắt buộc
+// Tình trạng một mục checklist trước khi thi công. Mục bắt buộc còn PENDING thì kỹ thuật viên chưa bắt đầu được;
+// SATISFIED là xác nhận của quản lý / quản trị, tài liệu không bắt buộc (backend 26cf594)
 export const CHECKLIST_STATUSES = {
   pending: 'PENDING',
   satisfied: 'SATISFIED',
@@ -181,33 +147,25 @@ export const CHECKLIST_STATUS_LABELS: Record<string, string> = {
 }
 
 /**
- * Giấy tờ pháp lý của checklist (code, cùng mã với `requiredPermits` của khảo sát); backend chỉ có tên tiếng Anh. Khảo sát quyết định
- * giấy tờ nào bắt buộc cho công trình. `todo` hiện khi còn Chưa xong, `done` khi đã ghi nhận
+ * Mục checklist mặc định của mỗi dự án (code); backend chỉ có tên tiếng Anh. `todo` hiện khi mục còn Chưa xong,
+ * `done` khi đã Đạt
  */
 export const CHECKLIST_ITEMS: Record<string, { title: string; todo: string; done: string }> = {
-  GRID_CONNECTION_APPROVAL: {
-    title: 'Thoả thuận đấu nối điện (EVN)',
-    todo: 'Ghi nhận văn bản đấu nối hoặc thông báo với điện lực tương ứng loại hệ thống.',
-    done: 'Đã ghi nhận văn bản đấu nối với điện lực.',
-  },
   FIRE_SAFETY_APPROVAL: {
-    title: 'Văn bản thẩm duyệt PCCC',
-    todo: 'Ghi nhận văn bản PCCC công trình cần theo khảo sát.',
-    done: 'Đã ghi nhận văn bản PCCC.',
+    title: 'Kiểm tra an toàn PCCC',
+    todo: 'Kiểm tra an toàn cháy nổ. Bổ sung hồ sơ thẩm định nếu công trình thuộc diện bắt buộc.',
+    done: 'Đã kiểm tra an toàn cháy nổ. Bổ sung hồ sơ thẩm định nếu công trình thuộc diện bắt buộc.',
+  },
+  GRID_CONNECTION_APPROVAL: {
+    title: 'Xác minh thủ tục thông báo và đấu nối điện',
+    todo: 'Hoàn thành thủ tục pháp lý và đáp ứng yêu cầu đấu nối tương ứng với loại hệ thống.',
+    done: 'Đã hoàn thành thủ tục pháp lý và đáp ứng yêu cầu đấu nối tương ứng với loại hệ thống.',
   },
   STRUCTURAL_ASSESSMENT: {
-    title: 'Biên bản kiểm định kết cấu',
-    todo: 'Ghi nhận biên bản kiểm định khả năng chịu tải của mái.',
-    done: 'Đã ghi nhận biên bản kiểm định kết cấu.',
+    title: 'Đánh giá an toàn kết cấu mái',
+    todo: 'Xác minh khả năng chịu tải và điều kiện lắp đặt hệ thống.',
+    done: 'Đã xác minh khả năng chịu tải và điều kiện lắp đặt hệ thống.',
   },
-}
-
-/** Mục của bước quản lý duyệt sẵn sàng đã bỏ (12/12/2026): dự án cũ còn giữ làm lịch sử, chỉ đọc, không chặn bắt đầu */
-export const RETIRED_READINESS_ITEMS: Record<string, string> = {
-  INSTALLATION_CONFIGURATION_VERIFIED: 'Cấu hình lắp đặt khớp hợp đồng và khảo sát',
-  ELECTRICAL_SAFETY_READINESS: 'Đấu nối điện và an toàn đã sẵn sàng',
-  EQUIPMENT_MATERIALS_AVAILABLE: 'Đủ thiết bị và vật tư',
-  OUTSTANDING_CONDITIONS_RESOLVED: 'Đã xử lý các điều kiện kỹ thuật còn tồn',
 }
 
 /** Loại sự kiện trong nhật ký dự án (events[].eventType) */
@@ -219,6 +177,7 @@ export const INSTALLATION_EVENT_TYPES: Record<string, string> = {
   ASSIGNMENT_ACCEPTED: 'Kỹ thuật viên nhận việc',
   ASSIGNMENT_DECLINED: 'Kỹ thuật viên từ chối việc',
   PROJECT_STARTED: 'Bắt đầu thi công',
+  // Chỉ còn ở nhật ký dự án cũ (bước xác nhận an toàn đã bỏ từ backend 59ee16b)
   SITE_SAFETY_CONFIRMED: 'Kỹ thuật viên xác nhận công trình an toàn',
   SITE_SAFETY_ISSUE_REPORTED: 'Kỹ thuật viên báo công trình chưa an toàn hoặc khác khảo sát',
   EVIDENCE_ADDED: 'Thêm ảnh nghiệm thu',

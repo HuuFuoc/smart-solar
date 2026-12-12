@@ -190,6 +190,12 @@ export type ContractWarrantyItemView = {
   sourceReference?: string | null
   coveredFaults?: SnapshotFault[] | null
   excludedFaults?: SnapshotFault[] | null
+  /** Format: int32 */
+  replacementDurationMonths?: number | null
+  replacementConditions?: string | null
+  replacementExclusions?: string | null
+  replacementEligibleFaults?: SnapshotFault[] | null
+  replacementTermsModel?: string | null
 }
 
 export type ContractWarrantyScheduleView = {
@@ -310,6 +316,7 @@ export type SnapshotFault = {
   name?: string | null
   description?: string | null
   treatment?: string | null
+  replacementEligible?: boolean
 }
 
 export type SurveyConclusion = {
@@ -343,13 +350,7 @@ export type SurveyConclusion = {
   feasibilityReasons?: string | null
   source?: string | null
   fireSafetySuitability?: string | null
-  requiredPermits?: string | null
-  /** Format: int32 */
-  conditionsConfirmedVersion?: number | null
   blocks?: boolean
-  hasConditions?: boolean
-  conditionsConfirmed?: boolean
-  permits?: string[] | null
 }
 
 export type TechnicalReviewState = {

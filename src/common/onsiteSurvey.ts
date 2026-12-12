@@ -14,7 +14,9 @@ export const ROOF_CONDITIONS = [
   { value: 'POOR', label: 'Kém' },
 ] as const
 
-/** Ba yêu cầu kỹ thuật viên xét tại công trình trước khi kết luận khả năng lắp đặt (kết cấu mái, PCCC, đấu nối điện) */
+/**
+ * Ba yêu cầu kỹ thuật viên xét tại công trình, ứng với ba tiêu chí của biên bản (kết cấu mái, PCCC, đấu nối điện)
+ */
 export const FEASIBILITY_REQUIREMENTS = [
   {
     key: 'STRUCTURAL',
@@ -33,43 +35,36 @@ export const FEASIBILITY_REQUIREMENTS = [
   },
 ] as const
 
+/** Kết luận do backend suy ra từ ba tiêu chí. FEASIBLE_WITH_CONDITIONS chỉ còn ở biên bản cũ, không chọn được nữa */
 export const INSTALLATION_FEASIBILITIES = [
-  {
-    value: 'FEASIBLE',
-    label: 'Lắp được',
-    hint: 'Đạt đủ ba yêu cầu dưới đây, lắp theo phương án bình thường, không cần xử lý thêm.',
-  },
-  {
-    value: 'FEASIBLE_WITH_CONDITIONS',
-    label: 'Lắp được, có điều kiện',
-    hint: 'Có yêu cầu ở trên chưa đạt nhưng xử lý được trước khi lắp: gia cố mái, dời vật cản, bổ sung thiết bị an toàn, nâng cấp tủ điện hay dây dẫn… Ghi rõ yêu cầu nào và việc cần làm ở ô lý do.',
-  },
-  {
-    value: 'NOT_FEASIBLE',
-    label: 'Không lắp được',
-    hint: 'Có yêu cầu ở trên không đạt và không xử lý được. Ghi rõ yêu cầu nào và lý do ở ô bên dưới.',
-  },
+  { value: 'FEASIBLE', label: 'Lắp được' },
+  { value: 'NOT_FEASIBLE', label: 'Không lắp được' },
+  { value: 'FEASIBLE_WITH_CONDITIONS', label: 'Lắp được, có điều kiện (biên bản cũ)' },
 ] as const
 
-/**
- * Đánh giá riêng kết cấu, điện và PCCC (đánh giá của kỹ thuật viên, không phải văn bản pháp lý). Có mục "Không phù hợp" hoặc "Phù
- * hợp, có điều kiện" thì không được kết luận "Lắp được"
- */
+/** Giá trị chọn được cho mỗi tiêu chí khi ghi mới */
 export const SUITABILITIES = [
   { value: 'SUITABLE', label: 'Phù hợp' },
-  { value: 'SUITABLE_WITH_CONDITIONS', label: 'Phù hợp, có điều kiện' },
   { value: 'NOT_SUITABLE', label: 'Không phù hợp' },
 ] as const
-
-/**
- * Giấy tờ pháp lý công trình cần trước khi thi công (`requiredPermits`, cùng mã với checklist của dự án). Mảng rỗng là không cần giấy
- * tờ nào, null là chưa đánh giá
- */
-export const REQUIRED_PERMITS = [
-  { value: 'GRID_CONNECTION_APPROVAL', label: 'Thoả thuận đấu nối điện (EVN)' },
-  { value: 'FIRE_SAFETY_APPROVAL', label: 'Văn bản thẩm duyệt PCCC' },
-  { value: 'STRUCTURAL_ASSESSMENT', label: 'Biên bản kiểm định kết cấu' },
+/** Thêm giá trị cũ để hiện đúng chữ ở biên bản trước 12/12/2026 */
+export const SUITABILITY_LABELS = [
+  ...SUITABILITIES,
+  { value: 'SUITABLE_WITH_CONDITIONS', label: 'Phù hợp, có điều kiện (biên bản cũ)' },
 ] as const
+
+/** Ba tiêu chí bắt buộc trước khi hoàn thành khảo sát; một tiêu chí không phù hợp là không lắp được */
+export const SUITABILITY_CRITERIA = [
+  ['structuralSuitability', 'Kết cấu mái'],
+  ['fireSafetySuitability', 'An toàn PCCC'],
+  ['electricalSuitability', 'Hệ thống điện'],
+] as const
+
+/** Giống OnSiteSurveyVocabulary.DeriveFeasibility: chưa đủ ba tiêu chí thì chưa có kết luận */
+export function deriveFeasibility(values: (string | null | undefined)[]) {
+  if (values.some((v) => v === 'NOT_SUITABLE')) return 'NOT_FEASIBLE'
+  return values.every((v) => v === 'SUITABLE') ? 'FEASIBLE' : null
+}
 
 /** Loại ảnh / tài liệu. Backend bắt ít nhất một ảnh loại ROOF trước khi hoàn thành */
 export const ONSITE_ATTACHMENT_CATEGORIES = [

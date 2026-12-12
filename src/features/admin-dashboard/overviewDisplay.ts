@@ -37,8 +37,8 @@ const ATTEMPT_STATUSES: Record<string, string> = {
   CANCELLED: 'đã huỷ',
   EXPIRED: 'hết hạn',
   FAILED: 'không tạo được link',
-  REVIEW_REQUIRED: 'đã nhận, chưa áp',
-  REFUND_REQUIRED: 'đã nhận, chưa áp',
+  REVIEW_REQUIRED: 'đã nhận, chưa áp dụng',
+  REFUND_REQUIRED: 'đã nhận, chưa áp dụng',
 }
 
 /** "FAULT:COMPLETED" → ["Báo lỗi", "Hoàn thành"] */

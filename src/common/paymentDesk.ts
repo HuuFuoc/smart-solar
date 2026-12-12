@@ -34,7 +34,8 @@ export const PAYMENT_DESK_STATUSES = [
   { value: 'PENDING', label: 'Chờ thu' },
   { value: 'PAID', label: 'Đã trả' },
   { value: 'CANCELLED', label: 'Đã huỷ' },
-  // Backend 41c6517: trả trùng cũng ghi REVIEW_REQUIRED; REFUND_REQUIRED chỉ còn ở dòng cũ và hiện như đã nhận, chưa áp
-  { value: 'REVIEW_REQUIRED', label: 'Đã nhận, chưa áp' },
+  // Trả trùng cũng ghi REVIEW_REQUIRED; REFUND_REQUIRED chỉ còn ở dòng cũ, cùng nghĩa đã nhận, chưa áp dụng
+  { value: 'REVIEW_REQUIRED', label: 'Đã nhận, chưa áp dụng' },
+  { value: 'REFUND_REQUIRED', label: 'Đã nhận, chưa áp dụng (dòng cũ)' },
   { value: '', label: 'Mọi trạng thái' },
 ] as const

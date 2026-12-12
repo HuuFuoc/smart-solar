@@ -100,12 +100,6 @@ export function useAmendOnSiteSurveyMutation(appointmentId: string) {
   )
 }
 
-export function useConfirmSurveyConditionsMutation(appointmentId: string) {
-  return useSurveyMutation<{ revision: number; note: string }>(appointmentId, (body) =>
-    onSiteSurveyService.confirmOnSiteSurveyConditions(appointmentId, body),
-  )
-}
-
 export function useCompleteOnSiteSurveyMutation(appointmentId: string) {
   return useSurveyMutation<number>(
     appointmentId,

@@ -1,6 +1,7 @@
 import type { AfterSalesEventView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type {
+  ReplacementEvaluationView,
   ServiceItemDiagnosisView,
   WarrantyCandidateView,
   WarrantyEvaluationView,
@@ -78,7 +79,8 @@ export const suggestedCoverage = (evaluation: WarrantyEvaluationView | null, req
 
 // ---------------------------------------------------------------- xác nhận điều khoản của chính sách
 
-export type PolicyFact = 'CONDITIONS' | 'EXCLUSIONS' | 'EVIDENCE'
+export type PolicyFact =
+  'CONDITIONS' | 'EXCLUSIONS' | 'EVIDENCE' | 'DEFECT_CAUSE' | 'REPLACE_CONDITIONS' | 'REPLACE_EXCLUSIONS'
 
 export const FACTS: Record<PolicyFact, { title: string; yes: [string, string]; no: [string, string] }> = {
   CONDITIONS: {
@@ -96,33 +98,74 @@ export const FACTS: Record<PolicyFact, { title: string; yes: [string, string]; n
     yes: ['SUFFICIENT', 'Đủ bằng chứng'],
     no: ['INSUFFICIENT', 'Chưa đủ bằng chứng'],
   },
+  // Ba mục dưới chỉ để xét đổi mới miễn phí theo điều khoản mới của hãng
+  DEFECT_CAUSE: {
+    title: 'Nguyên nhân lỗi',
+    yes: ['PRODUCT_DEFECT', 'Lỗi của sản phẩm, nhà sản xuất'],
+    no: ['NOT_PRODUCT_DEFECT', 'Không phải lỗi của sản phẩm'],
+  },
+  REPLACE_CONDITIONS: {
+    title: 'Điều kiện đổi mới',
+    yes: ['SATISFIED', 'Đạt điều kiện đổi mới'],
+    no: ['NOT_SATISFIED', 'Không đạt điều kiện đổi mới'],
+  },
+  REPLACE_EXCLUSIONS: {
+    title: 'Trường hợp không đổi mới',
+    yes: ['NOT_APPLICABLE', 'Không thuộc trường hợp không đổi mới'],
+    no: ['APPLIES', 'Thuộc trường hợp không đổi mới'],
+  },
 }
+
+const FACT_LINE = /^(CONDITIONS|EXCLUSIONS|EVIDENCE|DEFECT_CAUSE|REPLACE_CONDITIONS|REPLACE_EXCLUSIONS): ([\s\S]*)$/
 
 export type PendingFact = { warrantyType: string; fact: PolicyFact; text: string }
 
-/** Điều khoản còn chờ quản lý xác nhận, đọc từ `missingConditions` ("CONDITIONS: …") của loại bảo hành có ghi điều khoản */
-export function pendingFacts(evaluation: WarrantyEvaluationView | null): PendingFact[] {
-  return (evaluation?.candidates ?? []).flatMap((c) =>
-    c.result !== 'REQUIRES_REVIEW' || !c.policySnapshotId
-      ? []
-      : c.missingConditions.flatMap((line) => {
-          const match = /^(CONDITIONS|EXCLUSIONS|EVIDENCE): ([\s\S]*)$/.exec(line)
-          return match
-            ? [
-                {
-                  warrantyType: c.warrantyType,
-                  fact: match[1] as PolicyFact,
-                  text: match[2]!.replace(/ \(no visit evidence yet\)$/, ''),
-                },
-              ]
-            : []
-        }),
-  )
+const factsOf = (warrantyType: string, lines: string[]): PendingFact[] =>
+  lines.flatMap((line) => {
+    const match = FACT_LINE.exec(line)
+    if (!match) return []
+    const fact = match[1] as PolicyFact
+    // Câu của backend cho nguyên nhân lỗi là tiếng Anh, không phải điều khoản do quản trị viết
+    const text =
+      fact === 'DEFECT_CAUSE'
+        ? 'Xác nhận, kèm ảnh, nguyên nhân là lỗi của sản phẩm hoặc nhà sản xuất.'
+        : match[2]!.replace(/ \(no visit evidence yet\)$/, '')
+    return [{ warrantyType, fact, text }]
+  })
+
+/** Dòng "FACT: nội dung" của backend: thay tên điều khoản bằng tiêu đề tiếng Việt; dòng khác giữ nguyên */
+export function missingConditionText(line: string) {
+  const match = FACT_LINE.exec(line)
+  if (!match) return line
+  const fact = match[1] as PolicyFact
+  return fact === 'DEFECT_CAUSE' ? 'Chưa xác nhận nguyên nhân là lỗi của sản phẩm' : `${FACTS[fact].title}: ${match[2]}`
+}
+
+/**
+ * Điều khoản còn chờ quản lý xác nhận, đọc từ `missingConditions` ("CONDITIONS: …") của loại bảo hành có ghi điều khoản và của
+ * đánh giá đổi mới miễn phí (điều khoản mới của hãng). Mục trùng (cùng loại, cùng điều khoản) chỉ lấy một lần
+ */
+export function pendingFacts(
+  evaluation: WarrantyEvaluationView | null,
+  replacement?: ReplacementEvaluationView | null,
+): PendingFact[] {
+  const all = [
+    ...(evaluation?.candidates ?? []).flatMap((c) =>
+      c.result !== 'REQUIRES_REVIEW' || !c.policySnapshotId ? [] : factsOf(c.warrantyType, c.missingConditions),
+    ),
+    ...(replacement?.result === 'REQUIRES_REVIEW' &&
+    replacement.basis === 'INDEPENDENT_REPLACEMENT_POLICY' &&
+    replacement.policySnapshotId
+      ? factsOf('MANUFACTURER', replacement.missingConditions)
+      : []),
+  ]
+  return all.filter((f, i) => all.findIndex((x) => x.warrantyType === f.warrantyType && x.fact === f.fact) === i)
 }
 
 export function factError(outcome: string, evidenceIds: readonly string[], reason: string) {
   if (!outcome) return 'Chọn kết luận.'
-  if (outcome === 'SUFFICIENT' && evidenceIds.length === 0) return 'Chọn ít nhất một ảnh làm bằng chứng.'
+  if ((outcome === 'SUFFICIENT' || outcome === 'PRODUCT_DEFECT') && evidenceIds.length === 0)
+    return 'Chọn ít nhất một ảnh làm bằng chứng.'
   if (evidenceIds.length > 20) return 'Chọn tối đa 20 ảnh.'
   if (!reason.trim()) return 'Ghi căn cứ của kết luận.'
   return null

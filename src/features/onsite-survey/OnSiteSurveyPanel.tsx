@@ -15,7 +15,6 @@ import { BOM_ERROR_KEY, FIELD_ERROR_CODES, unitsOf } from '@/features/onsite-sur
 import { OnSiteSurveyFiles, type AttachmentUrlFetcher } from '@/features/onsite-survey/OnSiteSurveyFiles'
 import { OnSiteSurveySummary } from '@/features/onsite-survey/OnSiteSurveySummary'
 import { OnSiteSurveyUpload } from '@/features/onsite-survey/OnSiteSurveyUpload'
-import { SurveyConditionsConfirm } from '@/features/onsite-survey/SurveyConditionsConfirm'
 import { onSiteSurveyStatusMeta } from '@/features/onsite-survey/onSiteSurveyDisplay'
 import {
   formDiffers,
@@ -136,7 +135,6 @@ function CompletedSurvey({
 
   return (
     <div className="space-y-6">
-      <SurveyConditionsConfirm appointmentId={job.appointmentId} survey={survey} />
       <OnSiteSurveySummary survey={survey} />
       <div>
         <h3 className="mb-3 text-body font-semibold text-fg">Ảnh và tài liệu</h3>

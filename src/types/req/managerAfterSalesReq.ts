@@ -83,6 +83,7 @@ export type ReplacementApprovalRequest = {
   evidenceFileId?: string | null
   /** Format: uuid */
   productId?: string | null
+  readyForReturn?: boolean | null
 }
 
 export type ScheduleVisitRequest = {

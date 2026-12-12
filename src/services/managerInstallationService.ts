@@ -1,7 +1,6 @@
 import type {
   AssignInstallationTechnicianRequest,
   CancelInstallationRequest,
-  ChecklistRequest,
   ReturnToReworkRequest,
   SubstitutionApprovalRequest,
 } from '@/types/req/managerInstallationsReq'
@@ -59,10 +58,6 @@ export function assignTechnician(projectId: string, body: AssignInstallationTech
 }
 
 /** `revision` trong body là revision của dự án */
-export function updateChecklistItem(projectId: string, itemId: string, body: ChecklistRequest) {
-  return put<InstallationStaffView>(api.checklistItem(projectId, itemId), body)
-}
-
 export function cancelProject(projectId: string, body: CancelInstallationRequest) {
   return post<InstallationStaffView>(api.cancel(projectId), body)
 }

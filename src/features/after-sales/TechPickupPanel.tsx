@@ -63,7 +63,7 @@ export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitVie
                 <Button icon="undo" size="sm" variant="warn" onClick={() => setReturning(item)}>
                   Trả lại nguyên trạng
                 </Button>
-                <span className="text-meta text-fg-2">Chỉ ghi được khi quản lý đã cho trả lại.</span>
+                <span className="text-meta text-fg-2">Giao lại cho khách, không lắp lại. Gõ đúng serial gốc.</span>
               </div>
             ) : (
               returnableIds.has(item.pickupItemId) && (

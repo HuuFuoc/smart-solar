@@ -50,14 +50,6 @@ export function completeOnSiteSurvey(appointmentId: string, body: OnSiteSurveyRe
 }
 
 /**
- * Xác nhận điều kiện của kết luận có điều kiện đã đáp ứng (ghi chú bắt buộc, tối đa 1000 ký tự) cho bản biên bản hiện tại. Cần trước khi
- * hoàn tất hợp đồng; bổ sung biên bản tạo bản mới thì phải xác nhận lại. Gọi lại cùng bản không ghi thêm gì
- */
-export function confirmOnSiteSurveyConditions(appointmentId: string, body: { revision: number; note: string }) {
-  return post<OnSiteSurveyView>(tech.confirmConditions(appointmentId), body)
-}
-
-/**
  * POST amendments: sửa biên bản đã hoàn thành. Ô null giữ nguyên, `obstacles` có mặt thì thay cả danh sách; backend giữ giá
  * trị cũ trong lịch sử và tăng `version`. Tệp bổ sung phải là ONSITE_SURVEY_EVIDENCE đã xác minh, được gắn với loại DOCUMENT
  */

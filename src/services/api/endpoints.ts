@@ -153,6 +153,9 @@ export const ENDPOINTS = {
     // Phiếu nhận thiết bị mang đi sửa: khách xác nhận đã giao thiết bị
     acknowledgePickup: (receiptId: string) =>
       `/customers/me/after-sales/pickup-receipts/${encode(receiptId)}/acknowledge`,
+    // Một lần hẹn trả cho nhiều thiết bị đã sẵn sàng của cùng yêu cầu
+    returnBooking: (requestId: string) =>
+      `/customers/me/after-sales/requests/${encode(requestId)}/equipment-return-booking`,
   },
 
   // Kinh doanh
@@ -228,9 +231,6 @@ export const ENDPOINTS = {
     attachmentUrl: (appointmentId: string, attachmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/attachments/${encode(attachmentId)}/url`,
     complete: (appointmentId: string) => `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/complete`,
-    /** Xác nhận điều kiện của kết luận có điều kiện đã đáp ứng, cho bản biên bản hiện tại */
-    confirmConditions: (appointmentId: string) =>
-      `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/conditions/confirm`,
     amendments: (appointmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/amendments`,
     /** Số ước tính lúc đánh giá sơ bộ, chỉ đọc, để đối chiếu với số đo thật */
@@ -283,8 +283,6 @@ export const ENDPOINTS = {
     accept: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/accept`,
     decline: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/decline`,
     start: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/start`,
-    /** Báo công trình chưa an toàn / khác khảo sát, hoặc đánh giá lại (không còn quản lý duyệt sẵn sàng) */
-    safetyCheck: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/safety-check`,
     evidence: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/evidence`,
     evidenceUrl: (projectId: string, evidenceId: string) =>
       `/technicians/me/installation-projects/${encode(projectId)}/evidence/${encode(evidenceId)}/url`,
@@ -353,8 +351,6 @@ export const ENDPOINTS = {
     candidates: (projectId: string) => `/installation-projects/${encode(projectId)}/technician-candidates`,
     contractedEquipment: (projectId: string) => `/installation-projects/${encode(projectId)}/contracted-equipment`,
     assignment: (projectId: string) => `/installation-projects/${encode(projectId)}/assignment`,
-    checklistItem: (projectId: string, itemId: string) =>
-      `/installation-projects/${encode(projectId)}/checklist/${encode(itemId)}`,
     cancel: (projectId: string) => `/installation-projects/${encode(projectId)}/cancel`,
     // Quản lý / quản trị chỉ trả báo cáo về làm lại; nghiệm thu là của khách (nghiệm thu nội bộ cũ trả 410 từ 7d27054)
     returnToRework: (projectId: string) => `/installation-projects/${encode(projectId)}/return-to-rework`,
@@ -406,6 +402,8 @@ export const ENDPOINTS = {
     pickupOutcome: (pickupItemId: string) => `/manager/after-sales/pickup-items/${encode(pickupItemId)}/outcome`,
     pickupReplacement: (pickupItemId: string) =>
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/replacement`,
+    pickupReadyForReturn: (pickupItemId: string) =>
+      `/manager/after-sales/pickup-items/${encode(pickupItemId)}/ready-for-return`,
   },
   // Bàn thu tiền: mọi lần thanh toán (lọc cách trả, trạng thái, ngày). Xác nhận tiền mặt ở đây chỉ còn cho hợp đồng trả 100% cách cũ
   // và báo giá lắp đặt trả trước, chỉ quản trị (Business V4); tiền mặt khác do kỹ thuật viên được giao xác nhận
@@ -656,7 +654,7 @@ export const ENDPOINTS = {
     signatureUrl: (contractId: string, signatureId: string) =>
       `/customers/me/contracts/${encode(contractId)}/signing/signatures/${encode(signatureId)}/url`,
   },
-  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được (không hoàn tiền trên ứng dụng)
+  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được
   structuredAfterSales: {
     techFaults: '/technicians/me/after-sales/diagnostic-faults',
     warrantyContext: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-context`,

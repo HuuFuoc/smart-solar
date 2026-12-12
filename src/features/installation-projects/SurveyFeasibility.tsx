@@ -6,16 +6,14 @@ import { feasibilityLabel, feasibilityTone } from '@/features/onsite-survey/onSi
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useStaffOnSiteSurveyQuery } from '@/hooks/useOnSiteSurvey'
 
-// Phương án lắp đặt kỹ thuật viên kết luận trong biên bản khảo sát, đặt ngay trên giấy tờ pháp lý để quản lý dựa vào đó
-// kết luận từng mục. Chỉ đọc: biên bản là của kỹ thuật viên. Cùng query với hộp thoại xem chi tiết nên mở hộp thoại không tải lại
+// Phương án lắp đặt kỹ thuật viên kết luận trong biên bản khảo sát; kết luận lắp được là một điều kiện bắt đầu thi công. Chỉ đọc: biên bản là của kỹ thuật viên. Cùng query với hộp thoại xem chi tiết nên mở hộp thoại không tải lại
 
 /** Câu cho người đọc biên bản; gợi ý trong form ("ghi ở phần ghi chú") là lời dặn kỹ thuật viên */
 const OUTCOME: Record<string, string> = {
   FEASIBLE: 'Kỹ thuật viên xác nhận công trình đạt đủ ba yêu cầu, lắp theo phương án bình thường:',
   FEASIBLE_WITH_CONDITIONS:
-    'Có yêu cầu (kết cấu mái, PCCC hay đấu nối điện) chưa đạt nhưng xử lý được trước khi lắp. Yêu cầu nào và việc cần làm nằm trong ghi chú của kỹ thuật viên.',
-  NOT_FEASIBLE:
-    'Có yêu cầu (kết cấu mái, PCCC hay đấu nối điện) không đạt và không xử lý được. Lý do nằm trong ghi chú của kỹ thuật viên.',
+    'Kết luận có điều kiện của biên bản cũ: không còn được tính là lắp được, cần bổ sung biên bản trước khi thi công.',
+  NOT_FEASIBLE: 'Có tiêu chí (kết cấu mái, PCCC hay đấu nối điện) không phù hợp. Lý do nằm trong biên bản.',
 }
 
 export function SurveyFeasibility({ surveyRequestId, onView }: { surveyRequestId: string; onView: () => void }) {
@@ -68,9 +66,7 @@ export function SurveyFeasibility({ surveyRequestId, onView }: { surveyRequestId
           ) : (
             feasibility &&
             feasibility !== 'FEASIBLE' && (
-              <dd className="mt-3 text-body text-fg-2">
-                Kỹ thuật viên không ghi chú, hỏi lại trước khi ghi nhận giấy tờ.
-              </dd>
+              <dd className="mt-3 text-body text-fg-2">Kỹ thuật viên không ghi chú, hỏi lại kỹ thuật viên.</dd>
             )
           )}
         </dl>

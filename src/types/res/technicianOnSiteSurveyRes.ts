@@ -15,7 +15,7 @@ export type OnSiteSurveyData = {
   roofCondition: string | null
   electricalCabinetNotes: string | null
   electricalConnectionNotes: string | null
-  /** FEASIBLE | FEASIBLE_WITH_CONDITIONS | NOT_FEASIBLE */
+  /** FEASIBLE | NOT_FEASIBLE, do backend suy ra từ ba tiêu chí; FEASIBLE_WITH_CONDITIONS chỉ ở biên bản cũ */
   installationFeasibility: string | null
   proposedInverterLocation: string | null
   proposedPanelLayoutNotes: string | null
@@ -26,28 +26,15 @@ export type OnSiteSurveyData = {
   obstacles: OnSiteSurveyObstacleView[] | null
   /** Thiết bị và dịch vụ kỹ thuật viên chốt; null khi chưa ghi. Báo giá tự lập đọc bảng này */
   billOfMaterials: OnSiteSurveyBillOfMaterials | null
-  // Đánh giá kỹ thuật của kỹ thuật viên (backend a36a92c, thêm PCCC và giấy tờ pháp lý ở 41c6517); biên bản cũ thì null
-  /** SUITABLE | SUITABLE_WITH_CONDITIONS | NOT_SUITABLE */
+  // Đánh giá kỹ thuật để quản lý duyệt hợp đồng (backend a36a92c); biên bản cũ thì null
+  /** SUITABLE | NOT_SUITABLE (SUITABLE_WITH_CONDITIONS chỉ ở biên bản cũ) */
   structuralSuitability: string | null
   structuralAssessmentNotes: string | null
   electricalSuitability: string | null
-  /** Đánh giá PCCC của kỹ thuật viên, không phải văn bản thẩm duyệt */
-  fireSafetySuitability?: string | null
   safetyRequirements: string | null
   feasibilityReasons: string | null
-  /** Giấy tờ pháp lý công trình cần (REQUIRED_PERMITS): [] là không cần, null là chưa đánh giá */
-  requiredPermits?: string[] | null
-}
-
-/** Kết luận có điều kiện: kỹ thuật viên xác nhận đã đáp ứng cho đúng bản biên bản hiện tại trước khi hoàn tất hợp đồng */
-export type SurveyConditionsView = {
-  hasConditions: boolean
-  /** true khi không có điều kiện, hoặc đã xác nhận cho bản hiện tại */
-  confirmed: boolean
-  confirmedVersion: number | null
-  confirmedAt: string | null
-  confirmedByUserId: string | null
-  note: string | null
+  /** Tiêu chí thứ ba từ 12/12/2026; biên bản cũ thì null */
+  fireSafetySuitability?: string | null
 }
 
 /** BillOfMaterialsInput: chỉ mã sản phẩm + số lượng theo đơn vị của sản phẩm, không có giá */
@@ -104,8 +91,6 @@ export type OnSiteSurveyView = {
   attachments: OnSiteSurveyAttachmentView[]
   amendments: OnSiteSurveyAmendmentView[]
   updatedAt: string
-  /** null với máy chủ trước 41c6517 */
-  conditions?: SurveyConditionsView | null
 }
 
 /** GET .../attachments/{attachmentId}/url (AttachedFileUrlView) */

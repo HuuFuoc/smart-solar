@@ -57,7 +57,7 @@ export const BUNDLED_PACKAGE_STATUS_ORDER = [
 
 /**
  * FinanceOverviewView.collectedByComponent: tiền đã thu trong kỳ chia theo thành phần. Ba nhóm đầu cộng lại đúng bằng khoản 30% và
- * 70% đã thu (gói đi kèm nằm trong chính các khoản đó); hai nhóm mua riêng là tiền gói trả 100% trước, không thuộc khoản nào
+ * 70% đã thu (gói đi kèm nằm trong chính các khoản đó); các nhóm mua riêng là tiền gói trả 100% trước, không thuộc khoản nào
  */
 export const FINANCE_COMPONENT_LABELS: Record<string, string> = {
   INSTALLATION: 'Doanh thu lắp đặt',
@@ -65,6 +65,7 @@ export const FINANCE_COMPONENT_LABELS: Record<string, string> = {
   BUNDLED_DISASTER_PROTECTION_PACKAGES: 'Gói bảo vệ thiên tai đi kèm hợp đồng',
   RETAIL_MAINTENANCE_PACKAGES: 'Gói bảo trì mua riêng',
   RETAIL_DISASTER_PROTECTION_PACKAGES: 'Gói bảo vệ thiên tai mua riêng',
+  RETAIL_WARRANTY_EXTENSION_PACKAGES: 'Gói gia hạn bảo hành mua riêng',
 }
 
 export const FINANCE_COMPONENT_ORDER = [

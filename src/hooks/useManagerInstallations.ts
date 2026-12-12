@@ -2,7 +2,7 @@ import { type Query, useMutation, useQuery, useQueryClient } from '@tanstack/rea
 import * as installationService from '@/services/managerInstallationService'
 import { technicianAdminKeys } from '@/hooks/useTechnicianAdmin'
 import type { ApiError } from '@/services/api/errors'
-import type { AssignInstallationTechnicianRequest, ChecklistRequest } from '@/types/req/managerInstallationsReq'
+import type { AssignInstallationTechnicianRequest } from '@/types/req/managerInstallationsReq'
 import type { ContractedEquipmentView, EnergyMonitoringView } from '@/types/res/customerInstallationsRes'
 import type {
   HandoverView,
@@ -176,13 +176,6 @@ export function useAssignInstallationMutation(id: string) {
   return useMutation<InstallationStaffView, ApiError, AssignInstallationTechnicianRequest>({
     mutationFn: (body) => installationService.assignTechnician(id, body),
     ...useAfterWrite(id, { touchesSchedule: true }),
-  })
-}
-
-export function useChecklistItemMutation(id: string) {
-  return useMutation<InstallationStaffView, ApiError, { itemId: string; body: ChecklistRequest }>({
-    mutationFn: ({ itemId, body }) => installationService.updateChecklistItem(id, itemId, body),
-    ...useAfterWrite(id),
   })
 }
 

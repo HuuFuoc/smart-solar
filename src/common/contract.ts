@@ -45,7 +45,7 @@ export const CONTRACT_REVIEW_DECISIONS = {
 
 /**
  * PaymentStatuses của một lần thanh toán, nhãn cho nhân viên. PayOS: chỉ backend xác nhận đã nhận tiền (webhook có chữ ký hoặc
- * đối soát với PayOS). REVIEW_REQUIRED, REFUND_REQUIRED (dòng cũ): tiền đã nhận mà chưa áp, nằm trong sổ tiền chưa áp, không hoàn
+ * đối soát với PayOS). Tiền mặt: quản lý / quản trị ghi nhận kèm phiếu thu. REVIEW_REQUIRED (và REFUND_REQUIRED cũ) là tiền đã nhận, chưa áp dụng: chỉ đối soát
  */
 export const STAFF_PAYMENT_ATTEMPT_STATUSES: Record<string, { label: string; tone: Tone }> = {
   PENDING: { label: 'Chờ khách trả tiền', tone: 'info' },
@@ -54,8 +54,9 @@ export const STAFF_PAYMENT_ATTEMPT_STATUSES: Record<string, { label: string; ton
   CANCELLED: { label: 'Link đã huỷ', tone: 'neutral' },
   EXPIRED: { label: 'Link hết hạn', tone: 'neutral' },
   FAILED: { label: 'Không tạo được link', tone: 'neutral' },
-  REVIEW_REQUIRED: { label: 'Đã nhận, chưa áp', tone: 'warn' },
-  REFUND_REQUIRED: { label: 'Đã nhận, chưa áp', tone: 'warn' },
+  // REFUND_REQUIRED chỉ còn ở dòng cũ: hiện giống REVIEW_REQUIRED, không hứa hoàn tiền
+  REVIEW_REQUIRED: { label: 'Đã nhận, chưa áp dụng', tone: 'warn' },
+  REFUND_REQUIRED: { label: 'Đã nhận, chưa áp dụng', tone: 'warn' },
 }
 
 /** Cách thanh toán của một lần thanh toán */

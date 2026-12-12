@@ -18,6 +18,40 @@ export type PolicyTermsData = {
   sourceReference?: string | null
   covered: FaultLine[]
   excluded: FaultLine[]
+  /** Đổi mới miễn phí (45e0452); bản / hợp đồng cũ không có */
+  replacementTermsModel?: string | null
+  replacementDurationMonths?: number | null
+  replacementConditions?: string | null
+  replacementExclusions?: string | null
+  replaceable?: FaultLine[]
+}
+
+/** Phần đổi mới miễn phí: bản cũ theo phạm vi miễn phí cũ, bản mới theo thời hạn và lỗi ghi rõ */
+function ReplacementTerms({ terms: t }: { terms: PolicyTermsData }) {
+  if (t.provider !== 'MANUFACTURER') return null
+  if (t.replacementTermsModel === 'LEGACY_REMEDY_SCOPE' || !t.replacementTermsModel)
+    return (
+      <p className="text-body text-fg-2">
+        Đổi mới miễn phí: theo điều khoản cũ{' '}
+        {t.remedyScope.includes('REPLACEMENT')
+          ? '(có "Thay thiết bị" trong phần miễn phí), không có thời hạn đổi mới riêng.'
+          : '(không có "Thay thiết bị" trong phần miễn phí).'}
+      </p>
+    )
+  if (t.replacementDurationMonths == null) return <p className="text-body text-fg-2">Đổi mới miễn phí: không có.</p>
+  return (
+    <div className="space-y-2">
+      <h3 className="text-body font-medium text-fg">Đổi mới miễn phí</h3>
+      <KeyValueList
+        items={[
+          { k: 'Thời hạn đổi mới', v: formatDurationMonths(t.replacementDurationMonths) },
+          { k: 'Điều kiện đổi mới', v: t.replacementConditions ?? 'Không ghi' },
+          { k: 'Trường hợp không đổi mới', v: t.replacementExclusions ?? 'Không ghi' },
+        ]}
+      />
+      <FaultLines title="Lỗi được đổi mới" faults={t.replaceable ?? []} empty="Không có." />
+    </div>
+  )
 }
 
 function FaultLines({ title, faults, empty }: { title: string; faults: FaultLine[]; empty: string }) {
@@ -62,6 +96,7 @@ export function PolicyTerms({ terms: t }: { terms: PolicyTermsData }) {
         <FaultLines title="Lỗi được bảo hành" faults={t.covered} empty="Chưa có lỗi nào." />
         <FaultLines title="Lỗi bị loại trừ" faults={t.excluded} empty="Không có." />
       </div>
+      <ReplacementTerms terms={t} />
     </div>
   )
 }

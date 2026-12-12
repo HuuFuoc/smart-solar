@@ -105,7 +105,14 @@ function PolicyTermsDialog({
             trước.
           </Notice>
         )}
-        <PolicyTerms terms={{ ...p, covered: faultLines(p, 'COVERED'), excluded: faultLines(p, 'EXCLUDED') }} />
+        <PolicyTerms
+          terms={{
+            ...p,
+            covered: faultLines(p, 'COVERED'),
+            excluded: faultLines(p, 'EXCLUDED'),
+            replaceable: faultLines(p, 'COVERED').filter((f) => f.replacementEligible),
+          }}
+        />
         <FormError error={run.error} />
       </div>
       <DialogFooter>
@@ -286,6 +293,9 @@ function PoliciesPage({ role }: { role: 'admin' | 'manager' }) {
                         </Td>
                         <Td label="Bản" className="tnum">
                           {p.version}
+                          {p.category === 'MANUFACTURER' && p.replacementTermsModel === 'LEGACY_REMEDY_SCOPE' && (
+                            <p className="text-meta text-fg-2">Điều khoản đổi mới cũ</p>
+                          )}
                         </Td>
                         <Td label="Thời hạn" className="tnum">
                           {formatDurationMonths(p.durationMonths)}
@@ -293,6 +303,11 @@ function PoliciesPage({ role }: { role: 'admin' | 'manager' }) {
                         <Td label="Được làm miễn phí">
                           {remediesText(p.remedyScope)}
                           <p className="text-meta text-fg-2">{faultLines(p, 'COVERED').length} lỗi được bảo hành</p>
+                          {p.replacementDurationMonths != null && (
+                            <p className="tnum text-meta text-fg-2">
+                              Đổi mới trong {formatDurationMonths(p.replacementDurationMonths)}
+                            </p>
+                          )}
                         </Td>
                         <Td label="Trạng thái">
                           <Badge tone={meta.tone}>{meta.label}</Badge>

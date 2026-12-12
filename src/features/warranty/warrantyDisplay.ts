@@ -156,6 +156,42 @@ const REASONS: Record<string, string> = {
   DISASTER_CLAIM_NOT_APPROVED: 'Yêu cầu hỗ trợ thiên tai không được duyệt',
   NO_APPLICABLE_WARRANTY: 'Không có bảo hành nào áp dụng',
 }
+
+/** Lý do của đánh giá đổi mới miễn phí (replacementEvaluation.reasonCodes, backend 45e0452) */
+const REPLACEMENT_REASONS: Record<string, string> = {
+  DEVICE_NOT_IN_CONTRACT_SCHEDULE: 'Thiết bị không có trong bảng bảo hành của hợp đồng',
+  NO_REPLACEMENT_ENTITLEMENT: 'Hợp đồng không có quyền đổi mới miễn phí',
+  WITHIN_REPLACEMENT_PERIOD: 'Còn trong thời hạn đổi mới',
+  REPLACEMENT_PERIOD_EXPIRED: 'Đã hết thời hạn đổi mới lúc khách báo lỗi',
+  REPLACEMENT_PERIOD_NOT_STARTED: 'Chưa tới thời hạn đổi mới',
+  WARRANTY_START_NOT_DETERMINED: 'Chưa xác định được ngày bắt đầu bảo hành',
+  DIAGNOSIS_UNRESOLVED: 'Chẩn đoán chưa chốt mã lỗi',
+  FAULT_REPLACEMENT_ELIGIBLE: 'Lỗi thuộc danh sách được đổi mới',
+  FAULT_NOT_REPLACEMENT_ELIGIBLE: 'Lỗi không thuộc danh sách được đổi mới',
+  DEFECT_CAUSE_UNCONFIRMED: 'Chưa xác nhận lỗi do sản phẩm',
+  NOT_PRODUCT_DEFECT: 'Không phải lỗi của sản phẩm',
+  REPLACEMENT_CONDITIONS_UNCONFIRMED: 'Chưa xác nhận điều kiện đổi mới',
+  REPLACEMENT_CONDITIONS_NOT_MET: 'Không đạt điều kiện đổi mới',
+  REPLACEMENT_EXCLUSIONS_UNCONFIRMED: 'Chưa xác nhận trường hợp không đổi mới',
+  REPLACEMENT_EXCLUSION_ESTABLISHED: 'Thuộc trường hợp không đổi mới',
+  REQUIRED_EVIDENCE_MISSING: 'Thiếu bằng chứng bắt buộc',
+  EVIDENCE_UNCONFIRMED: 'Chưa xác nhận đủ bằng chứng',
+  EVIDENCE_INSUFFICIENT: 'Bằng chứng chưa đủ',
+  LEGACY_REMEDY_INCLUDES_REPLACEMENT: 'Điều khoản cũ có thay thiết bị trong phần miễn phí',
+  LEGACY_REMEDY_EXCLUDES_REPLACEMENT: 'Điều khoản cũ không có thay thiết bị trong phần miễn phí',
+  LEGACY_DEVICE_WITHOUT_SNAPSHOT: 'Thiết bị của hợp đồng cũ, không có điều khoản chụp vào hợp đồng',
+  WARRANTY_COVERAGE_NOT_DECIDED: 'Chưa quyết định cách tính chi phí bảo hành',
+}
+
+/** null khi mã chưa có nhãn: khi đó hiện câu giải thích của backend */
+export const replacementReasonLabel = (code: string) => REPLACEMENT_REASONS[code] ?? null
+
+export function replacementEligibilityMeta(result: string | null | undefined): Meta {
+  if (result === 'ELIGIBLE') return { label: 'Được đổi mới miễn phí', tone: 'ok' }
+  if (result === 'NOT_ELIGIBLE') return { label: 'Không được đổi mới miễn phí', tone: 'neutral' }
+  if (result === 'REQUIRES_REVIEW') return { label: 'Cần quản lý xác nhận', tone: 'warn' }
+  return { label: 'Chưa đánh giá', tone: 'neutral' }
+}
 export const reasonLabel = (code: string) => REASONS[code] ?? code
 
 export const REPAIR_METHODS = [

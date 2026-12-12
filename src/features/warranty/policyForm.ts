@@ -12,6 +12,8 @@ export const POLICY_LIMITS = {
   exclusions: 2000,
   requiredEvidence: 1000,
   sourceReference: 500,
+  replacementConditions: 2000,
+  replacementExclusions: 2000,
   minMonths: 1,
   maxMonths: 600,
   maxFaults: 300,
@@ -75,7 +77,14 @@ export function faultBody(d: FaultDraft, existing: DiagnosticFaultView | null): 
     : { code: d.code.trim().toUpperCase(), appliesTo: d.appliesTo, ...common }
 }
 
-export type PolicyFaultDraft = { code: string; name: string; treatment: 'COVERED' | 'EXCLUDED'; active: boolean }
+export type PolicyFaultDraft = {
+  code: string
+  name: string
+  treatment: 'COVERED' | 'EXCLUDED'
+  active: boolean
+  /** Chỉ lỗi được bảo hành của chính sách có đổi mới miễn phí */
+  replacementEligible: boolean
+}
 
 export type PolicyDraft = {
   category: string
@@ -89,7 +98,17 @@ export type PolicyDraft = {
   remedyScope: string[]
   sourceReference: string
   faults: PolicyFaultDraft[]
+  replacementDurationMonths: string
+  replacementConditions: string
+  replacementExclusions: string
 }
+
+/**
+ * Đổi mới miễn phí (backend 45e0452): chỉ chính sách của hãng. Chọn "Thay thiết bị" là phải có thời hạn đổi mới và ít nhất một lỗi
+ * được bảo hành được đổi; không chọn là không đổi mới miễn phí
+ */
+export const offersReplacement = (d: Pick<PolicyDraft, 'category' | 'remedyScope'>) =>
+  d.category === 'MANUFACTURER' && d.remedyScope.includes('REPLACEMENT')
 
 /** Mốc bắt đầu bảo hành hợp lệ của từng loại chính sách */
 export const startRulesOf = (category: string): string[] =>
@@ -112,6 +131,9 @@ export const emptyPolicyDraft = (category: string): PolicyDraft => ({
   remedyScope: [],
   sourceReference: '',
   faults: [],
+  replacementDurationMonths: '',
+  replacementConditions: '',
+  replacementExclusions: '',
 })
 
 export const policyDraftFrom = (p: WarrantyPolicyView): PolicyDraft => ({
@@ -130,7 +152,12 @@ export const policyDraftFrom = (p: WarrantyPolicyView): PolicyDraft => ({
     name: f.name,
     treatment: f.treatment === 'EXCLUDED' ? 'EXCLUDED' : 'COVERED',
     active: f.faultIsActive,
+    replacementEligible: f.replacementEligible ?? false,
   })),
+  // Bản cũ (LEGACY_REMEDY_SCOPE) không có thời hạn đổi mới: để trống cho quản trị tự ghi, không tự suy ra
+  replacementDurationMonths: p.replacementDurationMonths == null ? '' : String(p.replacementDurationMonths),
+  replacementConditions: p.replacementConditions ?? '',
+  replacementExclusions: p.replacementExclusions ?? '',
 })
 
 /** Mã lỗi dùng được: đang hoạt động và đúng phạm vi. Bảo hành sửa chữa nhận mọi phạm vi */
@@ -162,11 +189,22 @@ export function policyErrors(d: PolicyDraft): Errors {
   else if (new Set(d.faults.map((f) => f.code)).size !== d.faults.length) errors.faults = 'Có mã lỗi bị chọn hai lần.'
   else if (d.faults.some((f) => !f.active)) errors.faults = 'Có mã lỗi đã ngừng dùng. Bỏ mã đó ra.'
   else if (!d.faults.some((f) => f.treatment === 'COVERED')) errors.faults = 'Cần ít nhất một mã lỗi được bảo hành.'
+  if (offersReplacement(d)) {
+    const value = d.replacementDurationMonths.trim()
+    const n = Number(value)
+    if (!/^\d+$/.test(value) || n < POLICY_LIMITS.minMonths || n > POLICY_LIMITS.maxMonths)
+      errors.replacementDurationMonths = `Số nguyên từ ${POLICY_LIMITS.minMonths} đến ${POLICY_LIMITS.maxMonths}.`
+    for (const key of ['replacementConditions', 'replacementExclusions'] as const)
+      if (tooLong(d[key], POLICY_LIMITS[key])) errors[key] = `Tối đa ${POLICY_LIMITS[key]} ký tự.`
+    if (!errors.faults && !d.faults.some((f) => f.treatment === 'COVERED' && f.replacementEligible))
+      errors.faults = 'Đánh dấu ít nhất một lỗi được bảo hành là được đổi mới.'
+  }
   return errors
 }
 
 export function policyBody(d: PolicyDraft, expectedRevision: number | null): PolicyRequest {
   const manufacturer = d.category === 'MANUFACTURER'
+  const replace = offersReplacement(d)
   return {
     category: d.category,
     productId: manufacturer ? d.productId : null,
@@ -179,8 +217,16 @@ export function policyBody(d: PolicyDraft, expectedRevision: number | null): Pol
     requiredEvidence: d.requiredEvidence.trim() || null,
     remedyScope: d.remedyScope,
     sourceReference: d.sourceReference.trim(),
-    faults: d.faults.map((f) => ({ faultCode: f.code, treatment: f.treatment })),
+    faults: d.faults.map((f) => ({
+      faultCode: f.code,
+      treatment: f.treatment,
+      replacementEligible: replace && f.treatment === 'COVERED' && f.replacementEligible,
+    })),
     expectedRevision,
+    // Không đổi mới miễn phí thì bỏ hẳn thời hạn, điều kiện, loại trừ của phần đổi mới
+    replacementDurationMonths: replace ? Number(d.replacementDurationMonths.trim()) : null,
+    replacementConditions: replace ? d.replacementConditions.trim() || null : null,
+    replacementExclusions: replace ? d.replacementExclusions.trim() || null : null,
   }
 }
 

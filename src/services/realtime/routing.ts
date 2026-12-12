@@ -47,7 +47,9 @@ function customerFamilies(e: RealtimeEnvelope): Family[] {
     out.push('customer.installations', 'customer.installationSchedules')
     if (INSTALLATION_PAYMENT_TYPES.has(type)) out.push('customer.contracts', 'customer.paymentPlan')
   }
-  if (e.resourceType === 'ServiceRequest') out.push('customer.serviceRequests')
+  // Thiết bị mang về xưởng: sẵn sàng trả, không sửa được, chờ xác nhận đã nhận lại
+  if (e.resourceType === 'ServiceRequest' || type.startsWith('EQUIPMENT_') || type === 'UNREPAIRED_RETURN_AUTHORIZED')
+    out.push('customer.serviceRequests')
   if (e.resourceType === 'ServiceSubscription' || SUBSCRIPTION_TYPES.test(type)) out.push('customer.subscriptions')
   return out
 }

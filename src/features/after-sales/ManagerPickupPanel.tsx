@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { DateField, Field, Input, Select, Textarea } from '@/components/common/ui/field'
+import { Checkbox, DateField, Field, Input, Select, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { PhotoPick } from '@/features/after-sales/PhotoPick'
@@ -11,17 +11,19 @@ import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { failedPickupActions, pickupResolution, replacementEntitled } from '@/features/after-sales/structuredRules'
 import {
   canApproveReplacement,
+  canMarkReadyForReturn,
+  canRecordNotRepaired,
   canRecordOutcome,
   canTrack,
   DISPOSITION_MAX,
   failedError,
-  isWarrantyCoverage,
   OUTCOME_NOTE_MAX,
   receivedBackError,
   REPLACEMENT_NAME_MAX,
   REPLACEMENT_REASON_MAX,
   REPLACEMENT_SPEC_MAX,
   replacementErrors,
+  returnStateText,
   SERIAL_MAX,
   TRACKING_REF_MAX,
   trackingError,
@@ -32,6 +34,7 @@ import {
 import { todayVn, vnDate, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
 import {
   useApproveReplacementMutation,
+  useMarkReadyForReturnMutation,
   useRecordNotRepairedMutation,
   useRecordRepairedMutation,
   useUpdatePickupTrackingMutation,
@@ -47,8 +50,8 @@ import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
 // Thiết bị mang đi sửa. Quản trị ghi số theo dõi của hãng; quản lý ghi đã sửa xong, không sửa được, duyệt thiết bị thay thế. Sửa không
-// được mà bảo hành không gồm đổi thiết bị thì quản lý đề xuất thay có tính tiền, hoặc cho trả lại nguyên trạng khi khách không thay.
-// Kỹ thuật viên lắp lại ở buổi sửa xếp sau khi thiết bị về
+// được không tự thành đổi mới: chỉ đổi miễn phí khi backend đánh giá được đổi (ELIGIBLE), không thì đề xuất thay có tính tiền hoặc cho
+// trả lại nguyên trạng. Thiết bị về công ty thì khách hẹn ngày trả, quản trị xếp buổi hẹn, kỹ thuật viên trả / lắp
 
 type Dialog =
   | { kind: 'tracking'; receipt: PickupReceiptView }
@@ -212,10 +215,8 @@ function FailedDialog({ item, onClose }: { item: PickupItemView; onClose: () => 
     if (problem) return setError(problem)
     void run(
       () => save.mutateAsync({ pickupItemId: item.pickupItemId, draft }),
-      // Chỉ hạng mục bảo hành mới chờ thiết bị thay thế
-      isWarrantyCoverage(item.coverage)
-        ? 'Đã ghi không sửa được. Duyệt thiết bị thay thế khi có.'
-        : 'Đã ghi không sửa được.',
+      // Không sửa được không tự thành đổi mới: quản lý chọn một trong ba hướng
+      'Đã ghi không sửa được. Chọn đổi mới, thay có tính tiền hoặc trả nguyên trạng.',
     )
   }
   return (
@@ -277,6 +278,7 @@ function ReplacementDialog({
     specifications: '',
     reason: '',
     evidence: null,
+    readyForReturn: true,
   })
   const [errors, setErrors] = useState<ReplacementErrors>({})
   const set = (change: Partial<ReplacementDraft>) => setDraft((d) => ({ ...d, ...change }))
@@ -286,7 +288,9 @@ function ReplacementDialog({
     if (Object.keys(found).length > 0) return
     void run(
       () => save.mutateAsync({ pickupItemId: item.pickupItemId, draft }),
-      'Đã duyệt thiết bị thay thế. Xếp buổi sửa để kỹ thuật viên lắp.',
+      draft.readyForReturn
+        ? 'Đã duyệt thiết bị thay thế. Khách được báo để hẹn ngày lắp.'
+        : 'Đã duyệt thiết bị thay thế. Thiết bị về công ty thì bấm "Đã về, sẵn sàng trả".',
     )
   }
   const text = (key: 'manufacturer' | 'model' | 'serialNumber', label: string, max: number) => (
@@ -371,6 +375,13 @@ function ReplacementDialog({
           </p>
         )}
       </div>
+      <div className="sm:col-span-2">
+        <Checkbox
+          label="Thiết bị thay đã về công ty, sẵn sàng lắp"
+          checked={draft.readyForReturn ?? true}
+          onChange={(e) => set({ readyForReturn: e.target.checked })}
+        />
+      </div>
     </FormDialog>
   )
 }
@@ -380,14 +391,31 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
   const diagnosis = useDiagnosisQuery(request.requestId)
   const propose = useChargeableReplacementMutation(request.requestId)
   const giveBack = useUnrepairedReturnMutation(request.requestId)
+  const ready = useMarkReadyForReturnMutation()
   const manager = role === 'manager'
   const factsOf = (r: PickupReceiptView, item: PickupItemView) => {
-    const resolution = pickupResolution(request.history, r, item)
-    const entitled = replacementEntitled(
-      item.coverage,
-      diagnosis.data?.find((d) => d.itemId === item.serviceItemId),
-    )
+    const history = pickupResolution(request.history, r, item)
+    const resolution = {
+      ...history,
+      returnAuthorized: Boolean(item.unrepairedReturnAuthorizedAt) || history.returnAuthorized,
+    }
+    // Máy chủ 45e0452 tự đánh giá quyền đổi mới miễn phí; máy chủ cũ không có ô này thì đoán theo phạm vi miễn phí như trước
+    const entitled =
+      'replacementEligibilityResult' in item
+        ? item.replacementEligibilityResult === 'ELIGIBLE'
+        : replacementEntitled(
+            item.coverage,
+            diagnosis.data?.find((d) => d.itemId === item.serviceItemId),
+          )
     return { resolution, entitled, actions: failedPickupActions(r, item, resolution, entitled, request.items) }
+  }
+  const markReady = async (item: PickupItemView) => {
+    try {
+      await ready.mutateAsync(item.pickupItemId)
+      toast.success('Đã ghi thiết bị về công ty. Khách được báo để hẹn ngày trả.')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
   }
   const receipts = request.equipmentPickups ?? []
   if (receipts.length === 0) return null
@@ -414,12 +442,23 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
           itemActions={(r, item) => {
             const { resolution, entitled, actions } = factsOf(r, item)
             const covered = entitled && canApproveReplacement(r, item)
+            const returnState = returnStateText(item)
+            const canReady = canMarkReadyForReturn(r, item)
             return (
               <>
-                {manager && (canRecordOutcome(r, item) || covered || Object.values(actions).some(Boolean)) && (
-                  <div className="flex flex-wrap gap-3 pt-2">
-                    {canRecordOutcome(r, item) && (
-                      <>
+                {returnState && <p className="text-body text-fg-2">{returnState}</p>}
+                {item.unrepairedReturnReason && (
+                  <p className="text-meta text-fg-2">Lý do trả nguyên trạng: {item.unrepairedReturnReason}</p>
+                )}
+                {item.replacement && item.replacementFunding && (
+                  <p className="text-meta text-fg-2">
+                    {item.replacementFunding === 'WARRANTY' ? 'Đổi mới miễn phí theo bảo hành' : 'Thay có tính tiền'}
+                  </p>
+                )}
+                {manager &&
+                  (canRecordNotRepaired(r, item) || canReady || covered || Object.values(actions).some(Boolean)) && (
+                    <div className="flex flex-wrap gap-3 pt-2">
+                      {canRecordOutcome(r, item) && (
                         <Button
                           icon="check"
                           size="sm"
@@ -428,6 +467,8 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                         >
                           Đã sửa xong
                         </Button>
+                      )}
+                      {canRecordNotRepaired(r, item) && (
                         <Button
                           icon="report"
                           size="sm"
@@ -436,43 +477,50 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                         >
                           Không sửa được
                         </Button>
-                      </>
-                    )}
-                    {(covered || actions.purchasedReplacement) && (
-                      <Button
-                        icon="published_with_changes"
-                        size="sm"
-                        variant="info"
-                        onClick={() => setDialog({ kind: covered ? 'replacement' : 'purchased', receipt: r, item })}
-                      >
-                        Duyệt thiết bị thay thế
-                      </Button>
-                    )}
-                    {actions.propose && (
-                      <Button
-                        icon="request_quote"
-                        size="sm"
-                        variant="primary"
-                        onClick={() => setDialog({ kind: 'propose', receipt: r, item })}
-                      >
-                        Đề xuất thay có tính tiền
-                      </Button>
-                    )}
-                    {actions.returnUnrepaired && (
-                      <Button
-                        icon="undo"
-                        size="sm"
-                        variant="warn"
-                        onClick={() => setDialog({ kind: 'return', receipt: r, item })}
-                      >
-                        Cho trả lại nguyên trạng
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {item.status === 'UNDER_REPAIR' && resolution.returnAuthorized && (
-                  <Notice tone="info">Đã cho trả lại nguyên trạng. Xếp buổi sửa để kỹ thuật viên trả thiết bị.</Notice>
-                )}
+                      )}
+                      {canReady && (
+                        <Button
+                          icon="inventory"
+                          size="sm"
+                          variant="info"
+                          disabled={ready.isPending}
+                          onClick={() => void markReady(item)}
+                        >
+                          Đã về, sẵn sàng trả
+                        </Button>
+                      )}
+                      {(covered || actions.purchasedReplacement) && (
+                        <Button
+                          icon="published_with_changes"
+                          size="sm"
+                          variant="info"
+                          onClick={() => setDialog({ kind: covered ? 'replacement' : 'purchased', receipt: r, item })}
+                        >
+                          {covered ? 'Duyệt đổi mới miễn phí' : 'Duyệt thiết bị thay (khách đã trả)'}
+                        </Button>
+                      )}
+                      {actions.propose && (
+                        <Button
+                          icon="request_quote"
+                          size="sm"
+                          variant="primary"
+                          onClick={() => setDialog({ kind: 'propose', receipt: r, item })}
+                        >
+                          Đề xuất thay có tính tiền
+                        </Button>
+                      )}
+                      {actions.returnUnrepaired && (
+                        <Button
+                          icon="undo"
+                          size="sm"
+                          variant="warn"
+                          onClick={() => setDialog({ kind: 'return', receipt: r, item })}
+                        >
+                          Cho trả lại nguyên trạng
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 {item.status === 'UNDER_REPAIR' &&
                   resolution.replacementItemId &&
                   !resolution.returnAuthorized &&
@@ -490,11 +538,11 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                 {/* Quy trình hoàn tiền cũ đã bỏ (backend 41c6517): chỉ còn đọc lại kết quả đã ghi */}
                 {resolution.financial && resolution.financial !== 'UNRESOLVED' && (
                   <p className="text-body text-fg-2">
-                    Ghi nhận cũ:{' '}
+                    Ghi nhận tài chính cũ:{' '}
                     {resolution.financial === 'REVIEW'
-                      ? 'chuyển xét tài chính'
+                      ? 'cần xem xét tài chính'
                       : resolution.financial === 'REFUND_DUE'
-                        ? 'đã lập khoản hoàn cho khách'
+                        ? 'có khoản phải hoàn'
                         : 'không phải hoàn'}
                   </p>
                 )}
@@ -525,7 +573,7 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
       <ReasonDialog
         open={dialog?.kind === 'return'}
         title="Cho trả lại nguyên trạng?"
-        description="Dùng khi khách không đồng ý thay. Thiết bị về công trình mà chưa sửa được; đề xuất thay đang chờ khách cũng đóng."
+        description="Dùng khi khách không đồng ý thay. Thiết bị được ghi sẵn sàng trả và khách hẹn ngày nhận lại; đề xuất thay đang chờ khách cũng đóng."
         submitLabel="Cho trả lại"
         icon="undo"
         variant="warn"

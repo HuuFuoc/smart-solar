@@ -27,14 +27,8 @@ export type SurveyConclusionView = {
   safetyRequirements: string | null
   feasibilityReasons: string | null
   source: string | null
+  /** Tiêu chí PCCC (từ 12/12/2026); biên bản cũ thì null */
   fireSafetySuitability?: string | null
-  /** Giấy tờ pháp lý theo khảo sát; null là biên bản chưa đánh giá */
-  permits?: string[] | null
-  /** Kết luận không lắp được / không phù hợp */
-  blocks?: boolean
-  hasConditions?: boolean
-  conditionsConfirmed?: boolean
-  conditionsConfirmedVersion?: number | null
 }
 
 /** Số ước tính lúc đánh giá sơ bộ, chỉ để đối chiếu với số đo thật */

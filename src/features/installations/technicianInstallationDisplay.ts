@@ -1,4 +1,4 @@
-import { START_BLOCKED_REASONS, START_CONFIRMABLE_REASONS, TECHNICIAN_ASSIGNMENT_STATUSES } from '@/common/installation'
+import { START_BLOCKED_REASONS, TECHNICIAN_ASSIGNMENT_STATUSES } from '@/common/installation'
 import type { Tone } from '@/components/common/ui/badge'
 import type { TrackerNext, TrackerStep } from '@/components/common/ui/progress-tracker'
 import { missingAssetTypes } from '@/features/installations/assetForm'
@@ -124,24 +124,15 @@ export function installationTracker(v: View, now: number): { steps: TrackerStep[
     }
   }
   if (v.status === 'SCHEDULED') {
-    // Từ 41c6517 backend chặn bắt đầu tới khi kỹ thuật viên xác nhận an toàn: lý do đó là việc của chính kỹ thuật viên
-    if (v.canStart || START_CONFIRMABLE_REASONS.includes(v.startBlockedReason ?? ''))
+    if (v.canStart)
       return {
         steps,
-        next:
-          v.startBlockedReason === 'INSTALLATION_SITE_ISSUE_REPORTED'
-            ? {
-                tone: 'warn',
-                title: 'Đánh giá lại công trình',
-                body: 'Bạn đã báo công trình chưa an toàn hoặc khác khảo sát. Xử lý xong thì ghi cách đã xử lý và bắt đầu.',
-                action: { label: 'Đánh giá lại', icon: 'play_arrow', target: 'installation-start' },
-              }
-            : {
-                tone: 'danger',
-                title: 'Xác nhận an toàn và bắt đầu lắp đặt',
-                body: 'Tới công trình, kiểm tra an toàn và đối chiếu khảo sát rồi bắt đầu.',
-                action: { label: 'Bắt đầu', icon: 'play_arrow', target: 'installation-start' },
-              },
+        next: {
+          tone: 'danger',
+          title: 'Bắt đầu lắp đặt',
+          body: 'Tới công trình thì bấm "Bắt đầu lắp đặt".',
+          action: { label: 'Bắt đầu', icon: 'play_arrow', target: 'installation-start' },
+        },
       }
     const reason = startBlockedText(v.startBlockedReason)
     if (v.startBlockedReason === 'INSTALLATION_SCHEDULE_EXPIRED')

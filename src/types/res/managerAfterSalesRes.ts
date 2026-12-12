@@ -36,9 +36,8 @@ export type SalesAssigneeView = {
 }
 
 /**
- * GET /api/manager/after-sales/unapplied-money (backend 41c6517, UnappliedMoneyView): sổ chỉ đọc tiền đã nhận nhưng không áp vào khoản
- * nào (trả trùng, sai số tiền, trả sau hạn). Không có trạng thái, không duyệt, không hoàn tiền: mọi thoả thuận với khách làm ngoài hệ
- * thống. `reason` là câu gốc tiếng Anh của backend
+ * GET /api/manager/after-sales/unapplied-money (backend 8f70cb2, UnappliedMoneyView): tiền đã nhận nhưng không áp vào khoản nào
+ * (trả trùng, sai số tiền, trả sau hạn). Chỉ đọc, không có trạng thái hay bước xử lý (backend 45e0452); `reason` là câu gốc của backend
  */
 export type UnappliedMoneyView = {
   recordId: string

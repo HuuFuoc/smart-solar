@@ -170,14 +170,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_ASSIGNMENT_NOT_ACCEPTED: 'Nhận việc trước rồi mới thi công được.',
   INSTALLATION_TOO_EARLY_TO_START: 'Chưa tới ngày thi công nên chưa bắt đầu được.',
   INSTALLATION_SCHEDULE_EXPIRED: 'Đã hết khung giờ thi công. Báo quản lý xếp lại lịch trước khi bắt đầu.',
-  INSTALLATION_CHECKLIST_INCOMPLETE: 'Còn giấy tờ pháp lý khảo sát yêu cầu mà quản lý chưa ghi nhận.',
-  INSTALLATION_SURVEY_NOT_VALID:
-    'Biên bản khảo sát không còn cho phép lắp đặt (không lắp được, không phù hợp hoặc thiếu đánh giá). Cần bổ sung biên bản trước.',
-  INSTALLATION_SURVEY_CONDITIONS_NOT_CONFIRMED:
-    'Điều kiện trong biên bản khảo sát chưa được kỹ thuật viên khảo sát xác nhận là đã đáp ứng.',
-  INSTALLATION_SITE_ISSUE_REPORTED:
-    'Đã báo công trình chưa an toàn hoặc khác khảo sát. Đánh giá lại và ghi cách đã xử lý trước khi bắt đầu.',
-  INSTALLATION_SITE_SAFETY_NOT_CONFIRMED: 'Xác nhận công trình an toàn và khớp khảo sát trước khi bắt đầu.',
+  INSTALLATION_CHECKLIST_INCOMPLETE: 'Quản lý chưa hoàn tất các hạng mục bắt buộc trước thi công.',
   INSTALLATION_EVIDENCE_REQUIRED: 'Cần ít nhất một ảnh thi công của lượt này trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_ASSETS_REQUIRED: 'Ghi tấm pin và inverter đã lắp trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_DUPLICATE_SERIAL:
@@ -209,14 +202,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_MATERIAL_UNCHANGED: 'Số lượng không đổi so với lúc ghi.',
   INSTALLATION_MATERIAL_NOT_FOUND: 'Bản ghi vật tư này không còn (có thể đã bỏ). Đã tải lại.',
   RAG_DOCUMENT_AUDIENCE_UNCHANGED: 'Tài liệu đã ở đúng đối tượng này.',
-  INSTALLATION_PREREQUISITE_MANDATORY: 'Biên bản khảo sát yêu cầu giấy tờ này nên không bỏ bắt buộc được.',
-  INSTALLATION_PREREQUISITE_EXEMPTION_NOT_AUTHORIZED:
-    'Chưa có quy định miễn đã duyệt cho giấy tờ này. Ghi nhận Đã đạt khi có giấy tờ hợp lệ.',
-  INSTALLATION_EXEMPTION_EVIDENCE_REQUIRED: 'Cần đính kèm tài liệu căn cứ khi miễn giấy tờ bắt buộc.',
+  INSTALLATION_PREREQUISITE_MANDATORY: 'Hạng mục bắt buộc trước thi công không thể bỏ qua.',
+  INSTALLATION_PREREQUISITE_EXEMPTION_NOT_AUTHORIZED: 'Chưa có quy định cho phép miễn hạng mục bắt buộc này.',
+  INSTALLATION_EXEMPTION_EVIDENCE_REQUIRED: 'Cần đính kèm tài liệu chứng minh khi miễn hạng mục bắt buộc.',
   // Lắp đặt: quản lý
   INSTALLATION_CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   INSTALLATION_CONTRACT_NOT_PAID:
-    'Hợp đồng chưa sẵn sàng thi công: cần đủ chữ ký của khách và quản lý và đã nhận 30% (hợp đồng cũ cần đã thanh toán đủ).',
+    'Hợp đồng chưa sẵn sàng thi công: hợp đồng trả 30/70 cần đủ chữ ký của khách và quản lý và đã nhận 30%; hợp đồng cũ cần đã thanh toán đủ.',
+  INSTALLATION_SURVEY_NOT_VALID:
+    'Biên bản khảo sát chưa kết luận lắp được (kết cấu mái, PCCC hoặc điện không phù hợp, hoặc là kết luận có điều kiện của biên bản cũ).',
   INSTALLATION_PROJECT_EXISTS: 'Hợp đồng này đã có dự án thi công. Danh sách đã được tải lại.',
   INSTALLATION_CHECKLIST_ITEM_NOT_FOUND: 'Không tìm thấy hạng mục này trong checklist. Tải lại trang.',
   INSTALLATION_INVALID_SCHEDULE:
@@ -306,8 +300,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   ONSITE_SURVEY_NOT_COMPLETED: 'Biên bản chưa hoàn thành nên chưa bổ sung được. Sửa thẳng trên biên bản rồi lưu.',
   ONSITE_SURVEY_NOT_STARTED: 'Bấm Bắt đầu khảo sát tại công trình trước khi hoàn thành.',
   ONSITE_SURVEY_INCOMPLETE: 'Còn thiếu số đo hoặc đánh giá bắt buộc. Điền các ô được đánh dấu rồi hoàn thành lại.',
-  CONTRACT_SURVEY_CONDITIONS_NOT_CONFIRMED:
-    'Biên bản khảo sát có điều kiện chưa được xác nhận cho bản hiện tại. Xác nhận điều kiện đã đáp ứng rồi hoàn tất lại.',
   ONSITE_SURVEY_STALE_REVISION: 'Biên bản vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi thử lại.',
   ONSITE_SURVEY_BOM_VALIDATION_FAILED:
     'Bảng vật tư có sản phẩm không còn bán, sai loại hoặc số lượng chưa đúng. Sửa các dòng được đánh dấu rồi thử lại.',
@@ -328,6 +320,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_SERIAL_MISMATCH: 'Serial không khớp. Thiết bị chưa được nhận lắp lại.',
   AFTER_SALES_PICKUP_ACKNOWLEDGEMENT_REQUIRED:
     'Khách chưa xác nhận phiếu nhận thiết bị của buổi này. Nhờ khách xác nhận, hoặc rút phiếu nếu không mang đi nữa.',
+  AFTER_SALES_RETURN_NOT_READY: 'Thiết bị chưa về Smart Solar hoặc chưa sẵn sàng trả lại. Thông tin đã được tải lại.',
+  AFTER_SALES_RETURN_ALREADY_BOOKED: 'Thiết bị này đã có lịch hẹn trả. Thông tin đã được tải lại.',
+  AFTER_SALES_RETURN_NOT_BOOKED: 'Khách chưa hẹn ngày nhận lại thiết bị này nên chưa xếp buổi trả được.',
+  AFTER_SALES_RETURN_RECEIPT_REQUIRED:
+    'Thiết bị trả lại khi chưa sửa được cần khách xác nhận đã nhận lại, không phải nghiệm thu sửa chữa.',
+  WARRANTY_REPLACEMENT_NOT_ELIGIBLE:
+    'Thiết bị không đủ điều kiện đổi mới miễn phí theo điều khoản bảo hành. Thông tin đánh giá đã được tải lại.',
   AFTER_SALES_REPLACEMENT_FUNDING_UNRESOLVED:
     'Hạng mục này không thuộc bảo hành nên chưa duyệt thiết bị thay thế được (chưa có quy định ai trả).',
   AFTER_SALES_LOT_IDENTIFICATION_INVALID: 'Chọn một lô đang dùng, chưa có serial, của công trình này.',

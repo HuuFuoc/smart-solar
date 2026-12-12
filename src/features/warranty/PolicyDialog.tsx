@@ -11,6 +11,7 @@ import {
   POLICY_LIMITS,
   emptyPolicyDraft,
   faultApplies,
+  offersReplacement,
   policyBody,
   policyDraftFrom,
   policyErrors,
@@ -26,7 +27,14 @@ import { errorMessage } from '@/services/api/errors'
 import type { WarrantyPolicyView } from '@/types/res/warrantyRes'
 
 type Treatment = PolicyFaultDraft['treatment'] | ''
-type TextKey = 'providerName' | 'conditions' | 'exclusions' | 'requiredEvidence' | 'sourceReference'
+type TextKey =
+  | 'providerName'
+  | 'conditions'
+  | 'exclusions'
+  | 'requiredEvidence'
+  | 'sourceReference'
+  | 'replacementConditions'
+  | 'replacementExclusions'
 
 /**
  * Soạn bản nháp chính sách: tạo mới, sửa bản nháp (`editing`), hoặc tạo bản tiếp theo từ một bản có sẵn (`copyFrom`). Không điền sẵn
@@ -79,12 +87,22 @@ export function PolicyDialog({
     (f) => !key || normalizeSearch(`${f.name} ${f.code}`).includes(key),
   )
   const countOf = (treatment: Treatment) => draft.faults.filter((f) => f.treatment === treatment).length
+  const replace = offersReplacement(draft)
 
   function setTreatment(row: { code: string; name: string; active: boolean }, treatment: Treatment) {
     const rest = form.faults.filter((f) => f.code !== row.code)
+    const old = form.faults.find((f) => f.code === row.code)
+    // Lỗi loại trừ không được đổi mới: bỏ đánh dấu khi chuyển sang loại trừ
+    const replacementEligible = treatment === 'COVERED' && Boolean(old?.replacementEligible)
     set({
-      faults: treatment ? [...rest, { code: row.code, name: row.name, active: row.active, treatment }] : rest,
+      faults: treatment
+        ? [...rest, { code: row.code, name: row.name, active: row.active, treatment, replacementEligible }]
+        : rest,
     })
+  }
+
+  function setReplaceable(code: string, replacementEligible: boolean) {
+    set({ faults: form.faults.map((f) => (f.code === code ? { ...f, replacementEligible } : f)) })
   }
 
   async function submit() {
@@ -237,9 +255,38 @@ export function PolicyDialog({
               ))}
             </div>
             <p className={errors.remedyScope ? 'mt-2 text-meta text-danger' : 'mt-2 text-meta text-fg-3'}>
-              {errors.remedyScope ?? 'Phần không chọn thì khách trả tiền khi sửa.'}
+              {errors.remedyScope ??
+                (manufacturer
+                  ? 'Phần không chọn thì khách trả tiền khi sửa. Chọn "Thay thiết bị" là hãng đổi mới miễn phí trong một thời hạn riêng.'
+                  : 'Phần không chọn thì khách trả tiền khi sửa.')}
             </p>
           </fieldset>
+          {replace && (
+            <section aria-label="Đổi mới miễn phí" className="space-y-4 rounded-container border border-line p-3">
+              <h3 className="text-body font-medium text-fg">Đổi mới miễn phí</h3>
+              <Field
+                label="Thời hạn đổi mới"
+                required
+                htmlFor="policy-replacement-months"
+                error={errors.replacementDurationMonths}
+                hint="Tính từ ngày bắt đầu bảo hành của thiết bị gốc. Đánh dấu lỗi được đổi mới ở danh sách mã lỗi."
+              >
+                <WithUnit unit="tháng">
+                  <Input
+                    id="policy-replacement-months"
+                    inputMode="numeric"
+                    className="tnum w-32"
+                    value={draft.replacementDurationMonths}
+                    aria-required
+                    aria-invalid={errors.replacementDurationMonths ? true : undefined}
+                    onChange={(e) => set({ replacementDurationMonths: e.target.value })}
+                  />
+                </WithUnit>
+              </Field>
+              {text('replacementConditions', 'Điều kiện đổi mới')}
+              {text('replacementExclusions', 'Trường hợp không đổi mới')}
+            </section>
+          )}
           {text('conditions', 'Điều kiện áp dụng', 'Có ghi thì quản lý phải xác nhận cho từng lần sửa.')}
           {text('exclusions', 'Trường hợp loại trừ')}
           {text('requiredEvidence', 'Bằng chứng cần có')}
@@ -296,17 +343,26 @@ export function PolicyDialog({
                         {f.name} <span className="text-meta break-all text-fg-3">{f.code}</span>
                         {!f.active && <span className="block text-meta text-danger">Không còn áp dụng được</span>}
                       </span>
-                      <Select
-                        size="sm"
-                        className="w-40"
-                        aria-label={`Xử lý ${f.name}`}
-                        value={draft.faults.find((x) => x.code === f.code)?.treatment ?? ''}
-                        onChange={(e) => setTreatment(f, e.target.value as Treatment)}
-                      >
-                        <option value="">Không ghi</option>
-                        <option value="COVERED">Được bảo hành</option>
-                        <option value="EXCLUDED">Loại trừ</option>
-                      </Select>
+                      <span className="flex flex-wrap items-center gap-3">
+                        {replace && draft.faults.find((x) => x.code === f.code)?.treatment === 'COVERED' && (
+                          <Checkbox
+                            label="Được đổi mới"
+                            checked={Boolean(draft.faults.find((x) => x.code === f.code)?.replacementEligible)}
+                            onChange={(e) => setReplaceable(f.code, e.target.checked)}
+                          />
+                        )}
+                        <Select
+                          size="sm"
+                          className="w-40"
+                          aria-label={`Xử lý ${f.name}`}
+                          value={draft.faults.find((x) => x.code === f.code)?.treatment ?? ''}
+                          onChange={(e) => setTreatment(f, e.target.value as Treatment)}
+                        >
+                          <option value="">Không ghi</option>
+                          <option value="COVERED">Được bảo hành</option>
+                          <option value="EXCLUDED">Loại trừ</option>
+                        </Select>
+                      </span>
                     </li>
                   ))}
                   {rows.length === 0 && <li className="px-3 py-2 text-body text-fg-2">Không có mã nào khớp.</li>}

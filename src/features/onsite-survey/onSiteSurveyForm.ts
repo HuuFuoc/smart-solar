@@ -1,4 +1,4 @@
-import { ONSITE_SURVEY_LIMITS as LIMITS } from '@/common/onsiteSurvey'
+import { ONSITE_SURVEY_LIMITS as LIMITS, deriveFeasibility } from '@/common/onsiteSurvey'
 import type { OnSiteSurveyRequest } from '@/types/req/technicianOnSiteSurveyReq'
 import type { OnSiteSurveyView } from '@/types/res/technicianOnSiteSurveyRes'
 import {
@@ -28,10 +28,7 @@ export type OnSiteSurveyForm = {
   structuralSuitability: string
   structuralAssessmentNotes: string
   electricalSuitability: string
-  /** Đánh giá PCCC của kỹ thuật viên (backend 41c6517) */
   fireSafetySuitability: string
-  /** Giấy tờ pháp lý công trình cần: [] là không cần giấy tờ nào, null là chưa đánh giá */
-  requiredPermits: string[] | null
   safetyRequirements: string
   feasibilityReasons: string
   electricalCabinetNotes: string
@@ -97,7 +94,6 @@ export function formFromView(view: OnSiteSurveyView | null | undefined): OnSiteS
     structuralAssessmentNotes: text(d?.structuralAssessmentNotes),
     electricalSuitability: text(d?.electricalSuitability),
     fireSafetySuitability: text(d?.fireSafetySuitability),
-    requiredPermits: d?.requiredPermits ? [...d.requiredPermits].sort() : (d?.requiredPermits ?? null),
     safetyRequirements: text(d?.safetyRequirements),
     feasibilityReasons: text(d?.feasibilityReasons),
     electricalCabinetNotes: text(d?.electricalCabinetNotes),
@@ -140,12 +136,12 @@ export function toRequest(form: OnSiteSurveyForm, revision: number | null): OnSi
     tiltDegree: numberOrNull(form.tiltDegree),
     azimuthDegree: numberOrNull(form.azimuthDegree),
     roofCondition: textOrNull(form.roofCondition),
-    installationFeasibility: textOrNull(form.installationFeasibility),
+    // Kết luận do backend suy ra từ ba tiêu chí, không gửi
+    installationFeasibility: null,
     structuralSuitability: textOrNull(form.structuralSuitability),
     structuralAssessmentNotes: textOrNull(form.structuralAssessmentNotes),
     electricalSuitability: textOrNull(form.electricalSuitability),
     fireSafetySuitability: textOrNull(form.fireSafetySuitability),
-    requiredPermits: form.requiredPermits === null ? null : [...form.requiredPermits].sort(),
     safetyRequirements: textOrNull(form.safetyRequirements),
     feasibilityReasons: textOrNull(form.feasibilityReasons),
     electricalCabinetNotes: textOrNull(form.electricalCabinetNotes),
@@ -212,14 +208,6 @@ export function validateOnSiteSurvey(
       errors[obstacleErrorKey(i, 'areaM2')] = `Từ 0 đến ${LIMITS.maxObstacleAreaM2.toLocaleString('vi-VN')} m².`
   })
 
-  // Backend 41c6517: đánh giá không phù hợp hoặc phù hợp có điều kiện thì không kết luận "Lắp được"
-  const assessments = [form.structuralSuitability, form.electricalSuitability, form.fireSafetySuitability]
-  if (form.installationFeasibility === 'FEASIBLE' && assessments.includes('NOT_SUITABLE'))
-    errors.installationFeasibility = 'Kết cấu, điện hoặc PCCC không phù hợp thì không kết luận "Lắp được".'
-  else if (form.installationFeasibility === 'FEASIBLE' && assessments.includes('SUITABLE_WITH_CONDITIONS'))
-    errors.installationFeasibility =
-      'Có đánh giá phù hợp có điều kiện: kết luận "Lắp được, có điều kiện" và ghi điều kiện ở ô lý do.'
-
   if (forCompletion) {
     const required: [keyof OnSiteSurveyForm, string][] = [
       ['roofType', 'Ghi loại mái.'],
@@ -230,23 +218,23 @@ export function validateOnSiteSurvey(
       ['tiltDegree', 'Nhập độ dốc mái.'],
       ['azimuthDegree', 'Nhập hướng mái.'],
       ['roofCondition', 'Chọn tình trạng mái.'],
-      ['installationFeasibility', 'Chọn khả năng lắp đặt.'],
-      ['electricalCabinetNotes', 'Ghi vị trí và tình trạng tủ điện.'],
       ['structuralSuitability', 'Chọn đánh giá kết cấu mái.'],
-      ['electricalSuitability', 'Chọn đánh giá hệ thống điện.'],
       ['fireSafetySuitability', 'Chọn đánh giá an toàn PCCC.'],
-      ['safetyRequirements', 'Ghi điều kiện an toàn thi công ghi nhận tại công trình.'],
-      ['proposedInverterLocation', 'Ghi vị trí đặt inverter.'],
+      ['electricalSuitability', 'Chọn đánh giá hệ thống điện.'],
+      ['electricalCabinetNotes', 'Ghi vị trí và tình trạng tủ điện.'],
     ]
-    if (['NOT_FEASIBLE', 'FEASIBLE_WITH_CONDITIONS'].includes(form.installationFeasibility))
-      required.push(['feasibilityReasons', 'Ghi yêu cầu nào chưa đạt và việc cần làm.'])
+    if (formFeasibility(form) === 'NOT_FEASIBLE')
+      required.push(['feasibilityReasons', 'Ghi tiêu chí nào không đạt và lý do.'])
     for (const [field, message] of required) {
       if (!errors[field] && String(form[field]).trim() === '') errors[field] = message
     }
-    if (form.requiredPermits === null)
-      errors.requiredPermits = 'Chọn giấy tờ pháp lý công trình cần, hoặc chọn không cần giấy tờ nào.'
   }
   return errors
+}
+
+/** Kết luận theo ba tiêu chí đang chọn trên form (giống backend) */
+export function formFeasibility(form: OnSiteSurveyForm) {
+  return deriveFeasibility([form.structuralSuitability, form.fireSafetySuitability, form.electricalSuitability])
 }
 
 /** Lỗi theo ô từ backend (VALIDATION_FAILED / ONSITE_SURVEY_INCOMPLETE): dùng câu tiếng Việt của FE cho đúng ô đó */

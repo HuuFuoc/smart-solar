@@ -2,7 +2,6 @@ import { Badge } from '@/components/common/ui/badge'
 import {
   feasibilityLabel,
   feasibilityTone,
-  requiredPermitsText,
   roofConditionLabel,
   suitabilityLabel,
 } from '@/features/onsite-survey/onSiteSurveyDisplay'
@@ -40,18 +39,11 @@ export function SurveyConclusion({ survey: s }: { survey: SurveyConclusionView |
             k: 'Kết cấu mái',
             v: s.structuralSuitability ? suitabilityLabel(s.structuralSuitability) : 'Chưa đánh giá',
           },
+          ...(s.fireSafetySuitability ? [{ k: 'An toàn PCCC', v: suitabilityLabel(s.fireSafetySuitability) }] : []),
           {
             k: 'Hệ thống điện',
             v: s.electricalSuitability ? suitabilityLabel(s.electricalSuitability) : 'Chưa đánh giá',
           },
-          {
-            k: 'An toàn PCCC',
-            v: s.fireSafetySuitability ? suitabilityLabel(s.fireSafetySuitability) : 'Chưa đánh giá',
-          },
-          { k: 'Giấy tờ pháp lý', v: requiredPermitsText(s.permits) },
-          ...(s.hasConditions
-            ? [{ k: 'Điều kiện', v: s.conditionsConfirmed ? 'Đã xác nhận đáp ứng' : 'Chưa xác nhận' }]
-            : []),
           { k: 'Mái', v: [s.roofType, s.roofMaterial].filter(Boolean).join(', ') || '—' },
           { k: 'Tình trạng mái', v: roofConditionLabel(s.roofCondition) },
           { k: 'Diện tích lắp được', v: num(s.usableAreaM2, 'm²') },
