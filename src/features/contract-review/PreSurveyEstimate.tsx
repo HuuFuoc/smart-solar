@@ -1,7 +1,7 @@
 import { Panel, PanelHeader } from '@/components/common/ui/panel'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { directionLabel } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatKwh, mountingLabel } from '@/features/pre-surveys/simulationDisplay'
+import { ESTIMATE_ONLY_NOTE, formatKwh, mountingLabel } from '@/features/pre-surveys/simulationDisplay'
 import { usePreSurveyEstimateQuery } from '@/hooks/useContractSigning'
 import type { PreSurveyEstimateView } from '@/types/res/contractSigningRes'
 
@@ -17,11 +17,16 @@ export function PreSurveyEstimateFacts({ estimate: e }: { estimate: PreSurveyEst
           { k: 'Số tấm ước tính', v: `${e.estimatedPanelCount} tấm` },
           { k: 'Công suất ước tính', v: `${e.estimatedCapacityKwp.toLocaleString('vi-VN')} kWp` },
           {
-            k: 'Sản lượng ước tính',
+            k: 'Ước lượng điện có thể thu được',
             v:
-              e.estimatedAnnualEnergyKwh === null
-                ? 'Chưa tính được'
-                : `${formatKwh(e.estimatedAnnualEnergyKwh)} kWh/năm`,
+              e.estimatedAnnualEnergyKwh === null ? (
+                'Chưa tính được'
+              ) : (
+                <>
+                  {formatKwh(e.estimatedAnnualEnergyKwh)} kWh/năm
+                  <span className="block text-meta text-fg-2">{ESTIMATE_ONLY_NOTE}</span>
+                </>
+              ),
           },
           {
             k: 'Độ dốc, hướng tấm pin',

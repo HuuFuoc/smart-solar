@@ -20,6 +20,7 @@ import {
   estimateBasisLabel,
   isRegionalBasis,
   regionalCoverageText,
+  ESTIMATE_ONLY_NOTE,
   formatKwh,
   formatM2,
   formatMm,
@@ -179,12 +180,10 @@ export function SimulationStats({
       <Stat label="Số tấm" value={panelCount} unit="tấm" />
       <Stat label="Công suất lắp đặt" value={formatOne(capacityKwp)} unit="kWp" />
       <Stat
-        label="Sản lượng năm"
+        label="Ước lượng điện có thể thu được"
         value={hasEnergy ? formatKwh(annualEnergyKwh) : '—'}
         unit={hasEnergy ? 'kWh' : undefined}
-        note={
-          hasEnergy ? (afterShading ? 'Năm điển hình, đã trừ bóng che' : 'Ước tính năm điển hình') : 'Chưa có dữ liệu'
-        }
+        note={hasEnergy ? (afterShading ? 'Chỉ là ước lượng, đã trừ bóng che' : ESTIMATE_ONLY_NOTE) : 'Chưa có dữ liệu'}
       />
       <Stat
         label="Sản lượng riêng"

@@ -8,7 +8,14 @@ import {
   formatAddress,
   surfaceTypeLabel,
 } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatKwh, formatM2, formatOne, formatTwo, mountingLabel } from '@/features/pre-surveys/simulationDisplay'
+import {
+  ESTIMATE_ONLY_NOTE,
+  formatKwh,
+  formatM2,
+  formatOne,
+  formatTwo,
+  mountingLabel,
+} from '@/features/pre-surveys/simulationDisplay'
 import type { CreateCustomerProfileRequest, CreatePropertySiteRequest } from '@/types/req/customersReq'
 import type { PreSurveySurfaceView } from '@/types/res/preSurveySurfaceRes'
 import type { SelectedSimulation } from '@/types/res/simulationsRes'
@@ -183,13 +190,21 @@ function SimulationReview({
     )
   }
 
-  const annualEnergy = run.annualEnergyKwh == null ? 'Chưa có dữ liệu' : `${formatKwh(run.annualEnergyKwh)} kWh`
+  const annualEnergy =
+    run.annualEnergyKwh == null ? (
+      'Chưa có dữ liệu'
+    ) : (
+      <>
+        {formatKwh(run.annualEnergyKwh)} kWh
+        <span className="block text-meta text-fg-2">{ESTIMATE_ONLY_NOTE}</span>
+      </>
+    )
   const items: KV[] = [
     { k: 'Tấm pin', v: run.productName },
     { k: 'Kiểu lắp', v: mountingLabel(run.mountingType) },
     { k: 'Số tấm', v: `${run.panelCount} tấm` },
     { k: 'Công suất', v: `${formatOne(run.installedCapacityKwp)} kWp` },
-    { k: 'Sản lượng năm', v: annualEnergy },
+    { k: 'Ước lượng điện có thể thu được', v: annualEnergy },
   ]
 
   return (
