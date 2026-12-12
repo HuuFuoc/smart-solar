@@ -208,6 +208,9 @@ const exactlyOneDecimal = new Intl.NumberFormat('vi-VN', { minimumFractionDigits
 
 type MaybeNumber = number | null | undefined
 
+/** Dòng nhỏ dưới số điện ước lượng */
+export const ESTIMATE_ONLY_NOTE = 'Chỉ là ước lượng, không phải số đo thực tế'
+
 /** Số kWh, làm tròn tới số nguyên */
 export function formatKwh(value: MaybeNumber) {
   return value == null ? '—' : wholeNumber.format(value)
