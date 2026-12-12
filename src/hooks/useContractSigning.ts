@@ -6,12 +6,10 @@ import type { ApiError } from '@/services/api/errors'
 import * as service from '@/services/contractSigningService'
 import type { SigningViewer } from '@/services/contractSigningService'
 import type { SignContractRequest, SigningResetAnswerRequest } from '@/types/req/customerContractSigningReq'
-import type { ReadinessDecisionRequest } from '@/types/req/managerTechnicalReq'
 import type { SigningRejectRequest } from '@/types/req/staffContractSigningReq'
 import type {
   ContractTechnicalReviewView,
   FinalDocumentView,
-  InstallationReadinessView,
   PreSurveyEstimateView,
   SigningPackageView,
   TechnicalReviewSummaryView,
@@ -35,7 +33,6 @@ export const contractSigningKeys = {
     viewer === 'customer'
       ? ([...customerContractKeys.all, 'warranty-schedule', contractId] as const)
       : ([...contractSigningKeys.all, 'warranty-schedule', contractId] as const),
-  readiness: (projectId: string) => [...contractSigningKeys.all, 'readiness', projectId] as const,
   estimate: (appointmentId: string) => ['pre-survey-estimate', appointmentId] as const,
 }
 
@@ -180,20 +177,3 @@ export const useWithdrawSignatureMutation = (contractId: string) =>
 
 export const useAnswerResetMutation = (contractId: string) =>
   useSigningMutation('customer', (body: SigningResetAnswerRequest) => service.answerReset(contractId, body))
-
-export function useInstallationReadinessQuery(projectId: string | undefined) {
-  return useQuery<InstallationReadinessView, ApiError>({
-    queryKey: contractSigningKeys.readiness(projectId ?? ''),
-    queryFn: () => service.getInstallationReadiness(projectId!),
-    enabled: Boolean(projectId),
-  })
-}
-
-export function useDecideReadinessMutation(projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation<InstallationReadinessView, ApiError, ReadinessDecisionRequest>({
-    mutationFn: (body) => service.decideInstallationReadiness(projectId, body),
-    onSuccess: (view) => queryClient.setQueryData(contractSigningKeys.readiness(projectId), view),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: contractSigningKeys.readiness(projectId) }),
-  })
-}

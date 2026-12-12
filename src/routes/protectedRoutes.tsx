@@ -182,16 +182,6 @@ const CustomerContractSigningPage = page(
   () => import('@/pages/customer/contract-signing-page'),
   'CustomerContractSigningPage',
 )
-const ManageInstallationReadinessPage = page(
-  () => import('@/pages/installation-readiness-page'),
-  'ManageInstallationReadinessPage',
-)
-const AdminInstallationReadinessPage = page(
-  () => import('@/pages/installation-readiness-page'),
-  'AdminInstallationReadinessPage',
-)
-const OpsRefundsPage = page(() => import('@/pages/refunds-page'), 'OpsRefundsPage')
-const AdminRefundsPage = page(() => import('@/pages/refunds-page'), 'AdminRefundsPage')
 
 // Dùng chung mọi cổng: backend cho mọi người đăng nhập dùng chatbot
 
@@ -275,7 +265,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: ops.collection, lazy: OpsCollectionPage },
       { path: ops.afterSales, lazy: OpsAfterSalesPage },
       { path: ops.afterSalesRequest, lazy: OpsAfterSalesRequestPage },
-      { path: ops.refunds, lazy: OpsRefundsPage },
       { path: ops.products, lazy: OpsCatalogPage },
       { path: ops.product, lazy: OpsCatalogProductPage },
     ],
@@ -316,7 +305,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: manage.dashboard, lazy: ManageDashboardPage },
       { path: manage.installations, lazy: ManageInstallationProjectsPage },
       { path: manage.installation, lazy: ManageInstallationProjectPage },
-      { path: manage.installationReadiness, lazy: ManageInstallationReadinessPage },
       { path: manage.contracts, lazy: ManageContractsPage },
       { path: manage.contract, lazy: ManageContractPage },
       { path: manage.contractSigning, lazy: ManageContractSigningPage },
@@ -360,7 +348,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: admin.product, lazy: AdminProductPage },
       { path: admin.installations, lazy: AdminInstallationProjectsPage },
       { path: admin.installation, lazy: AdminInstallationProjectPage },
-      { path: admin.installationReadiness, lazy: AdminInstallationReadinessPage },
       { path: admin.contracts, lazy: AdminContractsPage },
       { path: admin.contract, lazy: AdminContractPage },
       { path: admin.contractSigning, lazy: AdminContractSigningPage },
@@ -377,7 +364,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: admin.dispatch, lazy: AdminDispatchRequestsPage },
       { path: admin.dispatchRequest, lazy: AdminDispatchRequestPage },
       { path: admin.afterSalesRequest, lazy: AdminAfterSalesRequestPage },
-      { path: admin.refunds, lazy: AdminRefundsPage },
       { path: admin.settings, lazy: AdminSettingsPage },
       { path: admin.zones, lazy: AdminZonesPage },
       { path: admin.zone, lazy: AdminZonePage },

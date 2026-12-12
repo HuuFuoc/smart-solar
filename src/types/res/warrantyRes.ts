@@ -51,6 +51,8 @@ export type PolicyFaultView = {
   /** COVERED | EXCLUDED */
   treatment: string
   faultIsActive: boolean
+  /** Lỗi được bảo hành mà hãng đổi mới trong thời hạn đổi mới */
+  replacementEligible?: boolean
 }
 
 export type WarrantyPolicyView = {
@@ -77,6 +79,14 @@ export type WarrantyPolicyView = {
   activatedAt: string | null
   retiredAt: string | null
   revision: number
+  /**
+   * LEGACY_REMEDY_SCOPE: bản trước 12/12/2026, đổi mới theo phạm vi miễn phí cũ, không có thời hạn riêng; INDEPENDENT: có thời hạn
+   * và lỗi được đổi ghi rõ. null thời hạn = không đổi mới miễn phí
+   */
+  replacementTermsModel?: string | null
+  replacementDurationMonths?: number | null
+  replacementConditions?: string | null
+  replacementExclusions?: string | null
 }
 
 export type SnapshotFaultView = {
@@ -85,6 +95,7 @@ export type SnapshotFaultView = {
   name: string
   description: string | null
   treatment: string
+  replacementEligible?: boolean
 }
 
 /** Điều khoản bảo hành của một dòng, chụp vào hợp đồng lúc gửi duyệt kỹ thuật; không đổi theo danh mục về sau */
@@ -116,6 +127,12 @@ export type ContractWarrantyItemView = {
   sourceReference: string | null
   coveredFaults: SnapshotFaultView[]
   excludedFaults: SnapshotFaultView[]
+  /** Hợp đồng ký trước 12/12/2026 không có các ô này */
+  replacementTermsModel?: string | null
+  replacementDurationMonths?: number | null
+  replacementConditions?: string | null
+  replacementExclusions?: string | null
+  replacementEligibleFaults?: SnapshotFaultView[] | null
 }
 
 /** NOT_RECORDED: hợp đồng cũ hoặc chưa gửi duyệt; INCOMPLETE: có dòng thiếu chính sách; COMPLETE */

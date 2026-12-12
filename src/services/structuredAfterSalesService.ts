@@ -1,11 +1,9 @@
 import { get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
-import type { SettleRefundRequest } from '@/types/req/afterSalesRefundsReq'
 import type { PolicyFactRequest } from '@/types/req/managerTechnicalReq'
 import type { DiagnosisCorrectionRequest, WarrantyEvaluationRequest } from '@/types/req/technicianWarrantyReq'
 import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type {
-  RefundView,
   RepairWarrantyView,
   ServiceItemDiagnosisView,
   VisitWarrantyContextView,
@@ -51,13 +49,3 @@ export const authorizeUnrepairedReturn = (pickupItemId: string, reason: string) 
 // Khách
 export const acknowledgeReturn = (pickupItemId: string, note: string) =>
   post<unknown>(api.returnAcknowledgement(pickupItemId), { note: note || null })
-
-// Kinh doanh và quản trị: hoàn tiền sửa không được
-export const listRefunds = (params: { status?: string; page: number; pageSize: number }) =>
-  get<PagedResult<RefundView>>(api.refunds, { params })
-
-export const settleRefund = (refundId: string, body: SettleRefundRequest) =>
-  post<RefundView>(api.settleRefund(refundId), body)
-
-export const reviewRefund = (pickupItemId: string, refundAmount: number, reason: string) =>
-  post<RefundView | null>(api.financialReview(pickupItemId), { refundAmount, reason })

@@ -39,7 +39,14 @@ function Item({ item }: { item: ContractWarrantyItemView }) {
         {heading}
       </summary>
       <div className="mt-3 rounded-container bg-surface-2 p-4">
-        <PolicyTerms terms={{ ...item, covered: item.coveredFaults, excluded: item.excludedFaults }} />
+        <PolicyTerms
+          terms={{
+            ...item,
+            covered: item.coveredFaults,
+            excluded: item.excludedFaults,
+            replaceable: item.replacementEligibleFaults ?? [],
+          }}
+        />
       </div>
     </details>
   )

@@ -54,8 +54,33 @@ export type PickupItemView = {
   replacementRequiredAt: string | null
   outcomeEvidenceId: string | null
   originalDisposition: string | null
-  /** AWAITING_REPLACEMENT_DEVICE | FINANCIAL_ELIGIBILITY_UNRESOLVED khi sửa không được mà chưa duyệt thiết bị thay */
+  /**
+   * AWAITING_REPLACEMENT_DEVICE (được đổi, chờ thiết bị) | FINANCIAL_ELIGIBILITY_UNRESOLVED (thay có tính tiền, chờ khách đồng ý / trả)
+   * | RESOLUTION_REQUIRED (chờ quản lý quyết định)
+   */
   replacementBlocker: string | null
+  // Trả thiết bị về công trình (backend 45e0452). replacementRequiredAt ở trên chỉ còn là lịch sử
+  /** WARRANTY | PURCHASED */
+  replacementFunding?: string | null
+  replacementEligibilityResult?: string | null
+  /** LEGACY_REMEDY_SCOPE | INDEPENDENT_REPLACEMENT_POLICY */
+  replacementBasis?: string | null
+  unrepairedReturnAuthorizedAt?: string | null
+  unrepairedReturnReason?: string | null
+  /** Thiết bị (đã sửa, thay thế hoặc trả nguyên trạng) đã về công ty, sẵn sàng trả */
+  returnReadyAt?: string | null
+  returnBookedAt?: string | null
+  returnPreferredStartsAt?: string | null
+  /** Nhiều thiết bị cùng một lần hẹn trả có chung mã này */
+  returnBookingId?: string | null
+  /** Đã giao lại thiết bị không sửa được (không lắp lại: reinstalledAt vẫn null) */
+  handedBackAt?: string | null
+  returnAcknowledgedAt?: string | null
+  /** REPAIRED_ORIGINAL | REPLACEMENT | UNREPAIRED_ORIGINAL | null */
+  returnKind?: string | null
+  canBookReturn?: boolean
+  /** Khách phải xác nhận đã nhận lại thiết bị không sửa được */
+  returnReceiptConfirmationRequired?: boolean
 }
 
 /** Phiếu nhận thiết bị: GET của khách / kỹ thuật viên / quản lý và mọi lệnh ghi trên phiếu đều trả view này */

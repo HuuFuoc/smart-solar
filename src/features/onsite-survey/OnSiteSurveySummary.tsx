@@ -30,6 +30,7 @@ export function OnSiteSurveySummary({ survey }: { survey: OnSiteSurveyView }) {
   // Biên bản lập trước khi có các ô này thì không in
   const assessment = [
     { k: 'Kết cấu mái', v: d.structuralSuitability ? suitabilityLabel(d.structuralSuitability) : null },
+    { k: 'An toàn PCCC', v: d.fireSafetySuitability ? suitabilityLabel(d.fireSafetySuitability) : null },
     { k: 'Hệ thống điện', v: d.electricalSuitability ? suitabilityLabel(d.electricalSuitability) : null },
     { k: 'Lý do kết luận', v: d.feasibilityReasons },
     { k: 'Nhận xét kết cấu', v: d.structuralAssessmentNotes },

@@ -70,6 +70,7 @@ export type OnSiteSurveyRequest = {
   electricalSuitability?: string | null
   safetyRequirements?: string | null
   feasibilityReasons?: string | null
+  fireSafetySuitability?: string | null
 }
 
 export type OnSiteSurveyRevisionRequest = {

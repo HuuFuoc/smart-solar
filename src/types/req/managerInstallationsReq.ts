@@ -19,16 +19,6 @@ export type CancelInstallationRequest = {
   expectedRevision?: number | null
 }
 
-export type ChecklistRequest = {
-  /** Format: int32 */
-  revision?: number
-  isRequired?: boolean
-  status?: string | null
-  /** Format: uuid */
-  evidenceFileId?: string | null
-  note?: string | null
-}
-
 export type ReturnToReworkRequest = {
   reason?: string | null
   /** Format: int32 */

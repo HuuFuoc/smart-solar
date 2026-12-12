@@ -122,8 +122,8 @@ describe('Chọn tấm pin theo số tấm còn mua được của backend', () 
     })
   })
 
-  test('Lô: chọn số tấm nguyên tới số còn mua được (6 của 10)', () => {
-    assert.equal(hasSelectionErrors(selectionErrors(view(), KIND, { L: 6 })), false)
+  test('Lô không serial đã có tấm có gói (còn 6 của 10): không mua phần còn lại', () => {
+    assert.match(selectionErrors(view(), KIND, { L: 6 }).rows.L, /kỹ thuật viên xác định/)
     assert.equal(panelAvailable(lot, KIND), 6)
     assert.equal(
       panelPurchaseBody({ contractId: 'k1', kind: KIND, packageId: 'pd', selection: { L: 3 }, paymentMethod: 'CASH' })

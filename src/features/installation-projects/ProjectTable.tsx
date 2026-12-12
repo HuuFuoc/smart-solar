@@ -45,15 +45,7 @@ function Technician({ row }: { row: InstallationProjectSummary }) {
   )
 }
 
-export function ProjectTable({
-  rows,
-  detailPattern,
-  readinessPattern,
-}: {
-  rows: InstallationProjectSummary[]
-  detailPattern: string
-  readinessPattern: string
-}) {
+export function ProjectTable({ rows, detailPattern }: { rows: InstallationProjectSummary[]; detailPattern: string }) {
   return (
     <Table stack>
       <thead>
@@ -96,13 +88,6 @@ export function ProjectTable({
                 >
                   {status.label}
                 </span>
-                {/* Nổi trên vùng bấm của cả dòng */}
-                <Link
-                  className="relative z-10 mt-1 block w-fit ui-link text-meta"
-                  to={withId(readinessPattern, p.projectId)}
-                >
-                  Điều kiện thi công<span className="sr-only"> của dự án {shortCode(p.projectId)}</span>
-                </Link>
               </Td>
               <Td label="Kỹ thuật viên">
                 <Technician row={p} />

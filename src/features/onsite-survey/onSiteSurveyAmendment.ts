@@ -36,6 +36,7 @@ const TEXT_FIELDS = [
   'installationFeasibility',
   'structuralSuitability',
   'structuralAssessmentNotes',
+  'fireSafetySuitability',
   'electricalSuitability',
   'safetyRequirements',
   'feasibilityReasons',

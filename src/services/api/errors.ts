@@ -208,7 +208,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   // Lắp đặt: quản lý
   INSTALLATION_CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   INSTALLATION_CONTRACT_NOT_PAID:
-    'Hợp đồng chưa sẵn sàng thi công: hợp đồng trả 30/70 cần đã nhận 30% và đã chốt đủ trang hợp đồng giấy; hợp đồng cũ cần đã thanh toán đủ.',
+    'Hợp đồng chưa sẵn sàng thi công: hợp đồng trả 30/70 cần đủ chữ ký của khách và quản lý và đã nhận 30%; hợp đồng cũ cần đã thanh toán đủ.',
+  INSTALLATION_SURVEY_NOT_VALID:
+    'Biên bản khảo sát chưa kết luận lắp được (kết cấu mái, PCCC hoặc điện không phù hợp, hoặc là kết luận có điều kiện của biên bản cũ).',
   INSTALLATION_PROJECT_EXISTS: 'Hợp đồng này đã có dự án thi công. Danh sách đã được tải lại.',
   INSTALLATION_CHECKLIST_ITEM_NOT_FOUND: 'Không tìm thấy hạng mục này trong checklist. Tải lại trang.',
   INSTALLATION_INVALID_SCHEDULE:
@@ -318,6 +320,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_SERIAL_MISMATCH: 'Serial không khớp. Thiết bị chưa được nhận lắp lại.',
   AFTER_SALES_PICKUP_ACKNOWLEDGEMENT_REQUIRED:
     'Khách chưa xác nhận phiếu nhận thiết bị của buổi này. Nhờ khách xác nhận, hoặc rút phiếu nếu không mang đi nữa.',
+  AFTER_SALES_RETURN_NOT_READY: 'Thiết bị chưa về Smart Solar hoặc chưa sẵn sàng trả lại. Thông tin đã được tải lại.',
+  AFTER_SALES_RETURN_ALREADY_BOOKED: 'Thiết bị này đã có lịch hẹn trả. Thông tin đã được tải lại.',
+  AFTER_SALES_RETURN_NOT_BOOKED: 'Khách chưa hẹn ngày nhận lại thiết bị này nên chưa xếp buổi trả được.',
+  AFTER_SALES_RETURN_RECEIPT_REQUIRED:
+    'Thiết bị trả lại khi chưa sửa được cần khách xác nhận đã nhận lại, không phải nghiệm thu sửa chữa.',
+  WARRANTY_REPLACEMENT_NOT_ELIGIBLE:
+    'Thiết bị không đủ điều kiện đổi mới miễn phí theo điều khoản bảo hành. Thông tin đánh giá đã được tải lại.',
   AFTER_SALES_REPLACEMENT_FUNDING_UNRESOLVED:
     'Hạng mục này không thuộc bảo hành nên chưa duyệt thiết bị thay thế được (chưa có quy định ai trả).',
   AFTER_SALES_LOT_IDENTIFICATION_INVALID: 'Chọn một lô đang dùng, chưa có serial, của công trình này.',

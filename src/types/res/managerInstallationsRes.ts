@@ -178,10 +178,21 @@ export type InstallationStaffView = {
   evidence: EvidenceView[]
   assets: AssetView[]
   acceptances: AcceptanceView[]
+  /** Checklist cũ, chỉ xem: không còn chặn bắt đầu thi công hay nghiệm thu */
   checklist: ChecklistItemView[]
   events: InstallationEventView[]
   /** Thiết bị đã lắp so với hợp đồng; null với dự án cũ */
   equipment: EquipmentComparisonView | null
+  /** Điều kiện bắt đầu thi công; null với máy chủ cũ */
+  startConditions?: StartConditionsView | null
+}
+
+/** StartConditionsView: hợp đồng đủ hai chữ ký và đã nhận cọc, khảo sát kết luận lắp được */
+export type StartConditionsView = {
+  contractReady: boolean
+  surveyFeasible: boolean
+  /** INSTALLATION_CONTRACT_NOT_PAID | INSTALLATION_SURVEY_NOT_VALID | null */
+  blockedReason: string | null
 }
 
 /** Thành viên khu vực đứng trước, người ngoài khu vực sau với `crossZone` = true */

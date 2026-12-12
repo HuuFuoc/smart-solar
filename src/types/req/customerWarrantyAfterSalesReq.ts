@@ -3,3 +3,10 @@
 export type ReturnAcknowledgementRequest = {
   note?: string | null
 }
+
+export type ReturnBookingRequest = {
+  pickupItemIds?: string[] | null
+  /** Format: date-time */
+  preferredStartsAt?: string | null
+  note?: string | null
+}

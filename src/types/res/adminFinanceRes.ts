@@ -33,7 +33,6 @@ export type FinanceOverviewView = {
   installmentsCollectedByMethod?: MoneyBucket[] | null
   legacyContractPaymentsCollected?: MoneyBucket
   unapplied?: MoneyBucket
-  refunded?: MoneyBucket
   collectedByComponent?: MoneyBucket[] | null
 }
 

@@ -4613,17 +4613,7 @@
     "/api/sales/after-sales/refunds": {
       "get": {
         "tags": ["AfterSalesRefunds"],
-        "parameters": [
-          { "name": "status", "in": "query", "schema": { "type": "string" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "format": "int32" } },
-          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "format": "int32" } }
-        ],
         "responses": {
-          "200": { "description": "OK" },
-          "400": {
-            "description": "Validation failed (see error.fieldErrors).",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
-          },
           "401": {
             "description": "Missing, invalid or expired token.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -4632,6 +4622,7 @@
             "description": "The caller's role or ownership does not allow this.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -4649,15 +4640,7 @@
         "parameters": [
           { "name": "refundId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/SettleRefundRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/SettleRefundRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/SettleRefundRequest" } }
-          }
-        },
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -4678,6 +4661,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -4695,15 +4679,7 @@
         "parameters": [
           { "name": "pickupItemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/FinancialReviewRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/FinancialReviewRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/FinancialReviewRequest" } }
-          }
-        },
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -4724,6 +4700,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -9560,6 +9537,52 @@
         }
       }
     },
+    "/api/customers/me/after-sales/requests/{requestId}/equipment-return-booking": {
+      "post": {
+        "tags": ["CustomerWarrantyAfterSales"],
+        "parameters": [
+          { "name": "requestId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReturnBookingRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/ReturnBookingRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/ReturnBookingRequest" } }
+          }
+        },
+        "responses": {
+          "200": { "description": "OK" },
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
     "/api/files/presigned-upload": {
       "post": {
         "tags": ["Files"],
@@ -10731,7 +10754,6 @@
       "get": {
         "tags": ["ManagerAfterSales"],
         "parameters": [
-          { "name": "status", "in": "query", "schema": { "type": "string" } },
           { "name": "page", "in": "query", "schema": { "type": "integer", "format": "int32" } },
           { "name": "pageSize", "in": "query", "schema": { "type": "integer", "format": "int32" } }
         ],
@@ -11321,15 +11343,7 @@
           { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "itemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/ChecklistRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/ChecklistRequest" } }
-          }
-        },
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -11350,6 +11364,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -11796,6 +11811,45 @@
         }
       }
     },
+    "/api/manager/after-sales/pickup-items/{pickupItemId}/ready-for-return": {
+      "post": {
+        "tags": ["ManagerTechnical"],
+        "parameters": [
+          { "name": "pickupItemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "OK" },
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
     "/api/manager/after-sales/pickup-items/{pickupItemId}/unrepaired-return": {
       "post": {
         "tags": ["ManagerTechnical"],
@@ -12146,7 +12200,6 @@
           { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -12163,6 +12216,7 @@
             "description": "Not found (or not visible to the caller).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -12178,15 +12232,7 @@
         "parameters": [
           { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/ReadinessDecisionRequest" } },
-            "text/json": { "schema": { "$ref": "#/components/schemas/ReadinessDecisionRequest" } },
-            "application/*+json": { "schema": { "$ref": "#/components/schemas/ReadinessDecisionRequest" } }
-          }
-        },
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -12207,6 +12253,7 @@
             "description": "State, staleness or duplicate conflict.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -15665,7 +15712,6 @@
           { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
         "responses": {
-          "200": { "description": "OK" },
           "400": {
             "description": "Validation failed (see error.fieldErrors).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -15682,6 +15728,7 @@
             "description": "Not found (or not visible to the caller).",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
           },
+          "410": { "description": "Gone" },
           "429": {
             "description": "Rate limit or quota reached.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
@@ -18359,6 +18406,45 @@
         }
       }
     },
+    "/api/technicians/me/installation-projects/{projectId}/safety-check": {
+      "post": {
+        "tags": ["TechnicianInstallations"],
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "410": { "description": "Gone" },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
     "/api/technicians/me/installation-projects/{projectId}/evidence": {
       "post": {
         "tags": ["TechnicianInstallations"],
@@ -19547,6 +19633,126 @@
             "application/json": { "schema": { "$ref": "#/components/schemas/OnSiteSurveyAmendmentRequest" } },
             "text/json": { "schema": { "$ref": "#/components/schemas/OnSiteSurveyAmendmentRequest" } },
             "application/*+json": { "schema": { "$ref": "#/components/schemas/OnSiteSurveyAmendmentRequest" } }
+          }
+        },
+        "responses": {
+          "200": { "description": "OK" },
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/technicians/me/appointments/{appointmentId}/onsite-survey/conditions/confirm": {
+      "post": {
+        "tags": ["TechnicianOnSiteSurvey"],
+        "parameters": [
+          { "name": "appointmentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "409": {
+            "description": "State, staleness or duplicate conflict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "410": { "description": "Gone" },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/technicians/me/after-sales/projects/{projectId}/panel-coverage": {
+      "get": {
+        "tags": ["TechnicianPackageOrders"],
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "OK" },
+          "400": {
+            "description": "Validation failed (see error.fieldErrors).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "403": {
+            "description": "The caller's role or ownership does not allow this.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "404": {
+            "description": "Not found (or not visible to the caller).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "429": {
+            "description": "Rate limit or quota reached.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          },
+          "503": {
+            "description": "A provider, storage or feature is unavailable.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ObjectApiResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/technicians/me/after-sales/projects/{projectId}/package-orders": {
+      "post": {
+        "tags": ["TechnicianPackageOrders"],
+        "parameters": [
+          { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/TechnicianPackageOrderRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/TechnicianPackageOrderRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/TechnicianPackageOrderRequest" } }
           }
         },
         "responses": {
@@ -20864,7 +21070,9 @@
           "warrantyEndsAt": { "type": "string", "format": "date-time", "nullable": true },
           "quantity": { "type": "integer", "format": "int32" },
           "offSiteStatus": { "type": "string", "nullable": true },
-          "offSiteLabel": { "type": "string", "nullable": true }
+          "offSiteLabel": { "type": "string", "nullable": true },
+          "nonOperationalSince": { "type": "string", "format": "date-time", "nullable": true },
+          "nonOperationalReason": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -21121,17 +21329,6 @@
         "properties": {
           "status": { "type": "string", "nullable": true },
           "reason": { "type": "string", "nullable": true }
-        },
-        "additionalProperties": false
-      },
-      "ChecklistRequest": {
-        "type": "object",
-        "properties": {
-          "revision": { "type": "integer", "format": "int32" },
-          "isRequired": { "type": "boolean" },
-          "status": { "type": "string", "nullable": true },
-          "evidenceFileId": { "type": "string", "format": "uuid", "nullable": true },
-          "note": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -21786,7 +21983,16 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/SnapshotFault" },
             "nullable": true
-          }
+          },
+          "replacementDurationMonths": { "type": "integer", "format": "int32", "nullable": true },
+          "replacementConditions": { "type": "string", "nullable": true },
+          "replacementExclusions": { "type": "string", "nullable": true },
+          "replacementEligibleFaults": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SnapshotFault" },
+            "nullable": true
+          },
+          "replacementTermsModel": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -22555,7 +22761,6 @@
           },
           "legacyContractPaymentsCollected": { "$ref": "#/components/schemas/MoneyBucket" },
           "unapplied": { "$ref": "#/components/schemas/MoneyBucket" },
-          "refunded": { "$ref": "#/components/schemas/MoneyBucket" },
           "collectedByComponent": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/MoneyBucket" },
@@ -22571,14 +22776,6 @@
           "traceId": { "type": "string", "nullable": true },
           "data": { "$ref": "#/components/schemas/FinanceOverviewView" },
           "error": { "$ref": "#/components/schemas/ApiError" }
-        },
-        "additionalProperties": false
-      },
-      "FinancialReviewRequest": {
-        "type": "object",
-        "properties": {
-          "refundAmount": { "type": "number", "format": "double", "nullable": true },
-          "reason": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -22917,7 +23114,8 @@
           "equipment": { "$ref": "#/components/schemas/EquipmentComparisonView" },
           "requiresPanelAndInverterAssets": { "type": "boolean" },
           "workReportedAt": { "type": "string", "format": "date-time", "nullable": true },
-          "reworkScheduleRequired": { "type": "boolean" }
+          "reworkScheduleRequired": { "type": "boolean" },
+          "startConditions": { "$ref": "#/components/schemas/StartConditionsView" }
         },
         "additionalProperties": false
       },
@@ -23655,7 +23853,8 @@
           "structuralAssessmentNotes": { "type": "string", "nullable": true },
           "electricalSuitability": { "type": "string", "nullable": true },
           "safetyRequirements": { "type": "string", "nullable": true },
-          "feasibilityReasons": { "type": "string", "nullable": true }
+          "feasibilityReasons": { "type": "string", "nullable": true },
+          "fireSafetySuitability": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -23914,7 +24113,21 @@
           "replacementRequiredAt": { "type": "string", "format": "date-time", "nullable": true },
           "outcomeEvidenceId": { "type": "string", "format": "uuid", "nullable": true },
           "originalDisposition": { "type": "string", "nullable": true },
-          "replacementBlocker": { "type": "string", "nullable": true }
+          "replacementBlocker": { "type": "string", "nullable": true },
+          "replacementFunding": { "type": "string", "nullable": true },
+          "replacementEligibilityResult": { "type": "string", "nullable": true },
+          "unrepairedReturnAuthorizedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "unrepairedReturnReason": { "type": "string", "nullable": true },
+          "returnReadyAt": { "type": "string", "format": "date-time", "nullable": true },
+          "returnBookedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "returnPreferredStartsAt": { "type": "string", "format": "date-time", "nullable": true },
+          "handedBackAt": { "type": "string", "format": "date-time", "nullable": true },
+          "returnAcknowledgedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "returnKind": { "type": "string", "nullable": true },
+          "canBookReturn": { "type": "boolean" },
+          "returnReceiptConfirmationRequired": { "type": "boolean" },
+          "returnBookingId": { "type": "string", "format": "uuid", "nullable": true },
+          "replacementBasis": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -23981,7 +24194,8 @@
         "type": "object",
         "properties": {
           "faultCode": { "type": "string", "nullable": true },
-          "treatment": { "type": "string", "nullable": true }
+          "treatment": { "type": "string", "nullable": true },
+          "replacementEligible": { "type": "boolean", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -24004,7 +24218,10 @@
             "items": { "$ref": "#/components/schemas/PolicyFaultRequest" },
             "nullable": true
           },
-          "expectedRevision": { "type": "integer", "format": "int32", "nullable": true }
+          "expectedRevision": { "type": "integer", "format": "int32", "nullable": true },
+          "replacementDurationMonths": { "type": "integer", "format": "int32", "nullable": true },
+          "replacementConditions": { "type": "string", "nullable": true },
+          "replacementExclusions": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -24551,15 +24768,6 @@
         },
         "additionalProperties": false
       },
-      "ReadinessDecisionRequest": {
-        "type": "object",
-        "properties": {
-          "revision": { "type": "integer", "format": "int32" },
-          "approve": { "type": "boolean" },
-          "reason": { "type": "string", "nullable": true }
-        },
-        "additionalProperties": false
-      },
       "ReasonRequest": {
         "type": "object",
         "properties": { "reason": { "type": "string", "nullable": true } },
@@ -24734,7 +24942,8 @@
           "specifications": { "type": "string", "nullable": true },
           "reason": { "type": "string", "nullable": true },
           "evidenceFileId": { "type": "string", "format": "uuid", "nullable": true },
-          "productId": { "type": "string", "format": "uuid", "nullable": true }
+          "productId": { "type": "string", "format": "uuid", "nullable": true },
+          "readyForReturn": { "type": "boolean", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -24789,6 +24998,15 @@
       "ReturnAcknowledgementRequest": {
         "type": "object",
         "properties": { "note": { "type": "string", "nullable": true } },
+        "additionalProperties": false
+      },
+      "ReturnBookingRequest": {
+        "type": "object",
+        "properties": {
+          "pickupItemIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "nullable": true },
+          "preferredStartsAt": { "type": "string", "format": "date-time", "nullable": true },
+          "note": { "type": "string", "nullable": true }
+        },
         "additionalProperties": false
       },
       "ReturnToReworkRequest": {
@@ -25266,17 +25484,6 @@
         },
         "additionalProperties": false
       },
-      "SettleRefundRequest": {
-        "type": "object",
-        "properties": {
-          "refundReference": { "type": "string", "nullable": true },
-          "refundedAt": { "type": "string", "format": "date-time", "nullable": true },
-          "evidenceFileId": { "type": "string", "format": "uuid", "nullable": true },
-          "note": { "type": "string", "nullable": true },
-          "expectedRevision": { "type": "integer", "format": "int32" }
-        },
-        "additionalProperties": false
-      },
       "ShadingDocument": {
         "type": "object",
         "properties": {
@@ -25629,7 +25836,8 @@
           "code": { "type": "string", "nullable": true },
           "name": { "type": "string", "nullable": true },
           "description": { "type": "string", "nullable": true },
-          "treatment": { "type": "string", "nullable": true }
+          "treatment": { "type": "string", "nullable": true },
+          "replacementEligible": { "type": "boolean" }
         },
         "additionalProperties": false
       },
@@ -25709,6 +25917,15 @@
           "traceId": { "type": "string", "nullable": true },
           "data": { "$ref": "#/components/schemas/StaffCashReceiptViewPagedResult" },
           "error": { "$ref": "#/components/schemas/ApiError" }
+        },
+        "additionalProperties": false
+      },
+      "StartConditionsView": {
+        "type": "object",
+        "properties": {
+          "contractReady": { "type": "boolean" },
+          "surveyFeasible": { "type": "boolean" },
+          "blockedReason": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -25843,6 +26060,7 @@
           "safetyRequirements": { "type": "string", "nullable": true },
           "feasibilityReasons": { "type": "string", "nullable": true },
           "source": { "type": "string", "nullable": true },
+          "fireSafetySuitability": { "type": "string", "nullable": true },
           "blocks": { "type": "boolean", "readOnly": true }
         },
         "additionalProperties": false
@@ -26055,6 +26273,22 @@
           "traceId": { "type": "string", "nullable": true },
           "data": { "$ref": "#/components/schemas/TechnicianJobView" },
           "error": { "$ref": "#/components/schemas/ApiError" }
+        },
+        "additionalProperties": false
+      },
+      "TechnicianPackageOrderRequest": {
+        "type": "object",
+        "properties": {
+          "disasterPackageId": { "type": "string", "format": "uuid", "nullable": true },
+          "warrantyExtensionPackageId": { "type": "string", "format": "uuid", "nullable": true },
+          "paymentMethod": { "type": "string", "nullable": true },
+          "quantity": { "type": "integer", "format": "int32", "nullable": true },
+          "targetAssets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PurchaseTargetAssetRequest" },
+            "nullable": true
+          },
+          "renewsSubscriptionId": { "type": "string", "format": "uuid", "nullable": true }
         },
         "additionalProperties": false
       },

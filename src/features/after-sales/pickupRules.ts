@@ -225,19 +225,23 @@ export function pickupCandidates(
 }
 
 /**
- * Thiết bị sửa không được còn ở nơi sửa. Quản lý cho trả lại nguyên trạng thì kỹ thuật viên ghi trả được; phiếu nhận không cho biết
- * đã được phép chưa nên để backend trả lời
+ * Thiết bị sửa không được còn ở nơi sửa. Quản lý cho trả lại nguyên trạng thì kỹ thuật viên ghi trả được. Máy chủ 45e0452 trả
+ * unrepairedReturnAuthorizedAt / returnReadyAt; máy chủ cũ không có thì để backend trả lời
  */
 export const canTryUnrepairedReturn = (
   v: VisitLike,
   receipt: Pick<PickupReceiptView, 'status'>,
-  item: Pick<PickupItemView, 'status' | 'repairOutcome' | 'replacement'>,
+  item: Pick<
+    PickupItemView,
+    'status' | 'repairOutcome' | 'replacement' | 'unrepairedReturnAuthorizedAt' | 'returnReadyAt'
+  >,
 ) =>
   startedRepair(v) &&
   receipt.status === 'CONFIRMED' &&
   item.status === 'UNDER_REPAIR' &&
   item.repairOutcome === 'NOT_REPAIRED' &&
-  !item.replacement
+  !item.replacement &&
+  (!('returnReadyAt' in item) || Boolean(item.unrepairedReturnAuthorizedAt && item.returnReadyAt))
 
 /** Thiết bị đã về (hoặc có thiết bị thay thế) chờ lắp lại trong buổi sửa đang làm */
 export function returnableItems(v: VisitLike, receipts: PickupReceiptView[]) {
@@ -249,7 +253,9 @@ export function returnableItems(v: VisitLike, receipts: PickupReceiptView[]) {
         .filter(
           (i) =>
             i.status === 'UNDER_REPAIR' &&
-            (i.repairOutcome === 'REPAIRED' || i.repairOutcome === 'REPLACED_BY_MANUFACTURER'),
+            (i.repairOutcome === 'REPAIRED' || i.repairOutcome === 'REPLACED_BY_MANUFACTURER') &&
+            // Thiết bị thay mà hãng chưa giao về thì chưa lắp được (AFTER_SALES_RETURN_NOT_READY)
+            (!('returnReadyAt' in i) || Boolean(i.returnReadyAt)),
         )
         .map((item) => ({ receipt: r, item })),
     )
@@ -411,6 +417,8 @@ export type ReplacementDraft = {
   specifications: string
   reason: string
   evidence: File | null
+  /** Thiết bị thay đã về công ty; bỏ chọn khi hãng còn giữ, về rồi thì bấm "Đã về, sẵn sàng trả" */
+  readyForReturn?: boolean
 }
 
 export type ReplacementErrors = Partial<Record<keyof ReplacementDraft, string>>
@@ -452,7 +460,53 @@ export const replacementBody = (d: ReplacementDraft, evidenceFileId: string): Re
   reason: d.reason.trim(),
   evidenceFileId,
   ...(d.productId ? { productId: d.productId } : {}),
+  readyForReturn: d.readyForReturn ?? true,
 })
+
+/** Thiết bị đã có quyết định (sửa xong, có thiết bị thay, cho trả nguyên trạng) nhưng chưa ghi là đã về công ty */
+export const canMarkReadyForReturn = (r: PickupReceiptView, i: PickupItemView) =>
+  r.status === 'CONFIRMED' &&
+  i.status === 'UNDER_REPAIR' &&
+  !i.returnReadyAt &&
+  (i.repairOutcome === 'REPAIRED' ||
+    i.repairOutcome === 'REPLACED_BY_MANUFACTURER' ||
+    (i.repairOutcome === 'NOT_REPAIRED' && Boolean(i.unrepairedReturnAuthorizedAt)))
+
+/** Ghi không sửa được cả khi đã ghi sửa xong (backend bỏ sẵn sàng / lịch hẹn trả của lần trước) */
+export const canRecordNotRepaired = (r: PickupReceiptView, i: PickupItemView) =>
+  canRecordOutcome(r, i) ||
+  (r.status === 'CONFIRMED' && i.status === 'UNDER_REPAIR' && !i.replacement && i.repairOutcome === 'REPAIRED')
+
+const RETURN_KINDS: Record<string, string> = {
+  REPAIRED_ORIGINAL: 'trả thiết bị đã sửa',
+  REPLACEMENT: 'lắp thiết bị thay thế',
+  UNREPAIRED_ORIGINAL: 'trả lại thiết bị chưa sửa được',
+}
+
+const BLOCKERS: Record<string, string> = {
+  AWAITING_REPLACEMENT_DEVICE: 'Được đổi mới, chờ thiết bị thay của hãng.',
+  FINANCIAL_ELIGIBILITY_UNRESOLVED: 'Thay có tính tiền: chờ khách đồng ý và trả tiền.',
+  RESOLUTION_REQUIRED: 'Sửa không được: chờ quản lý chọn đổi mới, thay có tính tiền hoặc trả nguyên trạng.',
+}
+
+/**
+ * Tình trạng trả thiết bị về công trình, đọc từ các mốc backend trả: chờ quyết định, đã về công ty, khách đã hẹn, đã trả, khách đã
+ * xác nhận. Thiết bị không sửa được thì là "đã giao lại", không bao giờ là "đã lắp lại"
+ */
+export function returnStateText(i: PickupItemView): string | null {
+  if (i.status === 'CANCELLED') return null
+  const kind = i.returnKind ? RETURN_KINDS[i.returnKind] : null
+  if (i.returnKind === 'UNREPAIRED_ORIGINAL' && i.handedBackAt)
+    return i.returnAcknowledgedAt
+      ? 'Đã giao lại thiết bị chưa sửa được, khách đã xác nhận.'
+      : 'Đã giao lại thiết bị chưa sửa được, chờ khách xác nhận đã nhận.'
+  if (i.reinstalledAt) return null
+  if (i.returnBookedAt) return `Khách đã hẹn ${kind ?? 'trả thiết bị'}. Xếp buổi hẹn theo giờ khách chọn.`
+  if (i.returnReadyAt) return `Đã về công ty, chờ khách hẹn ${kind ?? 'trả thiết bị'}.`
+  if (i.replacementBlocker) return BLOCKERS[i.replacementBlocker] ?? null
+  if (i.replacement && !i.returnReadyAt) return 'Đã duyệt thiết bị thay, hãng chưa giao về công ty.'
+  return null
+}
 
 /** Việc của quản lý với thiết bị mang đi, theo thứ tự cần làm trước */
 export function managerPickupTodo(receipts: PickupReceiptView[]): 'replacement' | 'outcome' | 'acknowledge' | null {

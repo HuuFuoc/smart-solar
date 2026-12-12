@@ -22,6 +22,7 @@ import type {
   SubscriptionView,
   WarrantyView,
 } from '@/types/res/customerAfterSalesRes'
+import type { ReturnBookingRequest } from '@/types/req/customerWarrantyAfterSalesReq'
 import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import { get, post } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
@@ -185,4 +186,9 @@ export function markNotificationRead(notificationId: string) {
 /** Khách xác nhận đã giao các thiết bị ghi trong phiếu cho kỹ thuật viên mang đi sửa */
 export function acknowledgePickup(receiptId: string, note: string | null) {
   return post<PickupReceiptView>(api.acknowledgePickup(receiptId), { note })
+}
+
+/** Danh sách trống là mọi thiết bị sẵn sàng chưa hẹn; thiết bị đã hẹn mà chưa xếp lịch thì chuyển sang lần hẹn mới */
+export function bookEquipmentReturn(requestId: string, body: ReturnBookingRequest) {
+  return post<PickupReceiptView[]>(api.returnBooking(requestId), body)
 }

@@ -1,6 +1,7 @@
 // Viết tay vì swagger của tag TechnicianInstallations chỉ khai "200 OK". Theo record C# InstallationTechnicianView,
 // InstallationSiteInfo của Modules.Installations (đối chiếu DLL của image backend đang chạy). Giờ trả về kèm +07:00.
 // Kỹ thuật viên không thấy checklist, nhật ký hay lịch sử phân công: chỉ có canStart / startBlockedReason
+import type { StartConditionsView } from '@/types/res/managerInstallationsRes'
 import type {
   AcceptanceView,
   AssetView,
@@ -52,6 +53,7 @@ export type InstallationTechnicianView = {
   canStart: boolean
   /** Mã lý do khi canStart = false, xem START_BLOCKED_REASONS */
   startBlockedReason: string | null
+  startConditions?: StartConditionsView | null
   evidence: EvidenceView[]
   assets: AssetView[]
   acceptances: AcceptanceView[]

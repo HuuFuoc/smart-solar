@@ -38,10 +38,10 @@ const PAYMENT_PARAM = 'thanh-toan'
 // bảo vệ thiên tai và bảo trì định kỳ (mua cho một hợp đồng), đặt lịch từng lượt bảo trì của gói đang hiệu lực. Gói theo tấm pin mua
 // cho các tấm đã chọn sau bàn giao; gói theo hệ thống mua như trước. Cả hai trả 100% trước, không gộp vào khoản 30/70
 
-// Gói bảo vệ thiên tai chỉ còn bán theo tấm pin cho toàn bộ hợp đồng (backend 1cc8805 từ chối gói tính cả công trình); gói cũ đã
-// mua vẫn hiện ở Gói của bạn với quyền lợi ban đầu
+// Gói bảo vệ thiên tai và gia hạn bảo hành chỉ bán theo tấm pin (backend từ chối gói tính cả công trình); gói cũ đã mua vẫn hiện
+// ở Gói của bạn với quyền lợi ban đầu
 const sellable = (kind: ServicePackageKind, pkg: PackageView) =>
-  kind !== SERVICE_PACKAGE_KINDS.disasterProtection || isPerPanelPackage(pkg)
+  kind === SERVICE_PACKAGE_KINDS.maintenance || isPerPanelPackage(pkg)
 
 function OnSale({ kind, onBuy }: { kind: ServicePackageKind; onBuy: (pkg: PackageView) => void }) {
   const packages = usePackagesQuery(kind)
@@ -134,6 +134,7 @@ export function CustomerPackagesPage() {
         )}
 
         <OnSale kind={SERVICE_PACKAGE_KINDS.disasterProtection} onBuy={setBuying} />
+        <OnSale kind={SERVICE_PACKAGE_KINDS.warrantyExtension} onBuy={setBuying} />
         <OnSale kind={SERVICE_PACKAGE_KINDS.maintenance} onBuy={setBuying} />
       </div>
 

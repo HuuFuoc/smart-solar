@@ -1,12 +1,10 @@
 import { get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 import type { SignContractRequest, SigningResetAnswerRequest } from '@/types/req/customerContractSigningReq'
-import type { ReadinessDecisionRequest } from '@/types/req/managerTechnicalReq'
 import type { SigningRejectRequest } from '@/types/req/staffContractSigningReq'
 import type {
   ContractTechnicalReviewView,
   FinalDocumentView,
-  InstallationReadinessView,
   PreSurveyEstimateView,
   SigningPackageView,
   TechnicalReviewSummaryView,
@@ -23,7 +21,6 @@ const {
   contractWarrantySchedule: schedule,
   staffSigning,
   customerSigning,
-  installationReadiness,
 } = ENDPOINTS
 
 type Disposition = 'inline' | 'attachment'
@@ -91,10 +88,3 @@ export const getSignatureUrl = (
   signatureId: string,
   disposition: Disposition,
 ) => get<FileLink>(signingOf(viewer).signatureUrl(contractId, signatureId), { params: { disposition } })
-
-// Điều kiện kỹ thuật trước khi thi công
-export const getInstallationReadiness = (projectId: string) =>
-  get<InstallationReadinessView>(installationReadiness.staff(projectId))
-
-export const decideInstallationReadiness = (projectId: string, body: ReadinessDecisionRequest) =>
-  post<InstallationReadinessView>(installationReadiness.decide(projectId), body)

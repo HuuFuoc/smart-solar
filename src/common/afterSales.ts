@@ -6,6 +6,7 @@ import type { Tone } from '@/components/common/ui/badge'
 export const SERVICE_PACKAGE_KINDS = {
   maintenance: 'MAINTENANCE',
   disasterProtection: 'DISASTER_PROTECTION',
+  warrantyExtension: 'WARRANTY_EXTENSION',
 } as const
 
 /** Tên loại gói trên màn quản trị */
@@ -57,7 +58,8 @@ export const PAYMENT_ATTEMPT_STATUSES: Record<string, { label: string; tone: Ton
   EXPIRED: { label: 'Link đã hết hạn', tone: 'neutral' },
   FAILED: { label: 'Không tạo được link', tone: 'neutral' },
   REVIEW_REQUIRED: { label: 'Chờ Smart Solar đối soát', tone: 'warn' },
-  REFUND_REQUIRED: { label: 'Chờ Smart Solar hoàn tiền', tone: 'warn' },
+  // Trạng thái cũ: cùng chữ đối soát với REVIEW_REQUIRED, không hứa hoàn tiền
+  REFUND_REQUIRED: { label: 'Đã nhận, chưa áp dụng', tone: 'warn' },
 }
 
 /** Lần trả tiền mặt: chỉ thành đã trả khi kinh doanh / quản trị xác nhận đã thu */
@@ -334,6 +336,10 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   EQUIPMENT_RETURNED_TO_COMPANY: 'Thiết bị đã sửa xong, Smart Solar sẽ hẹn lắp lại',
   EQUIPMENT_REPLACEMENT_INITIATED: 'Thiết bị không sửa được, Smart Solar đang thay thiết bị khác',
   EQUIPMENT_REPLACEMENT_APPROVED: 'Đã có thiết bị thay thế, Smart Solar sẽ hẹn lắp',
+  EQUIPMENT_READY_FOR_RETURN: 'Thiết bị đã sẵn sàng trả lại, mời bạn hẹn ngày nhận',
+  EQUIPMENT_NOT_REPAIRED: 'Thiết bị không sửa được',
+  EQUIPMENT_RETURN_RECEIPT_REQUESTED: 'Thiết bị đã trả lại, mời bạn xác nhận đã nhận',
+  UNREPAIRED_RETURN_AUTHORIZED: 'Smart Solar sẽ trả lại thiết bị chưa sửa được',
   // Trước khi lắp đặt (CustomerNotificationTypes): không có requestId / subscriptionId, trang thông báo dẫn theo loại
   SURVEY_APPOINTMENT_BOOKED: 'Đã đặt lịch khảo sát',
   SURVEY_APPOINTMENT_CONFIRMED: 'Đã có kỹ thuật viên nhận lịch khảo sát',

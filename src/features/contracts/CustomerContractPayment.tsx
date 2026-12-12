@@ -285,7 +285,7 @@ export function CustomerContractPayment({
                     <li key={a.paymentAttemptId} className="tnum">
                       Mã đơn {a.orderCode}, {formatMoney(a.amount, a.currency)}:{' '}
                       {a.status === 'REFUND_REQUIRED'
-                        ? 'hợp đồng đã được thanh toán bằng lần khác, khoản này sẽ được hoàn lại.'
+                        ? 'hợp đồng đã được thanh toán bằng lần khác, khoản này đã nhận nhưng chưa áp dụng. Nhân viên sẽ đối soát và liên hệ bạn.'
                         : 'số tiền nhận được không khớp hợp đồng, nhân viên sẽ đối soát và liên hệ bạn.'}
                     </li>
                   ))}

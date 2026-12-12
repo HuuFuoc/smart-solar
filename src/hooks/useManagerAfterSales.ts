@@ -261,6 +261,10 @@ export function useRecordNotRepairedMutation() {
   })
 }
 
+export function useMarkReadyForReturnMutation() {
+  return usePickupWrite((pickupItemId: string) => managerService.markPickupReadyForReturn(pickupItemId))
+}
+
 export function useApproveReplacementMutation() {
   return usePickupWrite(async ({ pickupItemId, draft }: { pickupItemId: string; draft: ReplacementDraft }) => {
     const evidence = await uploadFile(draft.evidence!, 'SERVICE_EVIDENCE')

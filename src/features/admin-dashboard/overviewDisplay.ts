@@ -13,7 +13,6 @@ import { INSTALLATION_SCHEDULE_STATUSES } from '@/common/installationSchedule'
 import { SURVEY_REQUEST_STATUSES } from '@/common/preSurvey'
 import { QUOTATION_STATUSES } from '@/common/quotation'
 import { ROLE_LABELS } from '@/common/role'
-import { UNAPPLIED_STATUSES } from '@/common/paymentDesk'
 
 // Nhãn tiếng Việt cho các khoá của tổng quan quản trị. Khoá lạ in nguyên mã để không giấu số liệu
 
@@ -39,7 +38,7 @@ const ATTEMPT_STATUSES: Record<string, string> = {
   EXPIRED: 'hết hạn',
   FAILED: 'không tạo được link',
   REVIEW_REQUIRED: 'cần đối soát',
-  REFUND_REQUIRED: 'trả trùng',
+  REFUND_REQUIRED: 'đã nhận, chưa áp dụng',
 }
 
 /** "FAULT:COMPLETED" → ["Báo lỗi", "Hoàn thành"] */
@@ -62,7 +61,7 @@ export const OVERVIEW_LABELS = {
   subscription: (k: string) => pair(k, PACKAGE_KINDS, (s) => SUBSCRIPTION_STATUSES[s]?.label ?? s),
   salesTask: (k: string) => SALES_TASK_TYPES[k] ?? k,
   visit: (k: string) => VISIT_STATUSES[k]?.label ?? k,
-  unapplied: (k: string) => UNAPPLIED_STATUSES[k]?.label ?? k,
+  unapplied: (k: string) => (k === 'UNAPPLIED_PAYMENTS' ? 'Đã nhận, chưa áp dụng' : k),
   method: (k: string) => METHODS[k] ?? k,
   attempt: (k: string) => pair(k, METHODS, (s) => ATTEMPT_STATUSES[s] ?? s),
   channel: (k: string) => CHANNELS[k] ?? k,

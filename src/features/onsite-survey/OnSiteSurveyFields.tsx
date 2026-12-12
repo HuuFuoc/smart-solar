@@ -1,24 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import {
-  INSTALLATION_FEASIBILITIES,
   ONSITE_OBSTACLE_KINDS,
   ONSITE_SURVEY_LIMITS as LIMITS,
   ROOF_CONDITIONS,
   ROOF_MATERIAL_SUGGESTIONS,
   ROOF_TYPE_SUGGESTIONS,
   SUITABILITIES,
+  SUITABILITY_CRITERIA,
 } from '@/common/onsiteSurvey'
 import { DIRECTIONS } from '@/common/preSurvey'
 import { Button, IconButton } from '@/components/common/ui/button'
 import { Combobox } from '@/components/common/ui/combobox'
-import { Field, Input, Radio, Select, Textarea, WithUnit, fieldMessageId } from '@/components/common/ui/field'
+import { Field, Input, Select, Textarea, WithUnit, fieldMessageId } from '@/components/common/ui/field'
 import { Segmented } from '@/components/common/ui/segmented'
 import { BillOfMaterialsFields } from '@/features/onsite-survey/BillOfMaterialsFields'
 import { ElectricalCabinetFields } from '@/features/onsite-survey/ElectricalCabinetFields'
 import { FeasibilityRequirements } from '@/features/onsite-survey/FeasibilityRequirements'
 import { directionLabel } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatCoordinates } from '@/features/onsite-survey/onSiteSurveyDisplay'
+import { feasibilityLabel, formatCoordinates, suitabilityLabel } from '@/features/onsite-survey/onSiteSurveyDisplay'
 import {
+  formFeasibility,
   newObstacleRow,
   obstacleErrorKey,
   type ObstacleRow,
@@ -86,7 +87,8 @@ export function OnSiteSurveyFields({
   const length = readDecimal(value.roofLengthM)
   const width = readDecimal(value.roofWidthM)
   const maxArea = length && width ? length * width : null
-  const needsReasons = ['NOT_FEASIBLE', 'FEASIBLE_WITH_CONDITIONS'].includes(value.installationFeasibility)
+  const feasibility = formFeasibility(value)
+  const needsReasons = feasibility === 'NOT_FEASIBLE'
 
   function numberInput(field: keyof OnSiteSurveyForm, id: string) {
     return (
@@ -270,20 +272,10 @@ export function OnSiteSurveyFields({
       </Section>
 
       <Section title="Phương án lắp đặt">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(
-            [
-              ['structuralSuitability', 'Kết cấu mái'],
-              ['electricalSuitability', 'Hệ thống điện'],
-            ] as const
-          ).map(([field, label]) => (
-            <Field
-              key={field}
-              label={label}
-              htmlFor={`os-${field}`}
-              hint="Phải có trước khi gửi hợp đồng cho quản lý duyệt."
-              error={errors[field]}
-            >
+        <FeasibilityRequirements className="block text-meta text-fg-2" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          {SUITABILITY_CRITERIA.map(([field, label]) => (
+            <Field key={field} label={label} htmlFor={`os-${field}`} required error={errors[field]}>
               <Select
                 id={`os-${field}`}
                 disabled={disabled}
@@ -298,6 +290,12 @@ export function OnSiteSurveyFields({
                     {s.label}
                   </option>
                 ))}
+                {/* Giá trị của biên bản cũ: vẫn hiện để không tự đổi, nhưng không chọn lại được */}
+                {value[field] !== '' && !SUITABILITIES.some((s) => s.value === value[field]) && (
+                  <option value={value[field]} disabled>
+                    {suitabilityLabel(value[field])}
+                  </option>
+                )}
               </Select>
             </Field>
           ))}
@@ -318,44 +316,12 @@ export function OnSiteSurveyFields({
         >
           {textArea('safetyRequirements', 'os-safetyRequirements', LIMITS.longNoteLength, 2)}
         </Field>
-        <fieldset
-          aria-describedby={errors.installationFeasibility ? fieldMessageId('os-installationFeasibility') : undefined}
-        >
-          <legend className="mb-3 text-body font-medium text-fg">
-            Khả năng lắp đặt
-            <span aria-hidden className="text-fg-2">
-              {' *'}
-            </span>
-          </legend>
-          <div className="space-y-3">
-            {INSTALLATION_FEASIBILITIES.map((option) => (
-              <Radio
-                key={option.value}
-                name="os-installationFeasibility"
-                value={option.value}
-                disabled={disabled}
-                checked={value.installationFeasibility === option.value}
-                onChange={() => onChange({ installationFeasibility: option.value })}
-                label={option.label}
-                description={
-                  option.value === 'FEASIBLE' ? (
-                    <>
-                      {option.hint}
-                      <FeasibilityRequirements className="mt-1 block" />
-                    </>
-                  ) : (
-                    option.hint
-                  )
-                }
-              />
-            ))}
-          </div>
-          {errors.installationFeasibility && (
-            <p id={fieldMessageId('os-installationFeasibility')} className="mt-2 text-meta text-danger" role="alert">
-              {errors.installationFeasibility}
-            </p>
-          )}
-        </fieldset>
+        <p className="text-body">
+          <span className="font-medium text-fg">Khả năng lắp đặt: </span>
+          {feasibility
+            ? feasibilityLabel(feasibility)
+            : 'Chọn đủ ba tiêu chí. Cả ba phù hợp là lắp được, một tiêu chí không phù hợp là không lắp được.'}
+        </p>
         {(needsReasons || value.feasibilityReasons !== '') && (
           <Field
             label="Lý do và việc cần làm"

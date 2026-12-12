@@ -120,6 +120,19 @@ export type KindCapacityView = {
   blocker: string | null
   /** Các kỳ PANEL của loại này gia hạn được ngay (mỗi kỳ gia hạn một lần) */
   renewableSubscriptionIds: string[]
+  /** Số tấm mua mặc định khi không chọn tấm (backend 45e0452); 0 khi phải chọn tấm */
+  defaultQuantity?: number
+  /** Số tấm đủ điều kiện nhiều hơn hợp đồng: phải chọn đúng tấm, không mua mặc định */
+  selectionRequired?: boolean
+}
+
+/** Tấm pin không mua gói được và vì sao: NON_OPERATIONAL | PENDING_ACCEPTANCE | REPLACED */
+export type ExcludedPanelView = {
+  assetId: string
+  serialNumber: string | null
+  quantity: number
+  status: string
+  reason: string
 }
 
 /**
@@ -137,6 +150,9 @@ export type PanelEligibilityView = {
   kinds: KindCapacityView[]
   /** Gói PER_PANEL đang bán */
   perPanelPackages: PackageView[]
+  /** Số tấm theo hợp đồng; null khi không xác định được */
+  contractedPanelUnits?: number | null
+  excludedPanels?: ExcludedPanelView[] | null
 }
 
 /** Một lượt bảo trì của gói MAINTENANCE */

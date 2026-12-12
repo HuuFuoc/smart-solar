@@ -39,6 +39,7 @@ export function SurveyConclusion({ survey: s }: { survey: SurveyConclusionView |
             k: 'Kết cấu mái',
             v: s.structuralSuitability ? suitabilityLabel(s.structuralSuitability) : 'Chưa đánh giá',
           },
+          ...(s.fireSafetySuitability ? [{ k: 'An toàn PCCC', v: suitabilityLabel(s.fireSafetySuitability) }] : []),
           {
             k: 'Hệ thống điện',
             v: s.electricalSuitability ? suitabilityLabel(s.electricalSuitability) : 'Chưa đánh giá',

@@ -40,8 +40,9 @@ export const targetAssets = (selection: PanelSelection): PurchaseTargetAssetRequ
 export type SelectionErrors = { rows: Record<string, string>; total: string | null }
 
 /**
- * Lỗi của lựa chọn tấm pin, theo đúng giới hạn backend trả: mỗi dòng là số nguyên từ 1 tới số tấm còn mua được của dòng; tài sản
- * phải là tấm pin đang hoạt động của công trình; tổng ít nhất 1 tấm và không quá số còn mua được của loại gói
+ * Lỗi của lựa chọn tấm pin, theo đúng giới hạn backend trả: mỗi dòng là số nguyên từ 1 tới số tấm còn mua được của dòng; lô không
+ * có serial thì mua cả lô hoặc không (backend 45e0452); tài sản phải là tấm pin đang hoạt động của công trình; tổng ít nhất 1 tấm và
+ * không quá số còn mua được của loại gói
  */
 export function selectionErrors(
   view: Pick<PanelEligibilityView, 'panels' | 'kinds'>,
@@ -60,6 +61,10 @@ export function selectionErrors(
     if (!Number.isInteger(units) || units < 1) rows[assetId] = 'Số tấm là số nguyên từ 1 trở lên.'
     else if (available === 0) rows[assetId] = 'Tấm pin này không còn mua thêm được gói loại này.'
     else if (units > available) rows[assetId] = `Chỉ còn mua được tối đa ${available} tấm.`
+    else if (panel.isLot && available < panel.quantity)
+      rows[assetId] = 'Lô này đã có tấm có gói. Cần kỹ thuật viên xác định từng tấm trước khi mua phần còn lại.'
+    else if (panel.isLot && units !== panel.quantity)
+      rows[assetId] = `Lô không có serial: mua cả lô ${panel.quantity} tấm.`
   }
   const total = selectionUnits(selection)
   const capacity = kindCapacity(view, kind)?.availableUnits ?? 0
@@ -80,6 +85,7 @@ export const hasSelectionErrors = (e: SelectionErrors) => Object.keys(e.rows).le
 const packageIds = (kind: string, packageId: string) => ({
   maintenancePackageId: kind === 'MAINTENANCE' ? packageId : null,
   disasterPackageId: kind === 'DISASTER_PROTECTION' ? packageId : null,
+  ...(kind === 'WARRANTY_EXTENSION' && { warrantyExtensionPackageId: packageId }),
 })
 
 /**
@@ -123,52 +129,28 @@ export function panelPurchaseBody(input: {
   }
 }
 
-/**
- * Gói bảo vệ thiên tai mua mới (backend 1cc8805) luôn bảo vệ toàn bộ tấm pin đang hoạt động của hợp đồng: khách không chọn tấm pin,
- * không nhập số lượng, không mua phần còn lại. Gói gia hạn bảo hành và gói khác theo tấm pin vẫn chọn tấm như trước
- */
-export const isFullContractKind = (kind: string) => kind === 'DISASTER_PROTECTION'
+/** Số tấm mua mặc định của loại gói (backend tính); 0 khi phải chọn tấm */
+export const defaultUnits = (view: Pick<PanelEligibilityView, 'kinds'>, kind: string) => {
+  const capacity = kindCapacity(view, kind)
+  return capacity && !capacity.selectionRequired ? (capacity.defaultQuantity ?? 0) : 0
+}
 
 /**
- * Body mua gói bảo vệ thiên tai cho cả hợp đồng: chỉ id gói thiên tai, không `quantity`, không `targetAssets`, không
- * `renewsSubscriptionId`, `includeContract` false. Backend tự lấy mọi tấm pin đang hoạt động và tính số tiền
+ * Body mua theo số tấm mặc định của backend: không gửi `quantity`, `targetAssets` (backend 45e0452 tự lấy tấm đủ điều kiện chưa có
+ * gói cùng loại, không quá số tấm của hợp đồng). Chỉ dùng khi `defaultQuantity` > 0
  */
-export function fullContractPurchaseBody(input: {
+export function defaultPurchaseBody(input: {
   contractId: string
+  kind: string
   packageId: string
   paymentMethod: 'ONLINE' | 'CASH'
 }): PurchaseRequest {
   return {
     contractId: input.contractId,
-    maintenancePackageId: null,
-    disasterPackageId: input.packageId,
+    ...packageIds(input.kind, input.packageId),
     includeContract: false,
     paymentMethod: input.paymentMethod,
   }
-}
-
-/** Số tấm pin gói thiên tai cả hợp đồng sẽ bảo vệ: số tấm đang hoạt động backend đếm cho loại gói (thiếu thì 0) */
-export const fullContractUnits = (view: Pick<PanelEligibilityView, 'kinds'>, kind: string) =>
-  kindCapacity(view, kind)?.activePanelUnits ?? 0
-
-/**
- * Chi phí dự kiến của gói cả hợp đồng: đơn giá × tổng số tấm pin (không phải chỉ phần chưa có gói). Số tiền thật là của lần thanh
- * toán backend trả về
- */
-export const fullContractEstimate = (unitPrice: number, units: number) => unitPrice * units
-
-/**
- * Vì sao chưa mua được gói thiên tai cả hợp đồng: các lý do chung của `purchaseBlock`, thêm trường hợp một phần tấm pin đang có
- * gói cùng loại (còn hiệu lực hoặc đang chờ thanh toán) theo số backend trả. Gói mới phải phủ toàn bộ nên không mua phần còn lại
- */
-export function fullContractBlock(
-  view: Pick<PanelEligibilityView, 'contractFullyPaid' | 'handedOver' | 'reason' | 'panels' | 'kinds'>,
-  kind: string,
-): PurchaseBlock | null {
-  const base = purchaseBlock(view, kind)
-  if (base) return base
-  const capacity = kindCapacity(view, kind)
-  return capacity && capacity.availableUnits < capacity.activePanelUnits ? 'partly-held' : null
 }
 
 /** Body gia hạn một kỳ PANEL: backend lấy các tấm của kỳ đó (không gửi `targetAssets`), kỳ mới bắt đầu khi kỳ cũ hết */
@@ -188,15 +170,7 @@ export function renewalBody(input: {
   }
 }
 
-export type PurchaseBlock =
-  | 'not-paid'
-  | 'not-handed-over'
-  | 'cancelled'
-  | 'no-panels'
-  | 'kind-blocked'
-  | 'sold-out'
-  /** Chỉ gói cả hợp đồng: một phần tấm pin đã có gói cùng loại */
-  | 'partly-held'
+export type PurchaseBlock = 'not-paid' | 'not-handed-over' | 'cancelled' | 'no-panels' | 'kind-blocked' | 'sold-out'
 
 /**
  * Vì sao chưa mua được gói loại này cho công trình, theo đúng cờ backend trả: hợp đồng chưa trả đủ, chưa bàn giao, công trình đã

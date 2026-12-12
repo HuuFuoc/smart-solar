@@ -17,7 +17,6 @@ import { destinationLabel, managerPickupTodo } from '@/features/after-sales/pick
 import { DuplicateOfNotice, RequestClosePanel } from '@/features/after-sales/RequestClosePanel'
 import { canDecideClaim } from '@/features/after-sales/managerAfterSalesRules'
 import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
-import { FinancialReviewPanel } from '@/features/refunds/FinancialReviewPanel'
 import { WarrantyActivationPanel } from '@/features/after-sales/WarrantyActivationPanel'
 import { ScheduleVisitForm } from '@/features/after-sales/ScheduleVisitForm'
 import { QuotationDetail, ServiceItemList, ServiceVisitList } from '@/features/after-sales/ServiceRequestParts'
@@ -287,11 +286,6 @@ function AfterSalesRequestPage({
               <div className="sv-card empty:hidden">
                 <ManagerPickupPanel request={r} role={role} />
               </div>
-              {role === 'admin' && (
-                <div className="sv-card empty:hidden">
-                  <FinancialReviewPanel request={r} />
-                </div>
-              )}
               {open && role === 'admin' && (
                 <div className="sv-card">
                   <SchedulePanel request={r} zoneId={project.data?.zone?.zoneId ?? null} />

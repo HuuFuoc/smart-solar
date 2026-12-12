@@ -5,8 +5,6 @@ import {
   PAYMENT_DESK_STATUSES,
   PAYMENT_ITEM_STATUSES,
   PAYMENT_ITEM_TYPES,
-  UNAPPLIED_FILTERS,
-  UNAPPLIED_STATUSES,
 } from '@/common/paymentDesk'
 import { PAYMENT_METHODS } from '@/common/contract'
 import { Badge } from '@/components/common/ui/badge'
@@ -297,35 +295,15 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
 
 function UnappliedTab() {
   const [params, setParams] = useSearchParams()
-  const status = params.get('loai') ?? ''
   const page = pageOf(params.get('trang'))
-  const query = useUnappliedMoneyQuery(status || null, page, PAGE_SIZE)
-  const setStatus = (next: string) =>
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev)
-        p.set('loai', next)
-        p.delete('trang')
-        return p
-      },
-      { replace: true },
-    )
+  const query = useUnappliedMoneyQuery(page, PAGE_SIZE)
 
   return (
     <>
       <Notice className="mb-4">
-        Tiền đã nhận nhưng không áp vào khoản nào (trả trùng, sai số tiền, trả sau hạn). Không tính vào doanh thu. Việc
-        trả lại khách do kế toán làm ngoài hệ thống.
+        Đã nhận, chưa áp dụng: tiền đã nhận nhưng không áp vào khoản nào (trả trùng, sai số tiền, trả sau hạn). Không
+        tính vào doanh thu. Sổ chỉ để đối soát.
       </Notice>
-      <Field label="Trạng thái" htmlFor="unapplied-status" className="mb-4 max-w-xs">
-        <Select id="unapplied-status" value={status} active={status !== ''} onChange={(e) => setStatus(e.target.value)}>
-          {UNAPPLIED_FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
       <QueryBoundary query={query}>
         {(data) =>
           data.items.length === 0 ? (
@@ -337,31 +315,21 @@ function UnappliedTab() {
                   <tr>
                     <Th>Ghi nhận lúc</Th>
                     <Th>Lý do</Th>
-                    <Th>Trạng thái</Th>
                     <Th className="text-right">Số tiền</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map((r) => {
-                    const meta = UNAPPLIED_STATUSES[r.status] ?? { label: r.status, tone: 'neutral' as const }
-                    return (
-                      <Tr key={r.recordId}>
-                        <Td label="Ghi nhận lúc" className="tnum">
-                          {formatMoment(r.createdAt)}
-                        </Td>
-                        <Td label="Lý do">{unappliedReasonText(r.reason)}</Td>
-                        <Td label="Trạng thái">
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
-                          {r.refundedAt && (
-                            <p className="tnum text-meta text-fg-2">Trả lại lúc {formatMoment(r.refundedAt)}</p>
-                          )}
-                        </Td>
-                        <Td label="Số tiền" className="tnum lg:text-right">
-                          {formatMoney(r.amount, 'VND')}
-                        </Td>
-                      </Tr>
-                    )
-                  })}
+                  {data.items.map((r) => (
+                    <Tr key={r.recordId}>
+                      <Td label="Ghi nhận lúc" className="tnum">
+                        {formatMoment(r.recordedAt)}
+                      </Td>
+                      <Td label="Lý do">{unappliedReasonText(r.reason)}</Td>
+                      <Td label="Số tiền" className="tnum lg:text-right">
+                        {formatMoney(r.amount, 'VND')}
+                      </Td>
+                    </Tr>
+                  ))}
                 </tbody>
               </Table>
               <ListPager

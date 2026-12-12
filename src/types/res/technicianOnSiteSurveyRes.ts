@@ -15,7 +15,7 @@ export type OnSiteSurveyData = {
   roofCondition: string | null
   electricalCabinetNotes: string | null
   electricalConnectionNotes: string | null
-  /** FEASIBLE | FEASIBLE_WITH_CONDITIONS | NOT_FEASIBLE */
+  /** FEASIBLE | NOT_FEASIBLE, do backend suy ra từ ba tiêu chí; FEASIBLE_WITH_CONDITIONS chỉ ở biên bản cũ */
   installationFeasibility: string | null
   proposedInverterLocation: string | null
   proposedPanelLayoutNotes: string | null
@@ -27,12 +27,14 @@ export type OnSiteSurveyData = {
   /** Thiết bị và dịch vụ kỹ thuật viên chốt; null khi chưa ghi. Báo giá tự lập đọc bảng này */
   billOfMaterials: OnSiteSurveyBillOfMaterials | null
   // Đánh giá kỹ thuật để quản lý duyệt hợp đồng (backend a36a92c); biên bản cũ thì null
-  /** SUITABLE | SUITABLE_WITH_CONDITIONS | NOT_SUITABLE */
+  /** SUITABLE | NOT_SUITABLE (SUITABLE_WITH_CONDITIONS chỉ ở biên bản cũ) */
   structuralSuitability: string | null
   structuralAssessmentNotes: string | null
   electricalSuitability: string | null
   safetyRequirements: string | null
   feasibilityReasons: string | null
+  /** Tiêu chí thứ ba từ 12/12/2026; biên bản cũ thì null */
+  fireSafetySuitability?: string | null
 }
 
 /** BillOfMaterialsInput: chỉ mã sản phẩm + số lượng theo đơn vị của sản phẩm, không có giá */

@@ -37,8 +37,8 @@ export function confirmCash(attemptId: string, body: CashConfirmationRequest) {
   return post<PaymentAttemptView>(ENDPOINTS.managerPayments.cashConfirm(attemptId), body)
 }
 
-export function listUnappliedMoney(status: string | null, page: number, pageSize: number) {
+export function listUnappliedMoney(page: number, pageSize: number) {
   return get<PagedResult<UnappliedMoneyView>>(ENDPOINTS.managerAfterSales.unappliedMoney, {
-    params: { status: status ?? undefined, page, pageSize },
+    params: { page, pageSize },
   })
 }

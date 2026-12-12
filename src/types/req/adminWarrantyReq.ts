@@ -19,6 +19,7 @@ export type FaultRequest = {
 export type PolicyFaultRequest = {
   faultCode?: string | null
   treatment?: string | null
+  replacementEligible?: boolean | null
 }
 
 export type PolicyRequest = {
@@ -38,4 +39,8 @@ export type PolicyRequest = {
   faults?: PolicyFaultRequest[] | null
   /** Format: int32 */
   expectedRevision?: number | null
+  /** Format: int32 */
+  replacementDurationMonths?: number | null
+  replacementConditions?: string | null
+  replacementExclusions?: string | null
 }

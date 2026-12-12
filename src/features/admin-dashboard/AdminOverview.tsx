@@ -214,7 +214,7 @@ export function AdminOverview({ view }: { view: AdminOverviewView }) {
         <Distribution title="Buổi hẹn sau bán đang mở" buckets={view.openServiceVisitsByStatus} label={L.visit} />
         <Distribution
           title="Tiền chưa áp vào khoản nào"
-          buckets={view.refundRecordsByStatus}
+          buckets={view.unappliedPayments ? [view.unappliedPayments] : []}
           label={L.unapplied}
           money
         />

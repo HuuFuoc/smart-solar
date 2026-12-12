@@ -153,6 +153,9 @@ export const ENDPOINTS = {
     // Phiếu nhận thiết bị mang đi sửa: khách xác nhận đã giao thiết bị
     acknowledgePickup: (receiptId: string) =>
       `/customers/me/after-sales/pickup-receipts/${encode(receiptId)}/acknowledge`,
+    // Một lần hẹn trả cho nhiều thiết bị đã sẵn sàng của cùng yêu cầu
+    returnBooking: (requestId: string) =>
+      `/customers/me/after-sales/requests/${encode(requestId)}/equipment-return-booking`,
   },
 
   // Kinh doanh
@@ -348,8 +351,6 @@ export const ENDPOINTS = {
     candidates: (projectId: string) => `/installation-projects/${encode(projectId)}/technician-candidates`,
     contractedEquipment: (projectId: string) => `/installation-projects/${encode(projectId)}/contracted-equipment`,
     assignment: (projectId: string) => `/installation-projects/${encode(projectId)}/assignment`,
-    checklistItem: (projectId: string, itemId: string) =>
-      `/installation-projects/${encode(projectId)}/checklist/${encode(itemId)}`,
     cancel: (projectId: string) => `/installation-projects/${encode(projectId)}/cancel`,
     // Quản lý / quản trị chỉ trả báo cáo về làm lại; nghiệm thu là của khách (nghiệm thu nội bộ cũ trả 410 từ 7d27054)
     returnToRework: (projectId: string) => `/installation-projects/${encode(projectId)}/return-to-rework`,
@@ -401,6 +402,8 @@ export const ENDPOINTS = {
     pickupOutcome: (pickupItemId: string) => `/manager/after-sales/pickup-items/${encode(pickupItemId)}/outcome`,
     pickupReplacement: (pickupItemId: string) =>
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/replacement`,
+    pickupReadyForReturn: (pickupItemId: string) =>
+      `/manager/after-sales/pickup-items/${encode(pickupItemId)}/ready-for-return`,
   },
   // Bàn thu tiền: mọi lần thanh toán (lọc cách trả, trạng thái, ngày). Xác nhận tiền mặt ở đây chỉ còn cho hợp đồng trả 100% cách cũ
   // và báo giá lắp đặt trả trước, chỉ quản trị (Business V4); tiền mặt khác do kỹ thuật viên được giao xác nhận
@@ -651,12 +654,7 @@ export const ENDPOINTS = {
     signatureUrl: (contractId: string, signatureId: string) =>
       `/customers/me/contracts/${encode(contractId)}/signing/signatures/${encode(signatureId)}/url`,
   },
-  // Điều kiện kỹ thuật trước khi thi công: quản lý và quản trị xem, chỉ quản lý quyết định
-  installationReadiness: {
-    staff: (projectId: string) => `/staff/installation-projects/${encode(projectId)}/readiness`,
-    decide: (projectId: string) => `/manager/installation-projects/${encode(projectId)}/readiness`,
-  },
-  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được, hoàn tiền
+  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được
   structuredAfterSales: {
     techFaults: '/technicians/me/after-sales/diagnostic-faults',
     warrantyContext: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-context`,
@@ -678,9 +676,5 @@ export const ENDPOINTS = {
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/unrepaired-return`,
     returnAcknowledgement: (pickupItemId: string) =>
       `/customers/me/after-sales/pickup-items/${encode(pickupItemId)}/return-acknowledgement`,
-    refunds: '/sales/after-sales/refunds',
-    settleRefund: (refundId: string) => `/sales/after-sales/refunds/${encode(refundId)}/settle`,
-    financialReview: (pickupItemId: string) =>
-      `/sales/after-sales/pickup-items/${encode(pickupItemId)}/financial-review`,
   },
 } as const

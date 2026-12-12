@@ -152,6 +152,11 @@ export function approvePickupReplacement(pickupItemId: string, body: Replacement
   return post<PickupReceiptView>(api.pickupReplacement(pickupItemId), body)
 }
 
+/** Thiết bị đã có quyết định đã về công ty, sẵn sàng trả; gọi lại không đổi gì */
+export function markPickupReadyForReturn(pickupItemId: string) {
+  return post<PickupReceiptView>(api.pickupReadyForReturn(pickupItemId))
+}
+
 // shortcut: đọc tối đa 10 trang (1000 thiết bị), công trình lớn hơn thì cần tìm theo serial
 const EQUIPMENT_PAGE_SIZE = 100
 const EQUIPMENT_MAX_PAGES = 10

@@ -5,7 +5,14 @@ import { FormActions } from '@/components/common/ui/form-actions'
 import { Checkbox, DateField, Field, Input, Select, TimeSelect } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { openVisit, visitPurposeLabel } from '@/features/after-sales/serviceDisplay'
-import { addDays, formatTime, todayVn, vnDate, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
+import {
+  addDays,
+  formatMoment,
+  formatTime,
+  todayVn,
+  vnDate,
+  vnTimestamp,
+} from '@/features/scheduling/schedulingDisplay'
 import { CandidateList } from '@/features/installation-projects/CandidateList'
 import { useScheduleVisitMutation } from '@/hooks/useManagerAfterSales'
 import { useTechnicianCandidatesQuery } from '@/hooks/useManagerInstallations'
@@ -76,6 +83,10 @@ export function ScheduleVisitForm({
   const [error, setError] = useState<string | null>(null)
   const [checked, setChecked] = useState<{ startsAt: string; endsAt: string } | null>(null)
   const candidates = useTechnicianCandidatesQuery(request.projectId, checked)
+  // Thiết bị khách đã hẹn nhận lại: một buổi trả cho cả nhóm, kể cả khi thiết bị khác của yêu cầu còn chờ quyết định
+  const bookedReturns = (request.equipmentPickups ?? []).flatMap((r) =>
+    r.items.filter((i) => i.returnBookedAt && i.status === 'UNDER_REPAIR'),
+  )
   const interval = { startsAt: vnTimestamp(date, from), endsAt: vnTimestamp(date, to) }
   // Kết quả chỉ đúng cho khung đã kiểm tra; đổi ngày / giờ thì ẩn để không chọn theo kết quả cũ
   const checkedCurrent = checked?.startsAt === interval.startsAt && checked.endsAt === interval.endsAt
@@ -138,6 +149,24 @@ export function ScheduleVisitForm({
           ? `Đổi buổi ${visitPurposeLabel(purpose).toLowerCase()} đã hẹn. Kỹ thuật viên phải nhận lại lịch mới.`
           : `Hẹn buổi ${visitPurposeLabel(purpose).toLowerCase()}. Kỹ thuật viên nhận việc rồi mới tới.`}
       </p>
+      {bookedReturns.length > 0 && (
+        <Notice tone="info">
+          Khách hẹn nhận lại {bookedReturns.length} thiết bị
+          {request.preferredStartsAt ? `, muốn lúc ${formatMoment(request.preferredStartsAt)}` : ''}:
+          <ul className="mt-1 list-disc pl-5">
+            {bookedReturns.map((i) => (
+              <li key={i.pickupItemId} className="tnum">
+                {i.manufacturer} {i.model}, serial {i.replacement?.serialNumber ?? i.originalSerialNumber}
+                {i.returnKind === 'REPLACEMENT'
+                  ? ' (thiết bị thay thế)'
+                  : i.returnKind === 'UNREPAIRED_ORIGINAL'
+                    ? ' (trả nguyên trạng)'
+                    : ' (đã sửa)'}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Field label="Kỹ thuật viên" htmlFor="visit-technician" required className="sm:col-span-2 xl:col-span-1">
           <Select id="visit-technician" value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>

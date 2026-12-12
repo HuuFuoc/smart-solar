@@ -71,6 +71,31 @@ export type ServiceItemDiagnosisView = {
   repairWarrantyEndsAt: string | null
   requiredRemedies: string[] | null
   payableRemedies: string[] | null
+  /** ELIGIBLE | NOT_ELIGIBLE | REQUIRES_REVIEW | null (backend 45e0452) */
+  replacementEligibilityResult?: string | null
+  replacementEvaluation?: ReplacementEvaluationView | null
+}
+
+/**
+ * Đánh giá đổi mới miễn phí của backend (ReplacementEligibility). Ngày tính từ ngày bắt đầu bảo hành gốc. Quản lý vẫn phải duyệt
+ * thiết bị thay thật; `basis` LEGACY_REMEDY_SCOPE là hợp đồng cũ, INDEPENDENT_REPLACEMENT_POLICY là điều khoản đổi mới riêng
+ */
+export type ReplacementEvaluationView = {
+  result: string
+  reasonCodes: string[]
+  explanation: string
+  policySnapshotId: string | null
+  replacementDurationMonths: number | null
+  replacementStartsAt: string | null
+  replacementEndsAt: string | null
+  withinReplacementPeriod: boolean | null
+  faultReplacementEligible: boolean | null
+  replacementConditions: string | null
+  replacementExclusions: string | null
+  missingConditions: string[]
+  incidentAt: string
+  evaluatedAt: string
+  basis: string
 }
 
 export type AssetWarrantyContextView = {
@@ -132,22 +157,4 @@ export type RepairWarrantyView = {
   startsAt: string | null
   endsAt: string | null
   policy: ContractWarrantyItemView | null
-}
-
-export type RefundView = {
-  refundId: string
-  /** APPROVED (chờ chuyển tiền) | PENDING_APPROVAL | REFUNDED | REJECTED */
-  status: string
-  serviceItemId: string | null
-  quotationId: string | null
-  requestId: string | null
-  paymentAttemptId: string | null
-  paidAmount: number
-  refundAmount: number | null
-  reason: string
-  createdAt: string
-  refundedAt: string | null
-  refundReference: string | null
-  evidenceFileId: string | null
-  revision: number
 }
