@@ -14,10 +14,7 @@ export const ROOF_CONDITIONS = [
   { value: 'POOR', label: 'Kém' },
 ] as const
 
-/**
- * Ba yêu cầu kỹ thuật viên xét tại công trình trước khi kết luận khả năng lắp đặt. Cũng là căn cứ của ba mục checklist trước
- * khi thi công (kết cấu mái, PCCC, đấu nối điện) mà quản lý / quản trị xác nhận
- */
+/** Ba yêu cầu kỹ thuật viên xét tại công trình trước khi kết luận khả năng lắp đặt (kết cấu mái, PCCC, đấu nối điện) */
 export const FEASIBILITY_REQUIREMENTS = [
   {
     key: 'STRUCTURAL',
@@ -54,11 +51,24 @@ export const INSTALLATION_FEASIBILITIES = [
   },
 ] as const
 
-/** Đánh giá riêng kết cấu và điện. Không phù hợp ở mục nào thì không được kết luận "Lắp được" */
+/**
+ * Đánh giá riêng kết cấu, điện và PCCC (đánh giá của kỹ thuật viên, không phải văn bản pháp lý). Có mục "Không phù hợp" hoặc "Phù
+ * hợp, có điều kiện" thì không được kết luận "Lắp được"
+ */
 export const SUITABILITIES = [
   { value: 'SUITABLE', label: 'Phù hợp' },
   { value: 'SUITABLE_WITH_CONDITIONS', label: 'Phù hợp, có điều kiện' },
   { value: 'NOT_SUITABLE', label: 'Không phù hợp' },
+] as const
+
+/**
+ * Giấy tờ pháp lý công trình cần trước khi thi công (`requiredPermits`, cùng mã với checklist của dự án). Mảng rỗng là không cần giấy
+ * tờ nào, null là chưa đánh giá
+ */
+export const REQUIRED_PERMITS = [
+  { value: 'GRID_CONNECTION_APPROVAL', label: 'Thoả thuận đấu nối điện (EVN)' },
+  { value: 'FIRE_SAFETY_APPROVAL', label: 'Văn bản thẩm duyệt PCCC' },
+  { value: 'STRUCTURAL_ASSESSMENT', label: 'Biên bản kiểm định kết cấu' },
 ] as const
 
 /** Loại ảnh / tài liệu. Backend bắt ít nhất một ảnh loại ROOF trước khi hoàn thành */

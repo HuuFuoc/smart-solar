@@ -5,6 +5,7 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { Checkbox } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { SignaturePad } from '@/features/contract-review/SignaturePad'
+import { statementDisplayText } from '@/features/contract-review/reviewDisplay'
 import { FormError } from '@/features/warranty/FormError'
 import { useCompanySignMutation } from '@/hooks/useContractSigning'
 import { useFileUpload } from '@/hooks/useFiles'
@@ -52,7 +53,7 @@ export function CompanySignDialog({ p, onClose }: { p: SigningPackageView; onClo
       open
       onOpenChange={(open) => !open && !busy && onClose()}
       dismissible={!busy}
-      className="max-w-xl"
+      className="max-w-2xl"
       aria-label="Ký xác nhận hợp đồng"
     >
       <DialogTitle>Ký xác nhận hợp đồng</DialogTitle>
@@ -63,7 +64,7 @@ export function CompanySignDialog({ p, onClose }: { p: SigningPackageView; onClo
         <SignaturePad disabled={busy} onChange={setFile} />
         <Checkbox
           label="Tôi đã đọc toàn bộ hợp đồng và đồng ý ký"
-          description={opened.statement.text}
+          description={statementDisplayText(opened.statement.text)}
           checked={accepted}
           disabled={busy}
           onChange={(e) => setAccepted(e.target.checked)}

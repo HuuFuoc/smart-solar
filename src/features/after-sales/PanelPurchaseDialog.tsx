@@ -320,8 +320,8 @@ export function PanelPurchaseDialog({
             )}
             {view && !block && method === 'CASH' && (
               <p className="text-body text-fg-2">
-                Bạn trả tiền mặt cho kỹ thuật viên Smart Solar và giữ phiếu thu. Gói chỉ được ghi nhận khi nhân viên kinh
-                doanh xác nhận phiếu thu.
+                Bạn trả tiền mặt cho kỹ thuật viên Smart Solar và giữ phiếu thu. Gói chỉ được ghi nhận khi nhân viên
+                kinh doanh xác nhận phiếu thu.
               </p>
             )}
           </div>

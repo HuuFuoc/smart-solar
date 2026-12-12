@@ -336,8 +336,8 @@ export function InstallmentPaymentBlock({
         >
           <DialogTitle>{actor === 'customer' ? 'Trả tiền mặt?' : 'Khách trả tiền mặt?'}</DialogTitle>
           <p className="mt-2 text-body text-fg-2">
-            {name} {formatVnd(view.amount)}. Chọn tiền mặt chưa phải đã trả: kỹ thuật viên phụ trách xác nhận khi nhận đủ
-            tiền thì khoản này mới được ghi đã trả.
+            {name} {formatVnd(view.amount)}. Chọn tiền mặt chưa phải đã trả: kỹ thuật viên phụ trách xác nhận khi nhận
+            đủ tiền thì khoản này mới được ghi đã trả.
           </p>
           {error && (
             <div role="alert" className="mt-4">

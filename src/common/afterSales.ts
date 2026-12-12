@@ -56,8 +56,9 @@ export const PAYMENT_ATTEMPT_STATUSES: Record<string, { label: string; tone: Ton
   CANCELLED: { label: 'Link đã huỷ', tone: 'neutral' },
   EXPIRED: { label: 'Link đã hết hạn', tone: 'neutral' },
   FAILED: { label: 'Không tạo được link', tone: 'neutral' },
-  REVIEW_REQUIRED: { label: 'Chờ Smart Solar đối soát', tone: 'warn' },
-  REFUND_REQUIRED: { label: 'Chờ Smart Solar hoàn tiền', tone: 'warn' },
+  // Backend 41c6517 không hoàn tiền trong ứng dụng: REFUND_REQUIRED (dòng cũ) hiện như REVIEW_REQUIRED
+  REVIEW_REQUIRED: { label: 'Đã nhận, đang đối soát', tone: 'warn' },
+  REFUND_REQUIRED: { label: 'Đã nhận, đang đối soát', tone: 'warn' },
 }
 
 /** Lần trả tiền mặt: chỉ thành đã trả khi kinh doanh / quản trị xác nhận đã thu */
@@ -385,5 +386,5 @@ export const DASHBOARD_MONEY_KEYS: readonly string[] = [
   'collected_total',
 ]
 
-/** Nhóm không làm hoàn tiền: bỏ số đã hoàn và thực thu (luôn bằng tổng thu) */
+/** Backend 41c6517 bỏ hai số này; máy chủ cũ còn trả thì vẫn ẩn */
 export const DASHBOARD_HIDDEN_KEYS: readonly string[] = ['refunded', 'net_collected']

@@ -205,11 +205,7 @@ function InstallationProjectsPage({ portal }: { portal: 'manage' | 'admin' }) {
                   >
                     {(pageRows) => (
                       <div className="border-t border-line px-4">
-                        <ProjectTable
-                          rows={pageRows}
-                          detailPattern={detailPattern}
-                          readinessPattern={ROUTES[portal].installationReadiness}
-                        />
+                        <ProjectTable rows={pageRows} detailPattern={detailPattern} />
                       </div>
                     )}
                   </PagedList>

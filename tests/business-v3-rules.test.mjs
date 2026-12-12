@@ -32,7 +32,6 @@ import {
   supplementErrors,
   supplementKey,
 } from '../src/features/contract-review/reviewDisplay.ts'
-import { canSettle, reviewAmountError, settleErrors } from '../src/features/refunds/refundRules.ts'
 import { faultApplies, faultErrors, emptyPolicyDraft, policyErrors } from '../src/features/warranty/policyForm.ts'
 import { checkIsVacuous, missingFaultScopes } from '../src/features/warranty/warrantyDisplay.ts'
 
@@ -244,6 +243,15 @@ describe('thay thiết bị và thiết bị sửa không được', () => {
       financial: 'REFUND_DUE',
     })
   })
+  test('41c6517: sửa có trả tiền mà không sửa được chỉ ghi nhận, mới hơn lịch sử hoàn tiền cũ', () => {
+    const history = [
+      event('FAILED_REPAIR_REFUND_DUE', `item ${ITEM}: 100`),
+      event('PAID_REPAIR_NOT_COMPLETED', `item ${ITEM}: quotation q1 (100 VND) was paid`, '2026-12-12T02:00:00Z'),
+    ]
+    assert.equal(pickupResolution(history, receipt, device).financial, 'UNRESOLVED')
+    // Thiết bị khác không bị ảnh hưởng
+    assert.equal(pickupResolution(history, receipt, { ...device, serviceItemId: NEW }).financial, null)
+  })
   test('chưa quyết thì đề xuất hoặc trả lại; đã trả tiền thay thì chỉ ghi thiết bị thay', () => {
     const none = { replacementItemId: null, returnAuthorized: false, financial: null }
     assert.deepEqual(failedPickupActions(receipt, device, none, false, []), {
@@ -270,25 +278,5 @@ describe('thay thiết bị và thiết bị sửa không được', () => {
     assert.equal(canTryUnrepairedReturn(visit, receipt, device), true)
     assert.equal(canTryUnrepairedReturn({ ...visit, status: 'SCHEDULED' }, receipt, device), false)
     assert.equal(canTryUnrepairedReturn(visit, receipt, { ...device, repairOutcome: 'REPAIRED' }), false)
-  })
-})
-
-describe('hoàn tiền', () => {
-  test('số tiền xét: số nguyên từ 0 tới số khách đã trả', () => {
-    assert.equal(reviewAmountError(0, 100), null)
-    assert.ok(reviewAmountError(null, 100))
-    assert.ok(reviewAmountError(101, 100))
-    assert.ok(reviewAmountError(1.5, 100))
-  })
-  test('ghi đã hoàn cần mã giao dịch, chứng từ, thời điểm sau lúc lập và không ở tương lai', () => {
-    const created = '2026-12-10T00:00:00Z'
-    const now = new Date('2026-12-11T00:00:00Z')
-    const ok = { reference: 'FT1', refundedAt: '2026-12-10T10:00:00Z', hasFile: true }
-    assert.deepEqual(settleErrors(ok, created, now), {})
-    assert.ok(settleErrors({ ...ok, refundedAt: '2026-12-12T00:00:00Z' }, created, now).refundedAt)
-    assert.ok(settleErrors({ ...ok, refundedAt: '2026-12-09T00:00:00Z' }, created, now).refundedAt)
-    assert.ok(settleErrors({ ...ok, hasFile: false }, created, now).hasFile)
-    assert.equal(canSettle({ status: 'REFUNDED', refundAmount: 10 }), false)
-    assert.equal(canSettle({ status: 'APPROVED', refundAmount: null }), false)
   })
 })

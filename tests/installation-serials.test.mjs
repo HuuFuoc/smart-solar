@@ -190,7 +190,12 @@ describe('số được phép theo loại thiết bị', () => {
 
   test('bảng tóm tắt: đã lắp, có serial, thiếu serial, còn được ghi', () => {
     const assets = [
-      ...Array.from({ length: 8 }, (_, i) => ({ assetId: `s${i}`, assetType: 'PANEL', serialNumber: `JK${i}`, quantity: 1 })),
+      ...Array.from({ length: 8 }, (_, i) => ({
+        assetId: `s${i}`,
+        assetType: 'PANEL',
+        serialNumber: `JK${i}`,
+        quantity: 1,
+      })),
       { assetId: 'lot', assetType: 'PANEL', serialNumber: null, quantity: 4 },
       { assetId: 'inv', assetType: 'INVERTER', serialNumber: 'INV1', quantity: 1 },
     ]
@@ -201,7 +206,12 @@ describe('số được phép theo loại thiết bị', () => {
   })
 
   test('thay sản phẩm khác vẫn tính chung số của loại: tấm pin thứ 13 không được ghi', () => {
-    const assets = Array.from({ length: 12 }, (_, i) => ({ assetId: `a${i}`, assetType: 'PANEL', serialNumber: `X${i}`, quantity: 1 }))
+    const assets = Array.from({ length: 12 }, (_, i) => ({
+      assetId: `a${i}`,
+      assetType: 'PANEL',
+      serialNumber: `X${i}`,
+      quantity: 1,
+    }))
     const coverage = serialCoverage(items, assets)
     assert.equal(remainingFor('PANEL', coverage), 0)
     assert.match(quantityLimitText(1, 0, 'Tấm pin'), /Đã ghi đủ tấm pin/)
@@ -220,7 +230,15 @@ describe('số được phép theo loại thiết bị', () => {
     const assets = [{ assetId: 'lot', assetType: 'PANEL', serialNumber: null, quantity: 20 }]
     const coverage = serialCoverage([], assets)
     assert.deepEqual(coverage, [
-      { assetType: 'PANEL', contracted: null, registered: 20, withSerial: 0, withoutSerial: 20, remaining: null, over: 0 },
+      {
+        assetType: 'PANEL',
+        contracted: null,
+        registered: 20,
+        withSerial: 0,
+        withoutSerial: 20,
+        remaining: null,
+        over: 0,
+      },
     ])
     assert.equal(remainingFor('PANEL', coverage), null)
     assert.equal(quantityLimitText(500, null, 'Tấm pin'), null)
@@ -266,11 +284,17 @@ describe('lô tạm và báo hoàn thành', () => {
 describe('đổi lô tạm sang serial', () => {
   const items = [{ assetType: 'PANEL', contractedQuantity: 12 }]
   const lotOf = (quantity) => ({ assetId: 'lot', assetType: 'PANEL', serialNumber: null, quantity })
-  const serials = (n) => Array.from({ length: n }, (_, i) => ({ assetId: `s${i}`, assetType: 'PANEL', serialNumber: `S${i}`, quantity: 1 }))
+  const serials = (n) =>
+    Array.from({ length: n }, (_, i) => ({ assetId: `s${i}`, assetType: 'PANEL', serialNumber: `S${i}`, quantity: 1 }))
 
   test('đủ số của lô: xoá lô rồi ghi serial', () => {
     const coverage = serialCoverage(items, [...serials(8), lotOf(4)])
-    assert.deepEqual(lotConversionPlan(lotOf(4), 4, coverage, 'Tấm pin'), { step: 'remove', keep: 0, error: null, note: null })
+    assert.deepEqual(lotConversionPlan(lotOf(4), 4, coverage, 'Tấm pin'), {
+      step: 'remove',
+      keep: 0,
+      error: null,
+      note: null,
+    })
   })
 
   test('ít hơn số của lô: sửa giảm lô, phần còn lại vẫn chờ serial', () => {

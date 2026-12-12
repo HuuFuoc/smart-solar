@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   PAYMENT_DESK_METHODS,
   PAYMENT_DESK_STATUSES,
   PAYMENT_ITEM_STATUSES,
   PAYMENT_ITEM_TYPES,
-  UNAPPLIED_FILTERS,
-  UNAPPLIED_STATUSES,
 } from '@/common/paymentDesk'
 import { PAYMENT_METHODS } from '@/common/contract'
 import { Badge } from '@/components/common/ui/badge'
@@ -23,6 +21,7 @@ import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
 import { receiptDetailPath } from '@/features/cash-receipts/cashReceiptRoutes'
 import { CashConfirmDialog } from '@/features/contracts/CashConfirmDialog'
 import { adminCashConfirmable, cashConfirmerLabel, unappliedReasonText } from '@/features/payments/paymentDeskDisplay'
+import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatMoment, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
 import { useCashReceiptQueueQuery } from '@/hooks/useCashReceipts'
 import {
@@ -32,6 +31,7 @@ import {
   useUnappliedMoneyQuery,
 } from '@/hooks/usePaymentDesk'
 import { ROUTES, withId } from '@/routes/paths'
+import type { UnappliedMoneyView } from '@/types/res/managerAfterSalesRes'
 import type { StaffPaymentAttemptView } from '@/types/res/staffPaymentsRes'
 import { formatMoney } from '@/utils/format'
 
@@ -295,37 +295,34 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
   )
 }
 
-function UnappliedTab() {
+/** Khoản liên quan của một dòng tiền chưa áp: hợp đồng (mở được), báo giá, gói dịch vụ; luôn có mã lần thanh toán */
+function UnappliedLinks({ r, viewer }: { r: UnappliedMoneyView; viewer: Viewer }) {
+  return (
+    <div className="space-y-1">
+      {r.contractId && (
+        <Link className="tnum ui-link block w-fit" to={withId(CONTRACT_PATTERN[viewer], r.contractId)}>
+          Hợp đồng {shortCode(r.contractId)}
+        </Link>
+      )}
+      {r.quotationId && <p className="tnum text-meta text-fg-2">Báo giá {shortCode(r.quotationId)}</p>}
+      {r.subscriptionId && <p className="tnum text-meta text-fg-2">Gói dịch vụ {shortCode(r.subscriptionId)}</p>}
+      <p className="tnum text-meta text-fg-2">Lần thanh toán {shortCode(r.paymentAttemptId)}</p>
+    </div>
+  )
+}
+
+// Sổ chỉ đọc (backend 41c6517): không trạng thái, không duyệt, không hoàn tiền. Thoả thuận với khách làm ngoài hệ thống
+function UnappliedTab({ viewer }: { viewer: Viewer }) {
   const [params, setParams] = useSearchParams()
-  const status = params.get('loai') ?? ''
   const page = pageOf(params.get('trang'))
-  const query = useUnappliedMoneyQuery(status || null, page, PAGE_SIZE)
-  const setStatus = (next: string) =>
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev)
-        p.set('loai', next)
-        p.delete('trang')
-        return p
-      },
-      { replace: true },
-    )
+  const query = useUnappliedMoneyQuery(page, PAGE_SIZE)
 
   return (
     <>
       <Notice className="mb-4">
-        Tiền đã nhận nhưng không áp vào khoản nào (trả trùng, sai số tiền, trả sau hạn). Không tính vào doanh thu. Việc
-        trả lại khách do kế toán làm ngoài hệ thống.
+        Tiền Smart Solar đã nhận nhưng chưa áp vào khoản nào (trả trùng, sai số tiền, trả sau hạn). Không tính vào doanh
+        thu. Việc đối soát với khách làm ngoài hệ thống.
       </Notice>
-      <Field label="Trạng thái" htmlFor="unapplied-status" className="mb-4 max-w-xs">
-        <Select id="unapplied-status" value={status} active={status !== ''} onChange={(e) => setStatus(e.target.value)}>
-          {UNAPPLIED_FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
       <QueryBoundary query={query}>
         {(data) =>
           data.items.length === 0 ? (
@@ -337,31 +334,29 @@ function UnappliedTab() {
                   <tr>
                     <Th>Ghi nhận lúc</Th>
                     <Th>Lý do</Th>
-                    <Th>Trạng thái</Th>
+                    <Th>Khách hàng</Th>
+                    <Th>Liên quan</Th>
                     <Th className="text-right">Số tiền</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map((r) => {
-                    const meta = UNAPPLIED_STATUSES[r.status] ?? { label: r.status, tone: 'neutral' as const }
-                    return (
-                      <Tr key={r.recordId}>
-                        <Td label="Ghi nhận lúc" className="tnum">
-                          {formatMoment(r.createdAt)}
-                        </Td>
-                        <Td label="Lý do">{unappliedReasonText(r.reason)}</Td>
-                        <Td label="Trạng thái">
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
-                          {r.refundedAt && (
-                            <p className="tnum text-meta text-fg-2">Trả lại lúc {formatMoment(r.refundedAt)}</p>
-                          )}
-                        </Td>
-                        <Td label="Số tiền" className="tnum lg:text-right">
-                          {formatMoney(r.amount, 'VND')}
-                        </Td>
-                      </Tr>
-                    )
-                  })}
+                  {data.items.map((r) => (
+                    <Tr key={r.recordId}>
+                      <Td label="Ghi nhận lúc" className="tnum">
+                        {formatMoment(r.recordedAt)}
+                      </Td>
+                      <Td label="Lý do">{unappliedReasonText(r.reason)}</Td>
+                      <Td label="Khách hàng" className="tnum">
+                        Mã {shortCode(r.customerUserId)}
+                      </Td>
+                      <Td label="Liên quan">
+                        <UnappliedLinks r={r} viewer={viewer} />
+                      </Td>
+                      <Td label="Số tiền" className="tnum lg:text-right">
+                        {formatMoney(r.amount, 'VND')}
+                      </Td>
+                    </Tr>
+                  ))}
                 </tbody>
               </Table>
               <ListPager
@@ -419,7 +414,7 @@ function PaymentsPage({ viewer }: { viewer: Viewer }) {
           onChange={(next) => setParams(next ? { muc: next } : {}, { replace: true })}
         />
       )}
-      {tab === 'tien-chua-ap' ? <UnappliedTab /> : <PaymentsTab viewer={viewer} />}
+      {tab === 'tien-chua-ap' ? <UnappliedTab viewer={viewer} /> : <PaymentsTab viewer={viewer} />}
     </div>
   )
 }

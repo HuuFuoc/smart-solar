@@ -165,7 +165,20 @@ export function ContractTracker({
       <PanelBody className="space-y-5">
         <ol className="grid gap-4 sm:gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
           {steps.map((step, i) => (
-            <li key={step.label} className="min-w-0 max-sm:col-span-full max-sm:flex max-sm:items-center max-sm:gap-3">
+            <li
+              key={step.label}
+              className="relative min-w-0 max-sm:col-span-full max-sm:flex max-sm:items-center max-sm:gap-3"
+            >
+              {/* Đường nối từ vòng tròn này sang vòng tròn bước sau, chừa 8px hai đầu; xanh khi bước này đã xong */}
+              {i < steps.length - 1 && (
+                <span
+                  aria-hidden
+                  className={cx(
+                    'absolute top-[17px] right-[-4px] left-[44px] hidden h-0.5 rounded-full sm:block',
+                    step.state === 'done' ? 'bg-accent' : 'bg-line',
+                  )}
+                />
+              )}
               <span
                 aria-hidden
                 className={cx(

@@ -99,3 +99,10 @@ export type SerialRangeRequest = {
   end?: string | null
   suffix?: string | null
 }
+
+export type SiteSafetyCheckRequest = {
+  siteSafe?: boolean
+  matchesSurvey?: boolean
+  note?: string | null
+  evidenceFileIds?: string[] | null
+}

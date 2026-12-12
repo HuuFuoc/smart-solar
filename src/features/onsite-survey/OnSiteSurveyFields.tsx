@@ -3,6 +3,7 @@ import {
   INSTALLATION_FEASIBILITIES,
   ONSITE_OBSTACLE_KINDS,
   ONSITE_SURVEY_LIMITS as LIMITS,
+  REQUIRED_PERMITS,
   ROOF_CONDITIONS,
   ROOF_MATERIAL_SUGGESTIONS,
   ROOF_TYPE_SUGGESTIONS,
@@ -11,7 +12,7 @@ import {
 import { DIRECTIONS } from '@/common/preSurvey'
 import { Button, IconButton } from '@/components/common/ui/button'
 import { Combobox } from '@/components/common/ui/combobox'
-import { Field, Input, Radio, Select, Textarea, WithUnit, fieldMessageId } from '@/components/common/ui/field'
+import { Checkbox, Field, Input, Radio, Select, Textarea, WithUnit, fieldMessageId } from '@/components/common/ui/field'
 import { Segmented } from '@/components/common/ui/segmented'
 import { BillOfMaterialsFields } from '@/features/onsite-survey/BillOfMaterialsFields'
 import { ElectricalCabinetFields } from '@/features/onsite-survey/ElectricalCabinetFields'
@@ -270,20 +271,15 @@ export function OnSiteSurveyFields({
       </Section>
 
       <Section title="Phương án lắp đặt">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           {(
             [
               ['structuralSuitability', 'Kết cấu mái'],
               ['electricalSuitability', 'Hệ thống điện'],
+              ['fireSafetySuitability', 'An toàn PCCC'],
             ] as const
           ).map(([field, label]) => (
-            <Field
-              key={field}
-              label={label}
-              htmlFor={`os-${field}`}
-              hint="Phải có trước khi gửi hợp đồng cho quản lý duyệt."
-              error={errors[field]}
-            >
+            <Field key={field} label={label} htmlFor={`os-${field}`} required error={errors[field]}>
               <Select
                 id={`os-${field}`}
                 disabled={disabled}
@@ -313,11 +309,33 @@ export function OnSiteSurveyFields({
         <Field
           label="Yêu cầu an toàn khi thi công"
           htmlFor="os-safetyRequirements"
-          optional
+          required
           error={errors.safetyRequirements}
         >
           {textArea('safetyRequirements', 'os-safetyRequirements', LIMITS.longNoteLength, 2)}
         </Field>
+        <Field
+          label="Vị trí đặt inverter"
+          htmlFor="os-proposedInverterLocation"
+          required
+          error={errors.proposedInverterLocation}
+        >
+          <Input
+            id="os-proposedInverterLocation"
+            maxLength={LIMITS.inverterLocationLength}
+            disabled={disabled}
+            value={value.proposedInverterLocation}
+            onChange={(e) => onChange({ proposedInverterLocation: e.target.value })}
+            aria-invalid={Boolean(errors.proposedInverterLocation)}
+            aria-describedby={fieldMessageId('os-proposedInverterLocation')}
+          />
+        </Field>
+        <PermitFields
+          value={value.requiredPermits}
+          error={errors.requiredPermits}
+          disabled={disabled}
+          onChange={(requiredPermits) => onChange({ requiredPermits })}
+        />
         <fieldset
           aria-describedby={errors.installationFeasibility ? fieldMessageId('os-installationFeasibility') : undefined}
         >
@@ -384,6 +402,56 @@ export function OnSiteSurveyFields({
         </Field>
       </Section>
     </div>
+  )
+}
+
+/** Giấy tờ pháp lý công trình cần: chọn từng giấy tờ, hoặc chọn "không cần" để gửi danh sách rỗng. Bỏ hết là chưa đánh giá */
+function PermitFields({
+  value,
+  error,
+  disabled,
+  onChange,
+}: {
+  value: string[] | null
+  error?: string
+  disabled?: boolean
+  onChange: (value: string[] | null) => void
+}) {
+  const toggle = (code: string, on: boolean) => {
+    const next = on ? [...(value ?? []), code] : (value ?? []).filter((c) => c !== code)
+    onChange(next.length === 0 ? null : next)
+  }
+  return (
+    <fieldset aria-describedby={error ? fieldMessageId('os-requiredPermits') : undefined}>
+      <legend className="mb-3 text-body font-medium text-fg">
+        Giấy tờ pháp lý cần có trước khi thi công
+        <span aria-hidden className="text-fg-2">
+          {' *'}
+        </span>
+      </legend>
+      <div className="space-y-3">
+        {REQUIRED_PERMITS.map((p) => (
+          <Checkbox
+            key={p.value}
+            checked={value?.includes(p.value) ?? false}
+            disabled={disabled}
+            onChange={(e) => toggle(p.value, e.target.checked)}
+            label={p.label}
+          />
+        ))}
+        <Checkbox
+          checked={value !== null && value.length === 0}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked ? [] : null)}
+          label="Không cần giấy tờ pháp lý nào"
+        />
+      </div>
+      {error && (
+        <p id={fieldMessageId('os-requiredPermits')} className="mt-2 text-meta text-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
   )
 }
 

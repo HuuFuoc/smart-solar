@@ -14,13 +14,12 @@ import type { AssetView } from '@/types/res/customerInstallationsRes'
 import { cx } from '@/utils/cx'
 
 type Dialog =
-  | { kind: 'edit'; asset: AssetView }
-  | { kind: 'remove'; asset: AssetView }
-  | { kind: 'convert'; asset: AssetView }
+  { kind: 'edit'; asset: AssetView } | { kind: 'remove'; asset: AssetView } | { kind: 'convert'; asset: AssetView }
 
 const PAGE_SIZE = 20
 
-const deviceText = (a: AssetView) => (a.serialNumber ? a.serialNumber : `Lô ${a.quantity.toLocaleString('vi-VN')} thiết bị`)
+const deviceText = (a: AssetView) =>
+  a.serialNumber ? a.serialNumber : `Lô ${a.quantity.toLocaleString('vi-VN')} thiết bị`
 
 /** Thứ tự: lô tấm pin / inverter chưa có serial lên đầu (việc phải làm), rồi theo loại, model, serial */
 function sortDevices(items: readonly AssetView[]) {
@@ -89,7 +88,12 @@ export function InstalledDeviceTable({
           onClear={() => setQuery('')}
         />
         {types.length > 1 && (
-          <Select aria-label="Lọc theo loại thiết bị" className="w-48" value={type} onChange={(e) => setType(e.target.value)}>
+          <Select
+            aria-label="Lọc theo loại thiết bị"
+            className="w-48"
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+          >
             <option value="">Mọi loại</option>
             {types.map((t) => (
               <option key={t} value={t}>
@@ -148,14 +152,29 @@ export function InstalledDeviceTable({
                         <Td className="w-px">
                           <div className="flex flex-wrap justify-end gap-2">
                             {needsSerial && a.productId && (
-                              <Button size="sm" variant="soft" icon="qr_code_scanner" onClick={() => setDialog({ kind: 'convert', asset: a })}>
+                              <Button
+                                size="sm"
+                                variant="soft"
+                                icon="qr_code_scanner"
+                                onClick={() => setDialog({ kind: 'convert', asset: a })}
+                              >
                                 Đổi sang serial
                               </Button>
                             )}
-                            <Button size="sm" variant="info" icon="edit" onClick={() => setDialog({ kind: 'edit', asset: a })}>
+                            <Button
+                              size="sm"
+                              variant="info"
+                              icon="edit"
+                              onClick={() => setDialog({ kind: 'edit', asset: a })}
+                            >
                               Sửa
                             </Button>
-                            <Button size="sm" variant="danger" icon="delete" onClick={() => setDialog({ kind: 'remove', asset: a })}>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              icon="delete"
+                              onClick={() => setDialog({ kind: 'remove', asset: a })}
+                            >
                               Xoá
                             </Button>
                           </div>

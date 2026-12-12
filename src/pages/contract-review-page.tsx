@@ -15,6 +15,7 @@ import { CompanySignDialog } from '@/features/contract-review/CompanySignDialog'
 import { ContractContent, contentOfReview, contentOfSigning } from '@/features/contract-review/ContractContent'
 import { FinalDocumentPanel, SignaturesPanel } from '@/features/contract-review/SigningStatus'
 import { SupplementForm } from '@/features/contract-review/SupplementForm'
+import { ContractSurveyConditions } from '@/features/onsite-survey/SurveyConditionsConfirm'
 import {
   REJECT_REASON_MAX,
   blockerText,
@@ -50,11 +51,16 @@ function TechnicianState({ c }: { c: ContractTechnicalReviewView }) {
   const submit = useSubmitReviewMutation(c.contractId)
   const [open, setOpen] = useState(false)
   const missing = missingPolicies(c)
+  const survey = c.technicalSurvey
+  const conditionsPending = Boolean(survey?.hasConditions && survey.conditionsConfirmed === false)
 
   return (
     <Panel>
       <PanelHeader title="Tình trạng hợp đồng" action={<Badge tone={meta.tone}>{meta.label}</Badge>} />
       <div className="space-y-4">
+        {conditionsPending && c.references && (
+          <ContractSurveyConditions surveyRequestId={c.references.surveyRequestId} />
+        )}
         {c.review.status === 'RETURNED' && c.review.reason && (
           <Notice tone="danger" title="Quản lý đã từ chối">
             {c.review.reason}. Sửa rồi hoàn tất lại; khách và quản lý ký lại bản mới.
@@ -152,12 +158,12 @@ function ManagerState({ c, p }: { c: ContractTechnicalReviewView; p: SigningPack
             <div className="flex flex-wrap gap-3">
               {canSign && (
                 <Button icon="draw" variant="primary" onClick={() => setOpen('sign')}>
-                  Ký xác nhận
+                  Ký xác nhận hợp đồng
                 </Button>
               )}
               {canReject && (
                 <Button icon="block" variant="warn" onClick={() => setOpen('reject')}>
-                  Từ chối
+                  Từ chối hợp đồng
                 </Button>
               )}
             </div>

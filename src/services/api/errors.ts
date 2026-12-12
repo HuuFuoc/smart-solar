@@ -170,7 +170,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_ASSIGNMENT_NOT_ACCEPTED: 'Nhận việc trước rồi mới thi công được.',
   INSTALLATION_TOO_EARLY_TO_START: 'Chưa tới ngày thi công nên chưa bắt đầu được.',
   INSTALLATION_SCHEDULE_EXPIRED: 'Đã hết khung giờ thi công. Báo quản lý xếp lại lịch trước khi bắt đầu.',
-  INSTALLATION_CHECKLIST_INCOMPLETE: 'Quản lý chưa hoàn tất các hạng mục bắt buộc trước thi công.',
+  INSTALLATION_CHECKLIST_INCOMPLETE: 'Còn giấy tờ pháp lý khảo sát yêu cầu mà quản lý chưa ghi nhận.',
+  INSTALLATION_SURVEY_NOT_VALID:
+    'Biên bản khảo sát không còn cho phép lắp đặt (không lắp được, không phù hợp hoặc thiếu đánh giá). Cần bổ sung biên bản trước.',
+  INSTALLATION_SURVEY_CONDITIONS_NOT_CONFIRMED:
+    'Điều kiện trong biên bản khảo sát chưa được kỹ thuật viên khảo sát xác nhận là đã đáp ứng.',
+  INSTALLATION_SITE_ISSUE_REPORTED:
+    'Đã báo công trình chưa an toàn hoặc khác khảo sát. Đánh giá lại và ghi cách đã xử lý trước khi bắt đầu.',
+  INSTALLATION_SITE_SAFETY_NOT_CONFIRMED: 'Xác nhận công trình an toàn và khớp khảo sát trước khi bắt đầu.',
   INSTALLATION_EVIDENCE_REQUIRED: 'Cần ít nhất một ảnh thi công của lượt này trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_ASSETS_REQUIRED: 'Ghi tấm pin và inverter đã lắp trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_DUPLICATE_SERIAL:
@@ -202,13 +209,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_MATERIAL_UNCHANGED: 'Số lượng không đổi so với lúc ghi.',
   INSTALLATION_MATERIAL_NOT_FOUND: 'Bản ghi vật tư này không còn (có thể đã bỏ). Đã tải lại.',
   RAG_DOCUMENT_AUDIENCE_UNCHANGED: 'Tài liệu đã ở đúng đối tượng này.',
-  INSTALLATION_PREREQUISITE_MANDATORY: 'Hạng mục bắt buộc trước thi công không thể bỏ qua.',
-  INSTALLATION_PREREQUISITE_EXEMPTION_NOT_AUTHORIZED: 'Chưa có quy định cho phép miễn hạng mục bắt buộc này.',
-  INSTALLATION_EXEMPTION_EVIDENCE_REQUIRED: 'Cần đính kèm tài liệu chứng minh khi miễn hạng mục bắt buộc.',
+  INSTALLATION_PREREQUISITE_MANDATORY: 'Biên bản khảo sát yêu cầu giấy tờ này nên không bỏ bắt buộc được.',
+  INSTALLATION_PREREQUISITE_EXEMPTION_NOT_AUTHORIZED:
+    'Chưa có quy định miễn đã duyệt cho giấy tờ này. Ghi nhận Đã đạt khi có giấy tờ hợp lệ.',
+  INSTALLATION_EXEMPTION_EVIDENCE_REQUIRED: 'Cần đính kèm tài liệu căn cứ khi miễn giấy tờ bắt buộc.',
   // Lắp đặt: quản lý
   INSTALLATION_CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   INSTALLATION_CONTRACT_NOT_PAID:
-    'Hợp đồng chưa sẵn sàng thi công: hợp đồng trả 30/70 cần đã nhận 30% và đã chốt đủ trang hợp đồng giấy; hợp đồng cũ cần đã thanh toán đủ.',
+    'Hợp đồng chưa sẵn sàng thi công: cần đủ chữ ký của khách và quản lý và đã nhận 30% (hợp đồng cũ cần đã thanh toán đủ).',
   INSTALLATION_PROJECT_EXISTS: 'Hợp đồng này đã có dự án thi công. Danh sách đã được tải lại.',
   INSTALLATION_CHECKLIST_ITEM_NOT_FOUND: 'Không tìm thấy hạng mục này trong checklist. Tải lại trang.',
   INSTALLATION_INVALID_SCHEDULE:
@@ -297,7 +305,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   ONSITE_SURVEY_ALREADY_COMPLETED: 'Khảo sát này đã hoàn thành. Muốn sửa thì gửi bổ sung biên bản kèm lý do.',
   ONSITE_SURVEY_NOT_COMPLETED: 'Biên bản chưa hoàn thành nên chưa bổ sung được. Sửa thẳng trên biên bản rồi lưu.',
   ONSITE_SURVEY_NOT_STARTED: 'Bấm Bắt đầu khảo sát tại công trình trước khi hoàn thành.',
-  ONSITE_SURVEY_INCOMPLETE: 'Còn thiếu số đo bắt buộc. Điền các ô được đánh dấu rồi hoàn thành lại.',
+  ONSITE_SURVEY_INCOMPLETE: 'Còn thiếu số đo hoặc đánh giá bắt buộc. Điền các ô được đánh dấu rồi hoàn thành lại.',
+  CONTRACT_SURVEY_CONDITIONS_NOT_CONFIRMED:
+    'Biên bản khảo sát có điều kiện chưa được xác nhận cho bản hiện tại. Xác nhận điều kiện đã đáp ứng rồi hoàn tất lại.',
   ONSITE_SURVEY_STALE_REVISION: 'Biên bản vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi thử lại.',
   ONSITE_SURVEY_BOM_VALIDATION_FAILED:
     'Bảng vật tư có sản phẩm không còn bán, sai loại hoặc số lượng chưa đúng. Sửa các dòng được đánh dấu rồi thử lại.',
@@ -562,8 +572,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   CONTRACT_SIGNATURE_NOT_FOUND: 'Không tìm thấy chữ ký này.',
   CONTRACT_FINAL_DOCUMENT_NOT_FOUND: 'Chưa có bản PDF cuối của hợp đồng này.',
   CONTRACT_FINAL_DOCUMENT_NOT_READY: 'Bản PDF cuối chưa tạo xong. Chữ ký vẫn có hiệu lực, thử mở lại sau.',
-  INSTALLATION_READINESS_NOT_APPROVED: 'Quản lý chưa duyệt đủ điều kiện kỹ thuật nên chưa bắt đầu thi công được.',
-  // Chẩn đoán có mã lỗi, quyết định bảo hành, hoàn tiền
+  // Chẩn đoán có mã lỗi, quyết định bảo hành
   AFTER_SALES_DIAGNOSIS_UNRESOLVED:
     'Có hạng mục chưa xác định được lỗi hoặc đang chờ kỹ thuật viên sửa chẩn đoán. Làm rõ trước khi quyết định hay báo giá.',
   AFTER_SALES_COVERAGE_NOT_SUPPORTED: 'Kết quả đánh giá bảo hành không cho phép chọn cách tính chi phí này.',
@@ -575,9 +584,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_PARTIAL_REMEDY_UNDETERMINED:
     'Bảo hành chỉ chịu một phần việc sửa và chưa tách được phần khách trả. Quản lý xem lại quyết định của hạng mục này.',
   AFTER_SALES_COVERED_COMPONENT_CHARGED: 'Báo giá đang tính tiền phần bảo hành đã chịu. Bỏ phần đó rồi gửi lại.',
-  AFTER_SALES_FINANCIAL_RESOLUTION_PENDING:
-    'Còn khoản hoàn tiền hoặc xét tài chính chưa xong nên chưa kết thúc yêu cầu được.',
-  AFTER_SALES_REFUND_NOT_FOUND: 'Không tìm thấy khoản hoàn tiền này.',
   // Mã chung
   AUTH_FORBIDDEN: 'Tài khoản của bạn không có quyền xem nội dung này.',
   RESOURCE_NOT_FOUND: 'Nội dung có thể đã bị xoá, hoặc đường dẫn không đúng.',

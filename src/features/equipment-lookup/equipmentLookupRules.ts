@@ -46,8 +46,7 @@ export type EquipmentLookupParams = {
 export type EquipmentLookupError = { field: 'serial' | 'assetType' | 'filter'; message: string }
 
 export type EquipmentLookupBuild =
-  | { params: EquipmentLookupParams; error: null }
-  | { params: null; error: EquipmentLookupError }
+  { params: EquipmentLookupParams; error: null } | { params: null; error: EquipmentLookupError }
 
 const SCOPE_KEYS = ['customerUserId', 'contractId', 'projectId', 'propertySiteId', 'requestId'] as const
 
@@ -85,7 +84,10 @@ export function buildEquipmentParams(input: EquipmentLookupInput): EquipmentLook
   if (!serial && Object.keys(scope).length === 0)
     return {
       params: null,
-      error: { field: 'filter', message: 'Nhập serial (ít nhất 3 ký tự) hoặc mở từ một công trình, hợp đồng để tra cứu.' },
+      error: {
+        field: 'filter',
+        message: 'Nhập serial (ít nhất 3 ký tự) hoặc mở từ một công trình, hợp đồng để tra cứu.',
+      },
     }
 
   return {

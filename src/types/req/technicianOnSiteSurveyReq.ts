@@ -70,9 +70,17 @@ export type OnSiteSurveyRequest = {
   electricalSuitability?: string | null
   safetyRequirements?: string | null
   feasibilityReasons?: string | null
+  fireSafetySuitability?: string | null
+  requiredPermits?: string[] | null
 }
 
 export type OnSiteSurveyRevisionRequest = {
   /** Format: int32 */
   revision?: number
+}
+
+export type SurveyConditionsConfirmRequest = {
+  /** Format: int32 */
+  revision?: number
+  note?: string | null
 }

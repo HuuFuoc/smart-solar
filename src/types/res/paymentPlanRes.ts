@@ -222,11 +222,7 @@ export type CashReceiptKind = 'INSTALLMENT' | 'SERVICE_QUOTATION' | 'SERVICE_PAC
 
 /** CashReceiptContexts: nhãn ngữ cảnh của dòng trong hàng chờ */
 export type CashReceiptContext =
-  | 'INSTALLATION_DEPOSIT'
-  | 'INSTALLATION_BALANCE'
-  | 'AFTER_SALES_QUOTATION'
-  | 'AFTER_SALES_PACKAGE'
-  | (string & {})
+  'INSTALLATION_DEPOSIT' | 'INSTALLATION_BALANCE' | 'AFTER_SALES_QUOTATION' | 'AFTER_SALES_PACKAGE' | (string & {})
 
 /**
  * CashReceiptView (Modules.Payments.CashReceiptEntities): một lần gửi phiếu thu. Ảnh phiếu thu (`evidenceFileId`) chỉ xem qua link
@@ -436,7 +432,6 @@ export type FinanceOverviewView = {
   installmentsCollectedByMethod: MoneyBucket[]
   legacyContractPaymentsCollected: MoneyBucket
   unapplied: MoneyBucket
-  refunded: MoneyBucket
   /**
    * Backend 763cb0b, trong kỳ: tiền đã thu theo thành phần (`key`: INSTALLATION, BUNDLED_MAINTENANCE_PACKAGES,
    * BUNDLED_DISASTER_PROTECTION_PACKAGES, RETAIL_MAINTENANCE_PACKAGES, RETAIL_DISASTER_PROTECTION_PACKAGES). Ba nhóm đầu cộng lại

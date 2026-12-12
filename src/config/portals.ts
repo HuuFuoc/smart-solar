@@ -96,7 +96,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
       {
         items: [
           { label: 'Bảo hành, sửa chữa', to: ROUTES.ops.afterSales, icon: 'build' },
-          { label: 'Hoàn tiền sửa chữa', to: ROUTES.ops.refunds, icon: 'currency_exchange' },
           { label: 'Sản phẩm', to: ROUTES.ops.products, icon: 'solar_power' },
         ],
         label: 'Hỗ trợ và danh mục',
@@ -198,7 +197,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
           { label: 'Gói khách đã mua', to: ROUTES.admin.subscriptions, icon: 'card_membership' },
           { label: 'Thời hạn bảo hành', to: ROUTES.admin.warrantyOptions, icon: 'verified_user' },
           { label: 'Việc của kinh doanh', to: ROUTES.admin.salesTasks, icon: 'assignment' },
-          { label: 'Hoàn tiền sửa chữa', to: ROUTES.admin.refunds, icon: 'currency_exchange' },
           { label: 'Báo cáo', to: ROUTES.admin.reports, icon: 'monitoring' },
         ],
       },

@@ -71,8 +71,6 @@ export const ROUTES = {
     /** Việc báo giá sửa chữa, bảo trì, việc nhắc khách; chi tiết theo mã yêu cầu */
     afterSales: '/ops/after-sales',
     afterSalesRequest: '/ops/after-sales/:id',
-    /** Hoàn tiền khi thiết bị khách đã trả tiền sửa mà không sửa được */
-    refunds: '/ops/refunds',
     products: '/ops/products',
     product: '/ops/products/:id',
   },
@@ -117,8 +115,6 @@ export const ROUTES = {
     /** Dự án thi công + hợp đồng chờ tạo dự án (quản lý dùng chung trang với quản trị) */
     installations: '/manage/installations',
     installation: '/manage/installations/:id',
-    /** Điều kiện kỹ thuật trước khi thi công */
-    installationReadiness: '/manage/installations/:id/readiness',
     /** Danh sách mọi hợp đồng, lọc và tìm ở server */
     contracts: '/manage/contracts',
     /** Một phiên bản hợp đồng: soạn, phát hành, gửi ký, duyệt bản ký, xác nhận tiền mặt (dùng chung trang với quản trị) */
@@ -165,7 +161,6 @@ export const ROUTES = {
     product: '/admin/products/:id',
     installations: '/admin/installations',
     installation: '/admin/installations/:id',
-    installationReadiness: '/admin/installations/:id/readiness',
     contracts: '/admin/contracts',
     /** Một phiên bản hợp đồng: soạn, phát hành, gửi ký, duyệt bản ký, xác nhận tiền mặt */
     contract: '/admin/contracts/:id',
@@ -182,7 +177,6 @@ export const ROUTES = {
     subscriptions: '/admin/subscriptions',
     afterSales: '/admin/after-sales',
     afterSalesRequest: '/admin/after-sales/:id',
-    refunds: '/admin/refunds',
     /** Cấu hình còn thiếu cho duyệt kỹ thuật, ký trên ứng dụng, bảo hành theo mã lỗi */
     businessReadiness: '/admin/business-readiness',
     contractSignatories: '/admin/contract-signatories',

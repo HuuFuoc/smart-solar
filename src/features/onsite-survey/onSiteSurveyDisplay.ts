@@ -3,6 +3,7 @@ import {
   ONSITE_ATTACHMENT_CATEGORIES,
   ONSITE_OBSTACLE_KINDS,
   ONSITE_SURVEY_STATUSES,
+  REQUIRED_PERMITS,
   ROOF_CONDITIONS,
   SUITABILITIES,
 } from '@/common/onsiteSurvey'
@@ -23,6 +24,13 @@ export const suitabilityLabel = (value: string | null | undefined) => labelOf(SU
 export const attachmentCategoryLabel = (value: string | null | undefined) =>
   labelOf(ONSITE_ATTACHMENT_CATEGORIES, value)
 export const obstacleKindLabel = (value: string | null | undefined) => labelOf(ONSITE_OBSTACLE_KINDS, value)
+
+/** Giấy tờ pháp lý theo khảo sát: null là chưa đánh giá, rỗng là không cần giấy tờ nào */
+export function requiredPermitsText(permits: readonly string[] | null | undefined) {
+  if (permits == null) return 'Chưa đánh giá'
+  if (permits.length === 0) return 'Không cần giấy tờ nào'
+  return permits.map((p) => labelOf(REQUIRED_PERMITS, p)).join(', ')
+}
 
 /** Màu của kết luận: không lắp được là việc kinh doanh phải xử lý, có điều kiện là lưu ý */
 export function feasibilityTone(value: string | null | undefined): Tone {
@@ -47,6 +55,8 @@ const AMENDMENT_FIELD_LABELS: Record<string, string> = {
   structuralSuitability: 'Kết cấu mái',
   structuralAssessmentNotes: 'Nhận xét kết cấu',
   electricalSuitability: 'Hệ thống điện',
+  fireSafetySuitability: 'An toàn PCCC',
+  requiredPermits: 'Giấy tờ pháp lý cần có',
   safetyRequirements: 'Yêu cầu an toàn',
   feasibilityReasons: 'Lý do kết luận',
   proposedInverterLocation: 'Vị trí đặt inverter',
@@ -69,10 +79,13 @@ export const amendmentFieldLabel = (field: string) => AMENDMENT_FIELD_LABELS[fie
 
 /** Giá trị cũ / mới của một ô trong lịch sử bổ sung; trống là "(trống)" */
 export function amendmentValueText(field: string, value: string | number | boolean | null) {
+  if (field === 'requiredPermits')
+    return requiredPermitsText(value === null ? null : String(value).split(',').filter(Boolean))
   if (value === null || value === '') return '(trống)'
   if (field === 'roofCondition') return roofConditionLabel(String(value))
   if (field === 'installationFeasibility') return feasibilityLabel(String(value))
-  if (field === 'structuralSuitability' || field === 'electricalSuitability') return suitabilityLabel(String(value))
+  if (['structuralSuitability', 'electricalSuitability', 'fireSafetySuitability'].includes(field))
+    return suitabilityLabel(String(value))
   if (typeof value === 'number') {
     const unit = AMENDMENT_UNITS[field]
     const text = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(value)

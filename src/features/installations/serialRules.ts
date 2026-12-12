@@ -77,7 +77,8 @@ export function validateSerialList(text: string): SerialListResult {
 export function validateSingleSerial(text: string): SerialListResult {
   const serials = splitSerialList(text)
   if (serials.length === 0) return { serials, error: 'Nhập serial in trên nhãn thiết bị.' }
-  if (serials.length > 1) return { serials, error: 'Ô này chỉ nhận một serial. Nhiều serial thì chọn "Danh sách serial".' }
+  if (serials.length > 1)
+    return { serials, error: 'Ô này chỉ nhận một serial. Nhiều serial thì chọn "Danh sách serial".' }
   return validateSerialList(text)
 }
 
@@ -307,7 +308,8 @@ export function unidentifiedAssets(assets: readonly AssetLike[]): UnidentifiedEn
 
 /** `details.unidentified[]` của INSTALLATION_SERIALS_REQUIRED */
 export function unidentifiedFromDetails(details: unknown): UnidentifiedEntry[] {
-  const list = typeof details === 'object' && details !== null ? (details as { unidentified?: unknown }).unidentified : null
+  const list =
+    typeof details === 'object' && details !== null ? (details as { unidentified?: unknown }).unidentified : null
   if (!Array.isArray(list)) return []
   return list.flatMap((item) => {
     if (typeof item !== 'object' || item === null) return []
@@ -361,7 +363,12 @@ export function lotConversionPlan(
   const fits = (after: number) => limit === null || after <= limit
 
   if (count < lot.quantity && fits(afterReduce))
-    return { step: 'reduce', keep: lot.quantity - count, error: null, note: `Lô còn ${lot.quantity - count} ${name} chưa có serial, đổi tiếp sau.` }
+    return {
+      step: 'reduce',
+      keep: lot.quantity - count,
+      error: null,
+      note: `Lô còn ${lot.quantity - count} ${name} chưa có serial, đổi tiếp sau.`,
+    }
   if (fits(afterRemove))
     return {
       step: 'remove',
@@ -394,7 +401,11 @@ export function quantityExceededFrom(details: unknown): QuantityProblem[] {
   if (typeof details !== 'object' || details === null) return []
   return Object.entries(details as Record<string, unknown>).flatMap(([key, value]) => {
     const match = /^type:(.+)$/.exec(key)
-    const text = Array.isArray(value) ? value.find((v) => typeof v === 'string') : typeof value === 'string' ? value : null
+    const text = Array.isArray(value)
+      ? value.find((v) => typeof v === 'string')
+      : typeof value === 'string'
+        ? value
+        : null
     if (!match || typeof text !== 'string') return []
     return [{ assetType: match[1]!, numbers: [...text.matchAll(/\d+/g)].map((m) => Number(m[0])) }]
   })
@@ -408,8 +419,7 @@ export function quantityExceededText(details: unknown, labelOf: (type: string) =
     const label = labelOf(assetType).toLowerCase()
     const [authorized, registered, requested] = numbers
     if (authorized === undefined || registered === undefined) return `${label} vượt số hợp đồng`
-    if (requested === undefined)
-      return `${label}: hợp đồng cho phép ${authorized}, đã ghi ${registered}`
+    if (requested === undefined) return `${label}: hợp đồng cho phép ${authorized}, đã ghi ${registered}`
     return `${label}: hợp đồng cho phép ${authorized}, đã ghi ${registered}, lần này ${requested}`
   })
   return `Vượt số thiết bị của hợp đồng (${parts.join('; ')}). Sửa hoặc xoá dòng ghi nhầm trước; lắp sản phẩm khác thì ghi thay vào số của hợp đồng.`

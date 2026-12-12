@@ -283,6 +283,18 @@ describe('FE-RT-06/09/10/11 gói tin -> nhóm query theo vai trò', () => {
     for (const role of ['customer', 'sales']) assert.ok(!resyncFamilies(role).includes('staff.contracts'), role)
   })
 
+  test('41c6517: báo công trình chưa an toàn chỉ tải lại dự án thi công của quản lý / quản trị', () => {
+    const issue = env({ notificationType: 'SITE_SAFETY_ISSUE_REPORTED' })
+    for (const role of ['manager', 'admin']) {
+      assert.deepEqual(familiesFor(role, issue), ['staff.installations'], role)
+      assert.ok(resyncFamilies(role).includes('staff.installations'), role)
+    }
+    for (const role of ['customer', 'technician', 'sales']) {
+      assert.ok(!familiesFor(role, issue).includes('staff.installations'), role)
+      assert.ok(!resyncFamilies(role).includes('staff.installations'), role)
+    }
+  })
+
   test('nhân viên không bao giờ tải nhóm của khách, kể cả khi đồng bộ lại', () => {
     for (const role of ROLES.slice(1)) {
       for (const raw of Object.values(FIXTURES)) {

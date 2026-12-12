@@ -142,7 +142,8 @@ export function EquipmentLookup({
   if (hideWhenEmpty && !filtered && (query.isPending || (data && data.totalItems === 0))) return null
 
   const serialError = build.error?.field === 'serial' && serial.trim() !== '' ? build.error.message : undefined
-  const serverError = isApiError(query.error) && query.error.status === 400 ? equipmentLookupErrorText(query.error.fieldErrors) : null
+  const serverError =
+    isApiError(query.error) && query.error.status === 400 ? equipmentLookupErrorText(query.error.fieldErrors) : null
   const from = data && data.items.length > 0 ? (data.page - 1) * data.pageSize + 1 : 0
 
   return (

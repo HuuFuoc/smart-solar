@@ -1,12 +1,10 @@
 import { get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 import type { SignContractRequest, SigningResetAnswerRequest } from '@/types/req/customerContractSigningReq'
-import type { ReadinessDecisionRequest } from '@/types/req/managerTechnicalReq'
 import type { SigningRejectRequest } from '@/types/req/staffContractSigningReq'
 import type {
   ContractTechnicalReviewView,
   FinalDocumentView,
-  InstallationReadinessView,
   PreSurveyEstimateView,
   SigningPackageView,
   TechnicalReviewSummaryView,
@@ -14,7 +12,7 @@ import type {
 import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type { ContractWarrantyScheduleView } from '@/types/res/warrantyRes'
 
-// Chuẩn bị hợp đồng, ký trên ứng dụng và điều kiện thi công của hợp đồng 30/70 (Business V4: kỹ thuật viên hoàn tất, khách ký, quản lý
+// Chuẩn bị hợp đồng và ký trên ứng dụng của hợp đồng 30/70 (Business V4: kỹ thuật viên hoàn tất, khách ký, quản lý
 // ký xác nhận hoặc từ chối). Link tệp ký sẵn xin đúng lúc bấm, không giữ lại
 
 const {
@@ -23,7 +21,6 @@ const {
   contractWarrantySchedule: schedule,
   staffSigning,
   customerSigning,
-  installationReadiness,
 } = ENDPOINTS
 
 type Disposition = 'inline' | 'attachment'
@@ -91,10 +88,3 @@ export const getSignatureUrl = (
   signatureId: string,
   disposition: Disposition,
 ) => get<FileLink>(signingOf(viewer).signatureUrl(contractId, signatureId), { params: { disposition } })
-
-// Điều kiện kỹ thuật trước khi thi công
-export const getInstallationReadiness = (projectId: string) =>
-  get<InstallationReadinessView>(installationReadiness.staff(projectId))
-
-export const decideInstallationReadiness = (projectId: string, body: ReadinessDecisionRequest) =>
-  post<InstallationReadinessView>(installationReadiness.decide(projectId), body)

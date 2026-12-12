@@ -18,8 +18,9 @@ import { EquipmentPanel } from '@/features/installation-projects/EquipmentPanel'
 import { EventLog } from '@/features/installation-projects/EventLog'
 import { EvidencePanel } from '@/features/installation-projects/EvidencePanel'
 import { HandoverPanel } from '@/features/installation-projects/HandoverPanel'
+import { StartConditionsPanel } from '@/features/installation-projects/StartConditionsPanel'
+import { START_CONDITION_BLOCKERS } from '@/common/installation'
 import {
-  blockingChecklist,
   canCancel,
   equipmentComparable,
   formatInterval,
@@ -92,11 +93,20 @@ function trackerSteps(p: InstallationStaffView): TrackerStep[] {
   ]
 }
 
-// Việc tiếp theo và ai làm. Đỏ chỉ khi quản lý phải làm; quản trị không duyệt được thay thiết bị
+/** Lý do chưa bắt đầu được, lấy nguyên từ `startConditions.blockedReason` của backend; bỏ qua lý do chờ kỹ thuật viên xác nhận an toàn */
+function startBlocker(p: InstallationStaffView) {
+  const code = p.startConditions?.blockedReason
+  if (!code || code === 'INSTALLATION_SITE_SAFETY_NOT_CONFIRMED') return null
+  return { code, ...(START_CONDITION_BLOCKERS[code] ?? { title: 'Chưa bắt đầu thi công được', owner: code }) }
+}
+
+// Việc tiếp theo và ai làm. Đỏ chỉ khi quản lý phải làm; quản trị không duyệt được thay thiết bị, không ghi nhận giấy tờ.
+// Không còn bước quản lý duyệt sẵn sàng thi công (12/12/2026): kỹ thuật viên xác nhận an toàn khi bắt đầu
 function nextStep(p: InstallationStaffView, isManager: boolean): TrackerNext {
   const name = p.responsibleTechnician?.fullName || 'Kỹ thuật viên'
   const when = formatInterval(p.scheduledStartsAt, p.scheduledEndsAt)
-  const blocking = blockingChecklist(p.checklist)
+  const blocker = startBlocker(p)
+  const ownDocuments = blocker?.code === 'INSTALLATION_CHECKLIST_INCOMPLETE' && isManager
   if (p.status === 'CANCELLED')
     return {
       tone: 'neutral',
@@ -130,23 +140,29 @@ function nextStep(p: InstallationStaffView, isManager: boolean): TrackerNext {
       body: 'Kỹ thuật viên không bắt đầu được nữa. Đổi lịch ở khối Kỹ thuật viên và lịch thi công.',
       action: { label: 'Đổi lịch', icon: 'edit_calendar', target: 'assignment' },
     }
-  if (p.status === 'SCHEDULED' && blocking.length > 0)
+  if (p.status === 'SCHEDULED' && blocker)
     return {
-      tone: 'danger',
-      title: `${blocking.length} hạng mục checklist bắt buộc chưa xong`,
-      body: 'Kỹ thuật viên chưa bắt đầu thi công được cho tới khi các mục bắt buộc là Đã đạt hoặc Không áp dụng.',
-      action: { label: 'Mở checklist', icon: 'checklist', target: 'checklist' },
+      tone: ownDocuments ? 'danger' : blocker.code === 'INSTALLATION_SITE_ISSUE_REPORTED' ? 'warn' : 'info',
+      title: blocker.title,
+      body: blocker.owner,
+      action: ownDocuments
+        ? { label: 'Ghi nhận giấy tờ', icon: 'checklist', target: 'checklist' }
+        : { label: 'Xem điều kiện', icon: 'fact_check', target: 'start-conditions' },
     }
   if (p.responsibleTechnician?.assignmentStatus === 'PENDING')
     return {
       tone: 'info',
       title: `Chờ ${name} nhận việc`,
-      body:
-        blocking.length > 0
-          ? `${when}. Còn ${blocking.length} hạng mục checklist bắt buộc chưa xong, cần xong trước ngày thi công.`
-          : `${when}. Kỹ thuật viên từ chối thì dự án quay về chờ phân công.`,
+      body: blocker
+        ? `${when}. Trước khi thi công: ${blocker.title.toLocaleLowerCase('vi')}.`
+        : `${when}. Kỹ thuật viên từ chối thì dự án quay về chờ phân công.`,
     }
-  if (p.status === 'SCHEDULED') return { tone: 'ok', title: `${name} sẽ thi công`, body: when }
+  if (p.status === 'SCHEDULED')
+    return {
+      tone: 'ok',
+      title: `${name} sẽ thi công`,
+      body: `${when}. Kỹ thuật viên xác nhận công trình an toàn khi bắt đầu.`,
+    }
   if (p.status === 'IN_PROGRESS')
     return { tone: 'info', title: `${name} đang thi công`, body: 'Kỹ thuật viên gửi báo cáo hoàn thành khi xong.' }
   if (p.status === 'REWORK_REQUIRED')
@@ -346,8 +362,13 @@ function InstallationProjectPage() {
                 <div id="assignment" className="sv-card scroll-mt-6">
                   <AssignmentPanel project={p} />
                 </div>
+                {p.startConditions && !p.startedAt && !completed && p.status !== 'CANCELLED' && (
+                  <div id="start-conditions" className="sv-card scroll-mt-6">
+                    <StartConditionsPanel conditions={p.startConditions} events={p.events} isManager={isManager} />
+                  </div>
+                )}
                 <div id="checklist" className="sv-card scroll-mt-6">
-                  <ChecklistPanel project={p} />
+                  <ChecklistPanel project={p} canEdit={isManager} />
                 </div>
                 <RecordPanel project={p} />
               </div>

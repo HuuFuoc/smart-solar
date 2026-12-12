@@ -22,6 +22,7 @@ export const FAMILIES = [
   'staff.surveys',
   'staff.dispatch',
   'staff.payments',
+  'staff.installations',
   'sales.afterSales',
   'manager.afterSales',
   'manager.bundledPackages',
@@ -60,6 +61,13 @@ function staffFamilies(role: Exclude<RealtimeRole, 'customer'>, e: RealtimeEnvel
   if (e.eventType !== 'NotificationCreated') return []
   if (e.source === 'IN_APP' && e.notificationType.startsWith('CONTRACT_') && STAFF_CONTRACT_ROLES.has(role))
     return ['staff.contracts']
+  // Backend 41c6517: kỹ thuật viên báo công trình chưa an toàn, gửi quản trị và quản lý của dự án
+  if (
+    e.source === 'IN_APP' &&
+    e.notificationType === 'SITE_SAFETY_ISSUE_REPORTED' &&
+    (role === 'manager' || role === 'admin')
+  )
+    return ['staff.installations']
   if (role === 'technician') return e.source === 'IN_APP' ? ['technician.visits'] : ['technician.jobs']
   if (role === 'sales') return e.source === 'IN_APP' ? ['sales.afterSales'] : ['staff.surveys']
   // manager / admin
@@ -85,6 +93,7 @@ const RESYNC: Record<RealtimeRole, Family[]> = {
     'manager.bundledPackages',
     'staff.payments',
     'staff.contracts',
+    'staff.installations',
   ],
   admin: [
     'staff.surveys',
@@ -93,6 +102,7 @@ const RESYNC: Record<RealtimeRole, Family[]> = {
     'manager.bundledPackages',
     'staff.payments',
     'staff.contracts',
+    'staff.installations',
   ],
 }
 

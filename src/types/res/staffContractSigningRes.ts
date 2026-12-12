@@ -342,7 +342,14 @@ export type SurveyConclusion = {
   safetyRequirements?: string | null
   feasibilityReasons?: string | null
   source?: string | null
+  fireSafetySuitability?: string | null
+  requiredPermits?: string | null
+  /** Format: int32 */
+  conditionsConfirmedVersion?: number | null
   blocks?: boolean
+  hasConditions?: boolean
+  conditionsConfirmed?: boolean
+  permits?: string[] | null
 }
 
 export type TechnicalReviewState = {

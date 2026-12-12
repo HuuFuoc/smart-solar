@@ -1,6 +1,7 @@
 // Viết tay vì swagger của tag TechnicianInstallations chỉ khai "200 OK". Theo record C# InstallationTechnicianView,
 // InstallationSiteInfo của Modules.Installations (đối chiếu DLL của image backend đang chạy). Giờ trả về kèm +07:00.
-// Kỹ thuật viên không thấy checklist, nhật ký hay lịch sử phân công: chỉ có canStart / startBlockedReason
+// Kỹ thuật viên không thấy checklist, nhật ký hay lịch sử phân công: chỉ có canStart / startBlockedReason và startConditions
+import type { StartConditionsView } from '@/types/res/managerInstallationsRes'
 import type {
   AcceptanceView,
   AssetView,
@@ -58,4 +59,6 @@ export type InstallationTechnicianView = {
   equipment?: EquipmentComparisonView | null
   /** Báo cáo hoàn thành cần ít nhất một dòng PANEL và một dòng INVERTER (backend luôn trả, mặc định true) */
   requiresPanelAndInverterAssets?: boolean
+  /** Điều kiện bắt đầu (backend 41c6517): cùng nội dung bản của quản lý */
+  startConditions?: StartConditionsView | null
 }

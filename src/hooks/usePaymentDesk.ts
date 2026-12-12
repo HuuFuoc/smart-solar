@@ -25,8 +25,7 @@ const PENDING_CASH: PaymentDeskFilter = {
 export const paymentDeskKeys = {
   all: ['payment-desk'] as const,
   list: (f: PaymentDeskFilter) => [...paymentDeskKeys.all, 'list', f] as const,
-  unapplied: (status: string | null, page: number, pageSize: number) =>
-    [...paymentDeskKeys.all, 'unapplied', status ?? 'ALL', page, pageSize] as const,
+  unapplied: (page: number, pageSize: number) => [...paymentDeskKeys.all, 'unapplied', page, pageSize] as const,
 }
 
 /** Giữ trang cũ trong lúc tải trang mới để bảng không nháy; hỏi lại mỗi phút vì khách chọn tiền mặt lúc nào cũng được */
@@ -51,10 +50,10 @@ export function usePendingCashCount({ enabled = true } = {}) {
   })
 }
 
-export function useUnappliedMoneyQuery(status: string | null, page: number, pageSize: number) {
+export function useUnappliedMoneyQuery(page: number, pageSize: number) {
   return useQuery<PagedResult<UnappliedMoneyView>, ApiError>({
-    queryKey: paymentDeskKeys.unapplied(status, page, pageSize),
-    queryFn: () => desk.listUnappliedMoney(status, page, pageSize),
+    queryKey: paymentDeskKeys.unapplied(page, pageSize),
+    queryFn: () => desk.listUnappliedMoney(page, pageSize),
     placeholderData: keepPreviousData,
   })
 }

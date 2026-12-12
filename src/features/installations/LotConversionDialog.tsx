@@ -43,7 +43,8 @@ const METHODS = [
 
 function failureText(e: unknown) {
   if (!isApiError(e)) return errorMessage(e)
-  if (e.code === 'INSTALLATION_ASSET_QUANTITY_EXCEEDED') return quantityExceededText(e.details, assetTypeLabel) ?? errorMessage(e)
+  if (e.code === 'INSTALLATION_ASSET_QUANTITY_EXCEEDED')
+    return quantityExceededText(e.details, assetTypeLabel) ?? errorMessage(e)
   const duplicate = e.code === 'INSTALLATION_DUPLICATE_SERIAL' ? duplicateSerialFrom(e.serverMessage) : null
   if (duplicate) return `Serial ${duplicate} đã được ghi trên hệ thống. Không serial nào của lần này được lưu.`
   return errorMessage(e)
@@ -95,7 +96,8 @@ export function LotConversionDialog({
   const name = label.toLowerCase()
   const input = checkSerialInput(method, { list: listText, range })
   const plan = lotConversionPlan(lot, input.count, coverage, label)
-  const reasonError = checked && phase === 'input' && !reason.trim() ? 'Ghi lý do, ví dụ: đã đọc đủ serial trên nhãn.' : undefined
+  const reasonError =
+    checked && phase === 'input' && !reason.trim() ? 'Ghi lý do, ví dụ: đã đọc đủ serial trên nhãn.' : undefined
   const serialError = checked ? (input.errors.serials ?? input.errors.range) : undefined
   const locked = phase === 'restored'
 
@@ -127,7 +129,8 @@ export function LotConversionDialog({
     if (phase === 'partial') return registerSerials()
     if (!input.serials || !reason.trim()) return
     if (plan.error) return setError(plan.error)
-    if (!lot.productId) return setError('Lô này không gắn sản phẩm danh mục nên không đổi được ở đây. Xoá lô rồi ghi serial mới.')
+    if (!lot.productId)
+      return setError('Lô này không gắn sản phẩm danh mục nên không đổi được ở đây. Xoá lô rồi ghi serial mới.')
     try {
       if (plan.step === 'remove')
         await remove.mutateAsync({ id: projectId, assetId: lot.assetId, revision, reason: reason.trim() })
@@ -135,7 +138,12 @@ export function LotConversionDialog({
         await correct.mutateAsync({
           id: projectId,
           assetId: lot.assetId,
-          body: assetCorrectionBody(lot, { quantity: plan.keep, positionCode: lot.positionCode ?? '' }, revision, reason),
+          body: assetCorrectionBody(
+            lot,
+            { quantity: plan.keep, positionCode: lot.positionCode ?? '' },
+            revision,
+            reason,
+          ),
         })
     } catch (e) {
       // Bước 1 lỗi: chưa đổi gì
@@ -191,8 +199,8 @@ export function LotConversionDialog({
         Đổi lô {lot.quantity} {name} sang serial
       </DialogTitle>
       <p className="mt-2 text-body text-fg-2">
-        {lot.manufacturer} {lot.model}. Nhập serial thật của các thiết bị trong lô. Hệ thống bớt lô trước rồi mới ghi serial;
-        hai bước không gộp được thành một.
+        {lot.manufacturer} {lot.model}. Nhập serial thật của các thiết bị trong lô. Hệ thống bớt lô trước rồi mới ghi
+        serial; hai bước không gộp được thành một.
       </p>
 
       {phase === 'partial' && (
@@ -260,7 +268,9 @@ export function LotConversionDialog({
                   id={`lot-range-${field}`}
                   value={range[field]}
                   inputMode={field === 'start' || field === 'end' ? 'numeric' : undefined}
-                  maxLength={field === 'start' || field === 'end' ? SERIAL_LIMITS.rangeDigits : SERIAL_LIMITS.affixLength}
+                  maxLength={
+                    field === 'start' || field === 'end' ? SERIAL_LIMITS.rangeDigits : SERIAL_LIMITS.affixLength
+                  }
                   autoComplete="off"
                   spellCheck={false}
                   className="tnum uppercase"

@@ -81,7 +81,8 @@ export const applicableFaults = <T extends { appliesTo: string[] }>(faults: T[],
 export type FaultErrors = { faultCode?: string; observedCondition?: string }
 
 export function faultErrors(d: FaultDraft): FaultErrors {
-  if (d.unresolved) return d.observedCondition.trim() ? {} : { observedCondition: 'Mô tả hiện trạng của lỗi chưa có mã.' }
+  if (d.unresolved)
+    return d.observedCondition.trim() ? {} : { observedCondition: 'Mô tả hiện trạng của lỗi chưa có mã.' }
   return d.faultCode ? {} : { faultCode: 'Chọn mã lỗi, hoặc đánh dấu lỗi không có trong danh mục.' }
 }
 
@@ -497,7 +498,8 @@ export const confirmedOnSite = (v: Pick<TechnicianVisitView, 'evidence'>) =>
 /** Báo giá đang chờ khách quyết định mới nhất trong yêu cầu backend vừa trả (sau khi lập báo giá), để trình bày cho khách */
 export const latestIssuedQuotation = <T extends { status: string; version: number }>(
   view: { quotations: T[] } | null | undefined,
-): T | null => [...(view?.quotations ?? [])].filter((q) => q.status === 'ISSUED').sort((a, b) => b.version - a.version)[0] ?? null
+): T | null =>
+  [...(view?.quotations ?? [])].filter((q) => q.status === 'ISSUED').sort((a, b) => b.version - a.version)[0] ?? null
 
 // ---------- Thiết bị thay thế trong báo cáo công việc (backend 5c63168, TechnicianServiceHandlers.AddReplacementsAsync) ----------
 
@@ -533,14 +535,19 @@ export const replaceableAssets = <T extends ReplaceableAsset>(assets: T[]) =>
  */
 export function approvedReplacements<T extends { assetId: string }>(
   assets: T[],
-  items: Pick<ServiceItemDiagnosisView, 'assetId' | 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'status'>[],
+  items: Pick<
+    ServiceItemDiagnosisView,
+    'assetId' | 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'status'
+  >[],
 ): T[] {
   if (!items.some((i) => i.diagnosisState !== null)) return assets
   const allowed = new Set(
     items
       .filter(
         (i) =>
-          i.repairMethod === 'REPLACEMENT' && i.repairMethodApproved && (i.status === 'AUTHORIZED' || i.status === 'DONE'),
+          i.repairMethod === 'REPLACEMENT' &&
+          i.repairMethodApproved &&
+          (i.status === 'AUTHORIZED' || i.status === 'DONE'),
       )
       .map((i) => i.assetId),
   )

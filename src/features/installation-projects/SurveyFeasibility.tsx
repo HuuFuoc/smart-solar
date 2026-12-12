@@ -6,7 +6,7 @@ import { feasibilityLabel, feasibilityTone } from '@/features/onsite-survey/onSi
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { useStaffOnSiteSurveyQuery } from '@/hooks/useOnSiteSurvey'
 
-// Phương án lắp đặt kỹ thuật viên kết luận trong biên bản khảo sát, đặt ngay trên checklist để quản lý / quản trị dựa vào đó
+// Phương án lắp đặt kỹ thuật viên kết luận trong biên bản khảo sát, đặt ngay trên giấy tờ pháp lý để quản lý dựa vào đó
 // kết luận từng mục. Chỉ đọc: biên bản là của kỹ thuật viên. Cùng query với hộp thoại xem chi tiết nên mở hộp thoại không tải lại
 
 /** Câu cho người đọc biên bản; gợi ý trong form ("ghi ở phần ghi chú") là lời dặn kỹ thuật viên */
@@ -37,7 +37,8 @@ export function SurveyFeasibility({ surveyRequestId, onView }: { surveyRequestId
       </p>
     )
   else if (!survey) body = <p className="mt-1 text-body text-fg-2">Công trình này chưa có biên bản khảo sát.</p>
-  else if (!completed) body = <p className="mt-1 text-body text-fg-2">Kỹ thuật viên chưa hoàn thành biên bản khảo sát.</p>
+  else if (!completed)
+    body = <p className="mt-1 text-body text-fg-2">Kỹ thuật viên chưa hoàn thành biên bản khảo sát.</p>
   else
     body = (
       <>
@@ -67,7 +68,9 @@ export function SurveyFeasibility({ surveyRequestId, onView }: { surveyRequestId
           ) : (
             feasibility &&
             feasibility !== 'FEASIBLE' && (
-              <dd className="mt-3 text-body text-fg-2">Kỹ thuật viên không ghi chú, hỏi lại trước khi kết luận checklist.</dd>
+              <dd className="mt-3 text-body text-fg-2">
+                Kỹ thuật viên không ghi chú, hỏi lại trước khi ghi nhận giấy tờ.
+              </dd>
             )
           )}
         </dl>

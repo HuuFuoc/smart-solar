@@ -17,7 +17,6 @@ import { destinationLabel, managerPickupTodo } from '@/features/after-sales/pick
 import { DuplicateOfNotice, RequestClosePanel } from '@/features/after-sales/RequestClosePanel'
 import { canDecideClaim } from '@/features/after-sales/managerAfterSalesRules'
 import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
-import { FinancialReviewPanel } from '@/features/refunds/FinancialReviewPanel'
 import { WarrantyActivationPanel } from '@/features/after-sales/WarrantyActivationPanel'
 import { ScheduleVisitForm } from '@/features/after-sales/ScheduleVisitForm'
 import { QuotationDetail, ServiceItemList, ServiceVisitList } from '@/features/after-sales/ServiceRequestParts'
@@ -219,7 +218,7 @@ function SchedulePanel({ request, zoneId }: { request: ServiceRequestView; zoneI
   )
 }
 
-// Chi tiết yêu cầu. Quản trị xếp lịch, đóng vì trùng, theo dõi thiết bị mang đi, xét hoàn tiền; quản lý xét hỗ trợ thiên tai, bảo
+// Chi tiết yêu cầu. Quản trị xếp lịch, đóng vì trùng, theo dõi thiết bị mang đi; quản lý xét hỗ trợ thiên tai, bảo
 // hành, khiếu nại, kết quả sửa ngoài, dừng việc. Cả hai xét yêu cầu huỷ, sửa thông tin thiết bị
 function AfterSalesRequestPage({
   installationPattern,
@@ -287,11 +286,6 @@ function AfterSalesRequestPage({
               <div className="sv-card empty:hidden">
                 <ManagerPickupPanel request={r} role={role} />
               </div>
-              {role === 'admin' && (
-                <div className="sv-card empty:hidden">
-                  <FinancialReviewPanel request={r} />
-                </div>
-              )}
               {open && role === 'admin' && (
                 <div className="sv-card">
                   <SchedulePanel request={r} zoneId={project.data?.zone?.zoneId ?? null} />

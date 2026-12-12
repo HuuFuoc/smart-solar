@@ -7,9 +7,8 @@ import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import type { FinanceOverviewView, MoneyBucket } from '@/types/res/paymentPlanRes'
 
 // Báo cáo tài chính hợp đồng lắp đặt (backend 7d27054). Số lượng và số tiền tách cột. "Hiện tại" là trạng thái lúc tạo báo cáo,
-// "Trong kỳ" chỉ tính tiền đã xác minh trong khoảng ngày (PayOS báo nhận hoặc quản lý xác nhận tiền mặt); tiền chờ, cần đối soát,
-// phải hoàn không bao giờ tính là đã thu. Đây là tiền đã thu, không phải doanh thu kế toán. Nhóm không làm hoàn tiền nên không hiện
-// `refunded` của backend
+// "Trong kỳ" chỉ tính tiền đã xác minh trong khoảng ngày (PayOS báo nhận hoặc quản lý xác nhận tiền mặt); tiền chờ, tiền đã nhận
+// mà chưa áp không bao giờ tính là đã thu. Đây là tiền đã thu, không phải doanh thu kế toán. Backend 41c6517 bỏ hẳn `refunded`
 
 const METHOD_LABELS: Record<string, string> = { ONLINE: 'PayOS', CASH: 'Tiền mặt' }
 

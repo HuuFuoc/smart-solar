@@ -231,10 +231,7 @@ export function fullContractTerm<T extends DisasterTerm>(
   if (active.length === 0) return null
   const held = (t: T, assetId: string) =>
     (t.coveredPanels ?? []).filter((p) => p.assetId === assetId).reduce((sum, p) => sum + p.unitCount, 0)
-  return (
-    terms.find((t) => t.coverageScope === 'PANEL' && active.every((a) => held(t, a.assetId) >= a.quantity)) ??
-    null
-  )
+  return terms.find((t) => t.coverageScope === 'PANEL' && active.every((a) => held(t, a.assetId) >= a.quantity)) ?? null
 }
 
 /** Loại thiên tai chọn được: gộp của mọi kỳ đang hiệu lực, giữ thứ tự xuất hiện */

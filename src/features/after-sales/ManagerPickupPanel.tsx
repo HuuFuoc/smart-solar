@@ -482,11 +482,17 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                       Đã đề xuất thay có tính tiền. Khách đồng ý và trả tiền xong mới ghi được thiết bị thay thế.
                     </Notice>
                   )}
-                {resolution.financial && (
+                {resolution.financial === 'UNRESOLVED' && (
+                  <Notice tone="warn">
+                    Khách đã trả tiền sửa nhưng không sửa được. Thoả thuận tài chính với khách làm ngoài hệ thống.
+                  </Notice>
+                )}
+                {/* Quy trình hoàn tiền cũ đã bỏ (backend 41c6517): chỉ còn đọc lại kết quả đã ghi */}
+                {resolution.financial && resolution.financial !== 'UNRESOLVED' && (
                   <p className="text-body text-fg-2">
-                    Hoàn tiền:{' '}
+                    Ghi nhận cũ:{' '}
                     {resolution.financial === 'REVIEW'
-                      ? 'chờ kinh doanh hoặc quản trị xét số tiền'
+                      ? 'chuyển xét tài chính'
                       : resolution.financial === 'REFUND_DUE'
                         ? 'đã lập khoản hoàn cho khách'
                         : 'không phải hoàn'}

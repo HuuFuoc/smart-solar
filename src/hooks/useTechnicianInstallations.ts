@@ -80,7 +80,24 @@ export function useDeclineInstallationMutation() {
 }
 
 export function useStartInstallationMutation() {
-  return useInstallationMutation(({ id }: { id: string }) => technicianInstallationService.startInstallation(id))
+  return useInstallationMutation(({ id, note }: { id: string; note: string | null }) =>
+    technicianInstallationService.startInstallation(id, { note }),
+  )
+}
+
+export function useSafetyCheckMutation() {
+  return useInstallationMutation(
+    ({
+      id,
+      ...body
+    }: {
+      id: string
+      siteSafe: boolean
+      matchesSurvey: boolean
+      note: string | null
+      evidenceFileIds: string[]
+    }) => technicianInstallationService.recordSafetyCheck(id, body),
+  )
 }
 
 /** Ảnh vào lượt hiện tại. Mỗi ảnh một lần gọi, view trả về đã đếm ảnh mới cho báo cáo hoàn thành */

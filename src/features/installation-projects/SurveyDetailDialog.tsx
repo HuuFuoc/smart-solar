@@ -12,7 +12,7 @@ import { useStaffOnSiteSurveyQuery } from '@/hooks/useOnSiteSurvey'
 import { getStaffOnSiteSurveyAttachmentUrl } from '@/services/onSiteSurveyService'
 import { errorMessage } from '@/services/api/errors'
 
-// Biên bản khảo sát tại công trình, chỉ đọc, mở từ checklist trước khi thi công để quản lý / quản trị dựa vào đó
+// Biên bản khảo sát tại công trình, chỉ đọc, mở từ mục giấy tờ pháp lý trước khi thi công để quản lý / quản trị dựa vào đó
 // kết luận từng mục (mái, đấu nối điện, an toàn). GET /api/survey-requests/{id}/onsite-survey cho phép quản lý, quản trị
 function SurveyBody({ surveyRequestId }: { surveyRequestId: string }) {
   const query = useStaffOnSiteSurveyQuery(surveyRequestId)
@@ -74,7 +74,7 @@ export function SurveyDetailDialog({ surveyRequestId, onClose }: { surveyRequest
     >
       <DialogTitle>Kết quả khảo sát tại công trình</DialogTitle>
       <p className="mt-2 text-body text-fg-2">
-        Dựa vào biên bản của kỹ thuật viên để kết luận từng mục checklist trước khi thi công.
+        Dựa vào biên bản của kỹ thuật viên để ghi nhận giấy tờ pháp lý trước khi thi công.
       </p>
       <div className="mt-4">
         <SurveyBody surveyRequestId={surveyRequestId} />

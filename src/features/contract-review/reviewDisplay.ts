@@ -1,6 +1,6 @@
 import type { SigningPackageView } from '@/types/res/contractSigningRes'
 
-// Nhãn và luật hiển thị của chuẩn bị hợp đồng, ký trên ứng dụng, điều kiện thi công (backend a36a92c, Business V4 20f05cf). Từ V4
+// Nhãn và luật hiển thị của chuẩn bị hợp đồng và ký trên ứng dụng (backend a36a92c, Business V4 20f05cf, 41c6517). Từ V4
 // không còn bước quản lý duyệt riêng: PENDING_REVIEW là "đã hoàn tất, mở cho hai bên ký", APPROVED là "quản lý đã ký xác nhận". Không
 // import giá trị qua "@/" để chạy được bằng node --test
 
@@ -63,6 +63,7 @@ export function signingStateMeta(state: string): Meta {
 const BLOCKERS: Record<string, string> = {
   CONTRACT_NOT_FINALIZED: 'Kỹ thuật viên chưa hoàn tất hợp đồng để ký.',
   SURVEY_NOT_FEASIBLE: 'Biên bản khảo sát chưa đủ đánh giá bắt buộc hoặc kết luận không lắp được.',
+  SURVEY_CONDITIONS_NOT_CONFIRMED: 'Kỹ thuật viên khảo sát chưa xác nhận điều kiện của biên bản đã đáp ứng.',
   WARRANTY_POLICY_MISSING: 'Có hạng mục chưa có chính sách bảo hành đang áp dụng.',
   SIGNING_RESET_PENDING: 'Đang chờ khách trả lời đề nghị ký lại.',
   LEGACY_CONTRACT_PAPER_FLOW_ONLY: 'Hợp đồng lập theo quy trình cũ, chỉ ký bản giấy.',
@@ -88,13 +89,6 @@ export function finalDocumentMeta(status: string): Meta {
     default:
       return { label: status, tone: 'neutral' }
   }
-}
-
-export function readinessMeta(status: string | null, gated: boolean): Meta {
-  if (!gated) return { label: 'Không cần duyệt (công trình cũ)', tone: 'neutral' }
-  if (status === 'APPROVED') return { label: 'Đủ điều kiện thi công', tone: 'ok' }
-  if (status === 'REJECTED') return { label: 'Chưa đạt', tone: 'danger' }
-  return { label: 'Chờ quản lý duyệt', tone: 'warn' }
 }
 
 /**
@@ -266,12 +260,5 @@ export function supplementErrors(rows: SupplementRow[], known: unknown): Record<
 export const supplementBody = (rows: SupplementRow[]): Record<string, string> =>
   Object.fromEntries(rows.map((r) => [supplementKey(r.label), r.value.trim()]))
 
-// Bốn mục checklist của quy trình mới; backend chỉ có tên tiếng Anh. Mục khác dùng tên có sẵn của trang công trình
-const READINESS_ITEMS: Record<string, string> = {
-  INSTALLATION_CONFIGURATION_VERIFIED: 'Cấu hình lắp đặt khớp hợp đồng và khảo sát đã duyệt',
-  ELECTRICAL_SAFETY_READINESS: 'Đấu nối điện và an toàn đã sẵn sàng',
-  EQUIPMENT_MATERIALS_AVAILABLE: 'Đủ thiết bị và vật tư',
-  OUTSTANDING_CONDITIONS_RESOLVED: 'Đã xử lý các điều kiện kỹ thuật còn tồn',
-}
-
-export const readinessItemTitle = (item: { code: string; title: string }) => READINESS_ITEMS[item.code] ?? item.title
+/** Lời cam kết ký hiển thị cho người ký, bỏ câu giải thích kỹ thuật về băm SHA-256 mà backend gửi kèm */
+export const statementDisplayText = (text: string) => text.replace(/[^.]*SHA-256[^.]*\.\s*/g, '').trim()

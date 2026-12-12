@@ -1,7 +1,7 @@
 import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 
-// Viết tay vì swagger chỉ khai "200 OK". Theo record C# của backend a36a92c: WarrantyDiagnosis, WarrantyEligibility,
-// FailedRepairRefunds. Mọi kết luận bảo hành do backend tính; web chỉ hiển thị
+// Viết tay vì swagger chỉ khai "200 OK". Theo record C# của backend a36a92c: WarrantyDiagnosis, WarrantyEligibility (phần hoàn
+// tiền bỏ từ 41c6517). Mọi kết luận bảo hành do backend tính; web chỉ hiển thị
 
 /** MANUFACTURER | WARRANTY_EXTENSION | INSTALLATION_WORKMANSHIP | REPAIR_WORKMANSHIP | DISASTER_PROTECTION */
 export type WarrantyCandidateView = {
@@ -132,22 +132,4 @@ export type RepairWarrantyView = {
   startsAt: string | null
   endsAt: string | null
   policy: ContractWarrantyItemView | null
-}
-
-export type RefundView = {
-  refundId: string
-  /** APPROVED (chờ chuyển tiền) | PENDING_APPROVAL | REFUNDED | REJECTED */
-  status: string
-  serviceItemId: string | null
-  quotationId: string | null
-  requestId: string | null
-  paymentAttemptId: string | null
-  paidAmount: number
-  refundAmount: number | null
-  reason: string
-  createdAt: string
-  refundedAt: string | null
-  refundReference: string | null
-  evidenceFileId: string | null
-  revision: number
 }

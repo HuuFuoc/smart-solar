@@ -1,16 +1,12 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { customerServiceKeys } from '@/hooks/useCustomerServiceRequests'
 import { managerAfterSalesKeys } from '@/hooks/useManagerAfterSales'
-import { salesAfterSalesKeys } from '@/hooks/useSalesAfterSales'
 import { technicianAfterSalesKeys } from '@/hooks/useTechnicianAfterSales'
 import type { ApiError } from '@/services/api/errors'
 import * as service from '@/services/structuredAfterSalesService'
-import type { SettleRefundRequest } from '@/types/req/afterSalesRefundsReq'
 import type { PolicyFactRequest } from '@/types/req/managerTechnicalReq'
 import type { DiagnosisCorrectionRequest } from '@/types/req/technicianWarrantyReq'
-import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type {
-  RefundView,
   RepairWarrantyView,
   ServiceItemDiagnosisView,
   VisitWarrantyContextView,
@@ -28,7 +24,6 @@ export const structuredKeys = {
       ...(viewer === 'staff' ? managerAfterSalesKeys.request(requestId) : customerServiceKeys.request(requestId)),
       'repair-warranties',
     ] as const,
-  refunds: () => ['after-sales-refunds'] as const,
 }
 
 /** Mọi mã lỗi đang dùng. Đọc hết các trang, mỗi trang 100 mã */
@@ -116,27 +111,4 @@ export const useAcknowledgeReturnMutation = (requestId: string) =>
   useInvalidating(
     (v: { pickupItemId: string; note: string }) => service.acknowledgeReturn(v.pickupItemId, v.note),
     customerServiceKeys.request(requestId),
-  )
-
-export function useRefundsQuery(params: { status?: string; page: number; pageSize: number }) {
-  return useQuery<PagedResult<RefundView>, ApiError>({
-    queryKey: [...structuredKeys.refunds(), params],
-    queryFn: () => service.listRefunds(params),
-    placeholderData: keepPreviousData,
-  })
-}
-
-export const useSettleRefundMutation = () =>
-  useInvalidating(
-    (v: { refundId: string; body: SettleRefundRequest }) => service.settleRefund(v.refundId, v.body),
-    structuredKeys.refunds(),
-  )
-
-export const useReviewRefundMutation = (requestId: string) =>
-  useInvalidating(
-    (v: { pickupItemId: string; refundAmount: number; reason: string }) =>
-      service.reviewRefund(v.pickupItemId, v.refundAmount, v.reason),
-    structuredKeys.refunds(),
-    managerAfterSalesKeys.request(requestId),
-    salesAfterSalesKeys.all,
   )

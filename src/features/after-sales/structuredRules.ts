@@ -140,7 +140,8 @@ export type Resolution = {
   /** Hạng mục thay thế có tính tiền quản lý đã đề xuất */
   replacementItemId: string | null
   returnAuthorized: boolean
-  financial: 'REVIEW' | 'REFUND_DUE' | 'NO_REFUND' | null
+  /** UNRESOLVED: đã trả tiền sửa mà không sửa được (backend 41c6517, chỉ ghi nhận). Ba giá trị còn lại là lịch sử quy trình hoàn tiền cũ */
+  financial: 'UNRESOLVED' | 'REVIEW' | 'REFUND_DUE' | 'NO_REFUND' | null
 }
 
 /**
@@ -152,6 +153,7 @@ export function pickupResolution(history: AfterSalesEventView[] | null, receipt:
   const device = `${receipt.receiptNumber}: ${item.originalSerialNumber};`
   const own = (type: string) => events.find((e) => e.eventType === type && e.detail?.startsWith(device))
   const FINANCIAL = {
+    PAID_REPAIR_NOT_COMPLETED: 'UNRESOLVED',
     FINANCIAL_REVIEW_REQUIRED: 'REVIEW',
     FAILED_REPAIR_REFUND_DUE: 'REFUND_DUE',
     NO_REFUND_DUE: 'NO_REFUND',

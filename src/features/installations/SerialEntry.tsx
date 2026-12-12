@@ -126,7 +126,9 @@ export function SerialEntry({
     if (firstError) return document.getElementById(ID(firstError === 'range' ? 'start' : firstError))?.focus()
     if (!result.serials || !product.productId) return
     if (alreadyRegistered(result.serials, product.productId, assets)) {
-      toast.success(`${result.count.toLocaleString('vi-VN')} serial này đã có trên hệ thống: lần lưu trước đã thành công.`)
+      toast.success(
+        `${result.count.toLocaleString('vi-VN')} serial này đã có trên hệ thống: lần lưu trước đã thành công.`,
+      )
       return onClose()
     }
     if (limitText) return setError(limitText)
@@ -235,7 +237,8 @@ export function SerialEntry({
           </Select>
         </Field>
       </div>
-      {product.productId && (!product.manufacturer.trim() || !product.model.trim() || shown.manufacturer || shown.model) ? (
+      {product.productId &&
+      (!product.manufacturer.trim() || !product.model.trim() || shown.manufacturer || shown.model) ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Hãng" htmlFor={ID('manufacturer')} required error={shown.manufacturer}>
             <Input
@@ -333,7 +336,9 @@ export function SerialEntry({
                   value={range[field]}
                   placeholder={example ? `Ví dụ ${example}` : undefined}
                   inputMode={field === 'start' || field === 'end' ? 'numeric' : undefined}
-                  maxLength={field === 'start' || field === 'end' ? SERIAL_LIMITS.rangeDigits : SERIAL_LIMITS.affixLength}
+                  maxLength={
+                    field === 'start' || field === 'end' ? SERIAL_LIMITS.rangeDigits : SERIAL_LIMITS.affixLength
+                  }
                   autoComplete="off"
                   spellCheck={false}
                   className="tnum uppercase"

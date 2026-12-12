@@ -26,7 +26,9 @@ function overCountText(coverage: readonly TypeCoverage[]) {
   const over = coverage.filter((c) => c.over > 0)
   if (over.length === 0) return null
   return `${over
-    .map((c) => `đã ghi ${c.registered} ${assetTypeLabel(c.assetType).toLowerCase()}, hợp đồng cho phép ${c.contracted}`)
+    .map(
+      (c) => `đã ghi ${c.registered} ${assetTypeLabel(c.assetType).toLowerCase()}, hợp đồng cho phép ${c.contracted}`,
+    )
     .join('; ')}. Xoá hoặc sửa giảm dòng ghi nhầm trước khi gửi.`.replace(/^./, (c) => c.toUpperCase())
 }
 
@@ -77,7 +79,9 @@ export function CompletionReportForm({
         const entries = unidentifiedFromDetails(e.details)
         onSerialsRequired?.(entries.map((u) => u.assetId))
         const what = unidentifiedText(entries, assetTypeLabel)
-        return setError(what ? `${what}. Đổi các lô được đánh dấu ở bảng thiết bị sang serial rồi gửi lại.` : errorMessage(e))
+        return setError(
+          what ? `${what}. Đổi các lô được đánh dấu ở bảng thiết bị sang serial rồi gửi lại.` : errorMessage(e),
+        )
       }
       if (isApiError(e) && e.code === 'INSTALLATION_ASSET_QUANTITY_EXCEEDED')
         return setError(quantityExceededText(e.details, assetTypeLabel) ?? errorMessage(e))
@@ -140,7 +144,12 @@ export function CompletionReportForm({
           icon="send"
           variant="primary"
           disabled={
-            photos === 0 || missing.length > 0 || blocked || Boolean(unidentified) || Boolean(overCount) || report.isPending
+            photos === 0 ||
+            missing.length > 0 ||
+            blocked ||
+            Boolean(unidentified) ||
+            Boolean(overCount) ||
+            report.isPending
           }
           onClick={review}
         >

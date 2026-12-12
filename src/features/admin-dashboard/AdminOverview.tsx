@@ -113,6 +113,27 @@ export function AdminOverview({ view }: { view: AdminOverviewView }) {
         </StatRow>
       </Panel>
 
+      {/* Sổ tiền chưa áp chỉ ghi nhận, không có hoàn tiền trong ứng dụng (backend 41c6517) */}
+      <Panel>
+        <PanelHeader title="Tiền đã nhận, chưa áp" description="Hiện tại, không tính vào tiền đã thu." />
+        <PanelBody>
+          <StatRow>
+            <Stat label="Số tiền" value={vnd(view.unappliedPayments.amount)} />
+            <Stat
+              label="Số khoản"
+              value={number.format(view.unappliedPayments.count)}
+              note={
+                view.unappliedPayments.count > 0 ? (
+                  <Link to={`${ROUTES.admin.payments}?muc=tien-chua-ap`} className="ui-link">
+                    Xem sổ tiền chưa áp
+                  </Link>
+                ) : undefined
+              }
+            />
+          </StatRow>
+        </PanelBody>
+      </Panel>
+
       <Panel>
         <PanelHeader title="Báo giá đã gửi trong kỳ" description="Tiền chào khách, không phải tiền đã nhận." />
         <StatRow framed>
@@ -212,12 +233,6 @@ export function AdminOverview({ view }: { view: AdminOverviewView }) {
         <Distribution title="Hỗ trợ thiên tai" buckets={view.disasterClaimsByStatus} label={L.claim} />
         <Distribution title="Việc kinh doanh đang mở" buckets={view.openSalesTasksByType} label={L.salesTask} />
         <Distribution title="Buổi hẹn sau bán đang mở" buckets={view.openServiceVisitsByStatus} label={L.visit} />
-        <Distribution
-          title="Tiền chưa áp vào khoản nào"
-          buckets={view.refundRecordsByStatus}
-          label={L.unapplied}
-          money
-        />
       </section>
 
       <section aria-label="Thanh toán trong kỳ" className="grid gap-6 xl:grid-cols-2">

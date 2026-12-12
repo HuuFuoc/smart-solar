@@ -65,7 +65,8 @@ export type AdminOverviewView = {
   openSalesTasksByType: OverviewBucket[]
   openServiceVisitsByStatus: OverviewBucket[]
   pendingCashChoices: OverviewBucket
-  refundRecordsByStatus: OverviewBucket[]
+  /** Backend 41c6517: tiền đã nhận mà chưa áp, cả hệ thống tại thời điểm xem (key UNAPPLIED_PAYMENTS). Không có hoàn tiền */
+  unappliedPayments: OverviewBucket
   paymentAttemptsCreatedByMethodAndStatus: OverviewBucket[]
   collectedByMethod: OverviewBucket[]
   combinedCheckoutsPaid: OverviewBucket

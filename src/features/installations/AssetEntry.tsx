@@ -28,11 +28,7 @@ import { useContractedEquipmentQuery, useRegisterAssetsMutation } from '@/hooks/
 import { errorMessage, isApiError } from '@/services/api/errors'
 import { PRODUCT_PAGE_SIZE_MAX } from '@/services/productService'
 import type { ProductResponse } from '@/types/res/adminProductsRes'
-import type {
-  AssetView,
-  EquipmentComparisonView,
-  EquipmentDifference,
-} from '@/types/res/customerInstallationsRes'
+import type { AssetView, EquipmentComparisonView, EquipmentDifference } from '@/types/res/customerInstallationsRes'
 import { cx } from '@/utils/cx'
 
 const COLUMNS = 'xl:grid-cols-[2rem_9rem_minmax(0,1.6fr)_6.5rem_7.5rem_2.5rem]'

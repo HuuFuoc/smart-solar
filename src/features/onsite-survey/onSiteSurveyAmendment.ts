@@ -37,6 +37,7 @@ const TEXT_FIELDS = [
   'structuralSuitability',
   'structuralAssessmentNotes',
   'electricalSuitability',
+  'fireSafetySuitability',
   'safetyRequirements',
   'feasibilityReasons',
   'electricalCabinetNotes',
@@ -94,6 +95,17 @@ export function amendmentDiff(current: SurveyValues, original: SurveyValues): Am
     }
   }
 
+  // Giấy tờ pháp lý so theo nội dung, không theo thứ tự; null (chưa đánh giá) thì bản bổ sung không xoá được giá trị đã ghi
+  const permits = current.requiredPermits ?? null
+  const permitsBefore = original.requiredPermits ?? null
+  if (JSON.stringify(permits && [...permits].sort()) !== JSON.stringify(permitsBefore && [...permitsBefore].sort())) {
+    if (permits === null) uncleared.push('requiredPermits')
+    else {
+      changes.requiredPermits = [...permits].sort()
+      changed.push('requiredPermits')
+    }
+  }
+
   if (JSON.stringify(current.obstacles ?? []) !== JSON.stringify(original.obstacles ?? [])) {
     changes.obstacles = current.obstacles ?? []
     changed.push('obstacles')
@@ -119,7 +131,8 @@ export function amendmentErrors({
   if (!reason.trim()) errors.reason = 'Ghi lý do bổ sung.'
   else if (reason.trim().length > AMENDMENT_REASON_MAX) errors.reason = `Lý do tối đa ${AMENDMENT_REASON_MAX} ký tự.`
   if (diff.uncleared.length > 0)
-    errors.form = 'Bản bổ sung không xoá được số đo hay toạ độ đã ghi. Nhập giá trị mới hoặc giữ giá trị cũ.'
+    errors.form =
+      'Bản bổ sung không xoá được số đo, toạ độ hay giấy tờ pháp lý đã ghi. Nhập giá trị mới hoặc giữ giá trị cũ.'
   else if (diff.changed.length === 0 && fileCount === 0)
     errors.form = 'Chưa có gì thay đổi. Sửa ít nhất một ô hoặc thêm tệp.'
   return errors
@@ -155,8 +168,13 @@ export type AmendmentEntry =
   | { field: 'billOfMaterials'; kind: 'bom'; old: number; new: number }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+// Danh sách mã (giấy tờ pháp lý) ghép bằng dấu phẩy; danh sách rỗng là chuỗi rỗng
 const scalar = (v: unknown): AmendmentValue =>
-  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null
+  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+    ? v
+    : Array.isArray(v)
+      ? v.filter((x) => typeof x === 'string').join(',')
+      : null
 const obstacleList = (v: unknown): ObstacleSnapshot[] =>
   Array.isArray(v)
     ? v.filter(isRecord).map((o) => ({

@@ -228,6 +228,9 @@ export const ENDPOINTS = {
     attachmentUrl: (appointmentId: string, attachmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/attachments/${encode(attachmentId)}/url`,
     complete: (appointmentId: string) => `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/complete`,
+    /** Xác nhận điều kiện của kết luận có điều kiện đã đáp ứng, cho bản biên bản hiện tại */
+    confirmConditions: (appointmentId: string) =>
+      `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/conditions/confirm`,
     amendments: (appointmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/amendments`,
     /** Số ước tính lúc đánh giá sơ bộ, chỉ đọc, để đối chiếu với số đo thật */
@@ -280,6 +283,8 @@ export const ENDPOINTS = {
     accept: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/accept`,
     decline: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/decline`,
     start: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/start`,
+    /** Báo công trình chưa an toàn / khác khảo sát, hoặc đánh giá lại (không còn quản lý duyệt sẵn sàng) */
+    safetyCheck: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/safety-check`,
     evidence: (projectId: string) => `/technicians/me/installation-projects/${encode(projectId)}/evidence`,
     evidenceUrl: (projectId: string, evidenceId: string) =>
       `/technicians/me/installation-projects/${encode(projectId)}/evidence/${encode(evidenceId)}/url`,
@@ -651,12 +656,7 @@ export const ENDPOINTS = {
     signatureUrl: (contractId: string, signatureId: string) =>
       `/customers/me/contracts/${encode(contractId)}/signing/signatures/${encode(signatureId)}/url`,
   },
-  // Điều kiện kỹ thuật trước khi thi công: quản lý và quản trị xem, chỉ quản lý quyết định
-  installationReadiness: {
-    staff: (projectId: string) => `/staff/installation-projects/${encode(projectId)}/readiness`,
-    decide: (projectId: string) => `/manager/installation-projects/${encode(projectId)}/readiness`,
-  },
-  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được, hoàn tiền
+  // Sau bán có mã lỗi: đánh giá bảo hành, xác nhận điều kiện, cách xử lý khi sửa không được (không hoàn tiền trên ứng dụng)
   structuredAfterSales: {
     techFaults: '/technicians/me/after-sales/diagnostic-faults',
     warrantyContext: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-context`,
@@ -678,9 +678,5 @@ export const ENDPOINTS = {
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/unrepaired-return`,
     returnAcknowledgement: (pickupItemId: string) =>
       `/customers/me/after-sales/pickup-items/${encode(pickupItemId)}/return-acknowledgement`,
-    refunds: '/sales/after-sales/refunds',
-    settleRefund: (refundId: string) => `/sales/after-sales/refunds/${encode(refundId)}/settle`,
-    financialReview: (pickupItemId: string) =>
-      `/sales/after-sales/pickup-items/${encode(pickupItemId)}/financial-review`,
   },
 } as const

@@ -4,7 +4,7 @@ import { Button } from '@/components/common/ui/button'
 // Ô vẽ chữ ký tay bằng chuột, bút hoặc ngón tay. Nền trắng, nét đen cố định vì ảnh được in vào PDF hợp đồng
 
 const WIDTH = 800
-const HEIGHT = 280
+const HEIGHT = 320
 
 /** `onChange` nhận tệp PNG của chữ ký hiện tại, null khi trống */
 export function SignaturePad({ disabled, onChange }: { disabled?: boolean; onChange: (file: File | null) => void }) {
@@ -59,7 +59,7 @@ export function SignaturePad({ disabled, onChange }: { disabled?: boolean; onCha
         height={HEIGHT}
         role="img"
         aria-label={empty ? 'Ô ký, chưa có chữ ký' : 'Ô ký, đã có chữ ký'}
-        className="aspect-[20/7] w-full cursor-crosshair touch-none rounded-container border border-line-2"
+        className="aspect-[5/2] w-full cursor-crosshair touch-none rounded-container border border-line-2"
         onPointerDown={(e) => {
           if (disabled) return
           e.currentTarget.setPointerCapture(e.pointerId)

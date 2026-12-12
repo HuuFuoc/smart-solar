@@ -47,11 +47,7 @@ function Outcome({ attempt }: { attempt: PaymentAttemptView }) {
       )
     case 'REVIEW_REQUIRED':
     case 'REFUND_REQUIRED':
-      return (
-        <Notice tone="warn">
-          Khoản tiền này cần nhân viên Smart Solar kiểm tra thủ công (số tiền không khớp hoặc trả sau hạn).
-        </Notice>
-      )
+      return <Notice tone="warn">SmartSolar đã nhận khoản tiền, đang được đối soát.</Notice>
     default:
       return null
   }
@@ -155,7 +151,9 @@ function PackageCashOrder({
                   <div className="min-w-0">
                     <p className="text-body text-fg">{line.packageName}</p>
                     <p className="tnum text-meta text-fg-2">
-                      {line.coveredUnits !== null ? `${line.coveredUnits} tấm pin được bảo vệ` : 'Áp dụng cả công trình'}
+                      {line.coveredUnits !== null
+                        ? `${line.coveredUnits} tấm pin được bảo vệ`
+                        : 'Áp dụng cả công trình'}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-baseline gap-x-3">
@@ -173,8 +171,8 @@ function PackageCashOrder({
           <>
             {order.receiptStatus === 'REJECTED' ? (
               <Notice tone="warn">
-                Phiếu thu cần được kiểm tra lại. Bạn không phải trả tiền thêm lần nào; kỹ thuật viên sẽ gửi lại phiếu thu
-                cho khoản đã thu.
+                Phiếu thu cần được kiểm tra lại. Bạn không phải trả tiền thêm lần nào; kỹ thuật viên sẽ gửi lại phiếu
+                thu cho khoản đã thu.
               </Notice>
             ) : order.receiptStatus === 'SUBMITTED' ? (
               <p className="text-body text-fg-2">

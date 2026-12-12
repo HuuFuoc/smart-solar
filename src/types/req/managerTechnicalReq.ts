@@ -13,10 +13,3 @@ export type PolicyFactRequest = {
   /** Format: int32 */
   expectedRevision?: number
 }
-
-export type ReadinessDecisionRequest = {
-  /** Format: int32 */
-  revision?: number
-  approve?: boolean
-  reason?: string | null
-}

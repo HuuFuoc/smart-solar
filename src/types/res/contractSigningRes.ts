@@ -27,6 +27,14 @@ export type SurveyConclusionView = {
   safetyRequirements: string | null
   feasibilityReasons: string | null
   source: string | null
+  fireSafetySuitability?: string | null
+  /** Giấy tờ pháp lý theo khảo sát; null là biên bản chưa đánh giá */
+  permits?: string[] | null
+  /** Kết luận không lắp được / không phù hợp */
+  blocks?: boolean
+  hasConditions?: boolean
+  conditionsConfirmed?: boolean
+  conditionsConfirmedVersion?: number | null
 }
 
 /** Số ước tính lúc đánh giá sơ bộ, chỉ để đối chiếu với số đo thật */
@@ -229,32 +237,4 @@ export type SigningPackageView = {
   finalDocument: FinalDocumentView | null
   signingContent: SigningContentView | null
   signingContentFrozen: boolean
-}
-
-export type InstallationReadinessView = {
-  projectId: string
-  /** PENDING | APPROVED | REJECTED; null là công trình trước quy trình này */
-  readinessStatus: string | null
-  round: number
-  decidedAt: string | null
-  reason: string | null
-  contractReady: boolean
-  blockingItems: string[]
-  checklist: {
-    itemId: string
-    code: string
-    title: string
-    isRequired: boolean
-    status: string
-    evidenceFileId: string | null
-    note: string | null
-    verifiedAt: string | null
-  }[]
-  revision: number
-  contractTechnicalReviewStatus: string | null
-  technicalSurvey: SurveyConclusionView | null
-  missingAssessment: string[] | null
-  reusableSurveyEvidence: { fileId: string; category: string; caption: string | null; addedAt: string }[] | null
-  /** false: công trình cũ, không bị chặn bởi bước duyệt này */
-  gated: boolean
 }

@@ -10,7 +10,7 @@ export const FILE_PURPOSES = {
   QUOTATION_DOCUMENT: { types: ['application/pdf'], maxBytes: 20 * MB },
   /** Quản lý, quản trị: PDF hợp đồng chính thức */
   CONTRACT_DOCUMENT: { types: ['application/pdf'], maxBytes: 20 * MB },
-  /** Ảnh / PDF phiếu thu tiền mặt; chứng từ chuyển khoản hoàn tiền do kinh doanh / quản trị ghi */
+  /** Ảnh / PDF phiếu thu tiền mặt; backend 41c6517 chỉ quản trị tải được (hợp đồng trả 100% cũ) */
   PAYMENT_EVIDENCE: { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxBytes: 15 * MB },
   /** Hợp đồng đã ký: khách, hoặc kinh doanh phụ trách / quản lý / quản trị tải bản ký giấy */
   SIGNED_CONTRACT: { types: ['application/pdf'], maxBytes: 20 * MB },

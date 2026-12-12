@@ -37,8 +37,9 @@ export function confirmCash(attemptId: string, body: CashConfirmationRequest) {
   return post<PaymentAttemptView>(ENDPOINTS.managerPayments.cashConfirm(attemptId), body)
 }
 
-export function listUnappliedMoney(status: string | null, page: number, pageSize: number) {
+/** Sổ tiền chưa áp, chỉ đọc (quản lý, quản trị). Backend 41c6517 bỏ bộ lọc `status` */
+export function listUnappliedMoney(page: number, pageSize: number) {
   return get<PagedResult<UnappliedMoneyView>>(ENDPOINTS.managerAfterSales.unappliedMoney, {
-    params: { status: status ?? undefined, page, pageSize },
+    params: { page, pageSize },
   })
 }

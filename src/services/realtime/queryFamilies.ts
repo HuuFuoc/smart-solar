@@ -13,6 +13,7 @@ import { customerServiceKeys } from '@/hooks/useCustomerServiceRequests'
 import { dispatchKeys } from '@/hooks/useDispatch'
 import { installationScheduleKeys } from '@/hooks/useInstallationSchedules'
 import { managerAfterSalesKeys } from '@/hooks/useManagerAfterSales'
+import { managerInstallationKeys } from '@/hooks/useManagerInstallations'
 import { paymentDeskKeys } from '@/hooks/usePaymentDesk'
 import { salesAfterSalesKeys } from '@/hooks/useSalesAfterSales'
 import { surveyRequestKeys } from '@/hooks/useSurveyRequests'
@@ -56,6 +57,11 @@ export const FAMILY_KEYS: Record<Family, readonly Key[]> = {
     [...paymentDeskKeys.all, 'list'],
     [...cashReceiptKeys.all, 'queue'],
     [...cashReceiptKeys.all, 'detail'],
+  ],
+  // Danh sách và chi tiết dự án thi công (điều kiện bắt đầu, lần kiểm tra an toàn); bỏ link tải ảnh, sản lượng
+  'staff.installations': [
+    [...managerInstallationKeys.all, 'projects'],
+    [...managerInstallationKeys.all, 'detail'],
   ],
   'sales.afterSales': [
     salesAfterSalesKeys.openTasks(),

@@ -37,7 +37,8 @@ function ItemDetail({ item }: { item: PickupItemView }) {
       )}
       {item.reinstalledAt && (
         <p className="tnum text-body text-fg-2">
-          {item.repairOutcome === 'NOT_REPAIRED' ? 'Trả lại' : 'Lắp lại'} lúc {formatMoment(item.reinstalledAt)}, serial {item.returnedSerialNumber}
+          {item.repairOutcome === 'NOT_REPAIRED' ? 'Trả lại' : 'Lắp lại'} lúc {formatMoment(item.reinstalledAt)}, serial{' '}
+          {item.returnedSerialNumber}
         </p>
       )}
     </>

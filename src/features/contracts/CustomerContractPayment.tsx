@@ -283,10 +283,8 @@ export function CustomerContractPayment({
                 <ul className="list-disc pl-5">
                   {attention.map((a) => (
                     <li key={a.paymentAttemptId} className="tnum">
-                      Mã đơn {a.orderCode}, {formatMoney(a.amount, a.currency)}:{' '}
-                      {a.status === 'REFUND_REQUIRED'
-                        ? 'hợp đồng đã được thanh toán bằng lần khác, khoản này sẽ được hoàn lại.'
-                        : 'số tiền nhận được không khớp hợp đồng, nhân viên sẽ đối soát và liên hệ bạn.'}
+                      Mã đơn {a.orderCode}, {formatMoney(a.amount, a.currency)}: SmartSolar đã nhận khoản tiền, đang
+                      được đối soát.
                     </li>
                   ))}
                 </ul>

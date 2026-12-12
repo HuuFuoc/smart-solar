@@ -91,8 +91,8 @@ export function CancelSubscriptionDialog({
             <p className="mt-2 text-body text-fg-2">{copy.body}</p>
             {underReview && (
               <Notice tone="warn" className="mt-4">
-                Kỹ thuật viên đã gửi phiếu thu tiền mặt của đơn này và đang chờ nhân viên kinh doanh xác nhận nên chưa huỷ
-                được đơn.
+                Kỹ thuật viên đã gửi phiếu thu tiền mặt của đơn này và đang chờ nhân viên kinh doanh xác nhận nên chưa
+                huỷ được đơn.
               </Notice>
             )}
             <Field

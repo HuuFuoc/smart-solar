@@ -6,6 +6,7 @@ import {
   feasibilityTone,
   formatCoordinates,
   obstacleKindLabel,
+  requiredPermitsText,
   roofConditionLabel,
   suitabilityLabel,
 } from '@/features/onsite-survey/onSiteSurveyDisplay'
@@ -31,6 +32,8 @@ export function OnSiteSurveySummary({ survey }: { survey: OnSiteSurveyView }) {
   const assessment = [
     { k: 'Kết cấu mái', v: d.structuralSuitability ? suitabilityLabel(d.structuralSuitability) : null },
     { k: 'Hệ thống điện', v: d.electricalSuitability ? suitabilityLabel(d.electricalSuitability) : null },
+    { k: 'An toàn PCCC', v: d.fireSafetySuitability ? suitabilityLabel(d.fireSafetySuitability) : null },
+    { k: 'Giấy tờ pháp lý cần có', v: d.requiredPermits != null ? requiredPermitsText(d.requiredPermits) : null },
     { k: 'Lý do kết luận', v: d.feasibilityReasons },
     { k: 'Nhận xét kết cấu', v: d.structuralAssessmentNotes },
     { k: 'Yêu cầu an toàn', v: d.safetyRequirements },

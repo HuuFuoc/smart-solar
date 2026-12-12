@@ -8,6 +8,7 @@ import type {
   MaterialCorrectionRequest,
   MaterialUsageRequest,
   SerialBatchRequest,
+  SiteSafetyCheckRequest,
 } from '@/types/req/technicianInstallationsReq'
 import type {
   ContractedEquipmentView,
@@ -43,9 +44,20 @@ export function declineInstallation(projectId: string, body: DeclineAssignmentRe
   return post<InstallationTechnicianView>(api.decline(projectId), body)
 }
 
-/** SCHEDULED → IN_PROGRESS. Swagger không khai body nên không gửi gì */
-export function startInstallation(projectId: string) {
-  return post<InstallationTechnicianView>(api.start(projectId))
+/**
+ * SCHEDULED → IN_PROGRESS. Kèm xác nhận tại công trình (an toàn, khớp khảo sát) thì ghi luôn xác nhận cho phân công hiện tại; sau khi
+ * đã báo sự cố thì `note` (cách đã xử lý) bắt buộc. Không gửi thân lệnh thì cần xác nhận đã ghi trước đó
+ */
+export function startInstallation(projectId: string, confirmation?: { note: string | null }) {
+  return post<InstallationTechnicianView>(
+    api.start(projectId),
+    confirmation ? { siteSafe: true, matchesSurvey: true, note: confirmation.note } : undefined,
+  )
+}
+
+/** Báo công trình chưa an toàn / khác khảo sát (ghi chú bắt buộc, tối đa 10 ảnh INSTALLATION_EVIDENCE), hoặc đánh giá lại là an toàn */
+export function recordSafetyCheck(projectId: string, body: SiteSafetyCheckRequest) {
+  return post<InstallationTechnicianView>(api.safetyCheck(projectId), body)
 }
 
 // Gắn ảnh đã VERIFIED do chính kỹ thuật viên tải lên (uploadFile, mục đích INSTALLATION_EVIDENCE). Chỉ khi đang thi công

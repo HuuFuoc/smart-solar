@@ -81,7 +81,13 @@ export function startInstallationSerialBackend() {
     loseNextBatch: false,
     assets: [
       // Inverter đã ghi tạm theo số lượng, chưa có serial
-      asset({ assetType: 'INVERTER', productId: 'prod-inverter', serialNumber: null, quantity: 1, positionCode: 'Tủ điện' }),
+      asset({
+        assetType: 'INVERTER',
+        productId: 'prod-inverter',
+        serialNumber: null,
+        quantity: 1,
+        positionCode: 'Tủ điện',
+      }),
     ],
     acceptances: [],
   }
@@ -119,8 +125,7 @@ export function startInstallationSerialBackend() {
       req.on('end', () => resolve(Buffer.concat(chunks)))
     })
 
-  const installed = (type) =>
-    state.assets.filter((a) => a.assetType === type).reduce((sum, a) => sum + a.quantity, 0)
+  const installed = (type) => state.assets.filter((a) => a.assetType === type).reduce((sum, a) => sum + a.quantity, 0)
   const authorized = (type) => {
     const lines = CONTRACTED.filter((c) => c.assetType === type)
     return lines.length ? Math.floor(lines.reduce((s, c) => s + c.quantity, 0)) : null
@@ -246,8 +251,13 @@ export function startInstallationSerialBackend() {
     let serials
     if (hasList) {
       if (json.serialNumbers.length === 0) return { errors: { serialNumbers: ['At least one serial.'] } }
-      if (json.serialNumbers.length > MAX_PER_REQUEST) return { errors: { serialNumbers: [`At most ${MAX_PER_REQUEST}.`] } }
-      serials = json.serialNumbers.map((s) => String(s ?? '').trim().toUpperCase())
+      if (json.serialNumbers.length > MAX_PER_REQUEST)
+        return { errors: { serialNumbers: [`At most ${MAX_PER_REQUEST}.`] } }
+      serials = json.serialNumbers.map((s) =>
+        String(s ?? '')
+          .trim()
+          .toUpperCase(),
+      )
     } else {
       const r = json.range
       const prefix = String(r.prefix ?? '').trim()
@@ -265,7 +275,8 @@ export function startInstallationSerialBackend() {
       if (b < a) return { errors: { 'range.end': ['End before start.'] } }
       if (b - a + 1n > BigInt(MAX_PER_REQUEST)) return { errors: { range: [`At most ${MAX_PER_REQUEST}.`] } }
       serials = []
-      for (let n = a; n <= b; n++) serials.push(`${prefix}${n.toString().padStart(start.length, '0')}${suffix}`.toUpperCase())
+      for (let n = a; n <= b; n++)
+        serials.push(`${prefix}${n.toString().padStart(start.length, '0')}${suffix}`.toUpperCase())
     }
     const errors = {}
     const seen = new Set()
@@ -344,9 +355,13 @@ export function startInstallationSerialBackend() {
       const q = Object.fromEntries(url.searchParams)
       const serial = (q.serial ?? '').trim().slice(0, 100)
       if (serial && serial.length < 3)
-        return fail(res, 400, 'AFTER_SALES_VALIDATION_FAILED', 'One or more fields are invalid.', { serial: ['3 chars.'] })
+        return fail(res, 400, 'AFTER_SALES_VALIDATION_FAILED', 'One or more fields are invalid.', {
+          serial: ['3 chars.'],
+        })
       if (!serial && !q.projectId && !q.contractId && !q.customerUserId && !q.propertySiteId && !q.requestId)
-        return fail(res, 400, 'AFTER_SALES_VALIDATION_FAILED', 'One or more fields are invalid.', { filter: ['One criterion.'] })
+        return fail(res, 400, 'AFTER_SALES_VALIDATION_FAILED', 'One or more fields are invalid.', {
+          filter: ['One criterion.'],
+        })
       const page = Number(q.page ?? 1)
       const pageSize = Number(q.pageSize ?? 20)
       if (pageSize < 1 || pageSize > 100)
@@ -377,7 +392,13 @@ export function startInstallationSerialBackend() {
         replacedByAssetId: null,
         serviceRequestId: null,
       }))
-      return ok(res, { items, page, pageSize, totalItems: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / pageSize)) })
+      return ok(res, {
+        items,
+        page,
+        pageSize,
+        totalItems: rows.length,
+        totalPages: Math.max(1, Math.ceil(rows.length / pageSize)),
+      })
     }
 
     // ---- Công trình của kỹ thuật viên phụ trách
@@ -407,17 +428,29 @@ export function startInstallationSerialBackend() {
         }
         const type = String(json.assetType ?? '').toUpperCase()
         const product = PRODUCTS.find((p) => p.id === json.productId)
-        if (!product) return fail(res, 400, 'INSTALLATION_ASSET_PRODUCT_VALIDATION_FAILED', 'Product.', { productId: ['Unknown.'] })
+        if (!product)
+          return fail(res, 400, 'INSTALLATION_ASSET_PRODUCT_VALIDATION_FAILED', 'Product.', { productId: ['Unknown.'] })
         const result = expand(json)
         if (result.errors)
-          return fail(res, 400, 'INSTALLATION_SERIAL_BATCH_VALIDATION_FAILED', 'One or more fields are invalid.', result.errors)
+          return fail(
+            res,
+            400,
+            'INSTALLATION_SERIAL_BATCH_VALIDATION_FAILED',
+            'One or more fields are invalid.',
+            result.errors,
+          )
         const problem = quantityProblem(type, result.serials.length)
         if (problem) return fail(res, 409, 'INSTALLATION_ASSET_QUANTITY_EXCEEDED', 'Quantity exceeded.', problem)
         const taken = result.serials.find((s) =>
           state.assets.some((a) => a.serialNumber === s && a.manufacturer === product.brand),
         )
         if (taken)
-          return fail(res, 409, 'INSTALLATION_DUPLICATE_SERIAL', `Serial ${taken} from ${product.brand} is already registered.`)
+          return fail(
+            res,
+            409,
+            'INSTALLATION_DUPLICATE_SERIAL',
+            `Serial ${taken} from ${product.brand} is already registered.`,
+          )
         const position = String(json.positionCode ?? '').trim() || null
         for (const s of result.serials)
           state.assets.push(asset({ assetType: type, productId: product.id, serialNumber: s, positionCode: position }))
@@ -462,7 +495,8 @@ export function startInstallationSerialBackend() {
         const revision = Number(req.method === 'DELETE' ? url.searchParams.get('revision') : json.revision)
         if (revision !== state.revision) return fail(res, 409, 'INSTALLATION_STALE_REVISION', 'Stale revision.')
         if (req.method === 'DELETE') {
-          if (!url.searchParams.get('reason')) return fail(res, 400, 'VALIDATION_FAILED', 'Reason.', { reason: ['Required.'] })
+          if (!url.searchParams.get('reason'))
+            return fail(res, 400, 'VALIDATION_FAILED', 'Reason.', { reason: ['Required.'] })
           state.assets = state.assets.filter((a) => a !== target)
           state.revision++
           return ok(res, techView())

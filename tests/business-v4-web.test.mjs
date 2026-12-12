@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, test } from 'node:test'
+import { STAFF_PAYMENT_ATTEMPT_STATUSES } from '../src/common/contract.ts'
+import { START_CONFIRMABLE_REASONS } from '../src/common/installation.ts'
 import { PAYMENT_PLAN_STAGES } from '../src/common/paymentPlan.ts'
 import { inAppContractNote, isInAppSigning } from '../src/features/contract-review/reviewDisplay.ts'
 import { CUSTOMER_TODO_PLAN_STAGES, isCustomerTodo } from '../src/features/contracts/customerContractRules.ts'
@@ -102,6 +104,40 @@ describe('không còn gọi lệnh đã gỡ (410 ENDPOINT_RETIRED)', () => {
       const text = readFileSync(file, 'utf8')
       for (const pattern of retired) assert.doesNotMatch(text, pattern, `${path.relative(srcDir, file)} ${pattern}`)
     }
+  })
+})
+
+describe('41c6517: bắt đầu thi công gọn, không hoàn tiền', () => {
+  test('lệnh mới của kỹ thuật viên: báo công trình chưa an toàn, xác nhận điều kiện khảo sát', () => {
+    assert.equal(
+      ENDPOINTS.technicianInstallations.safetyCheck('p1'),
+      '/technicians/me/installation-projects/p1/safety-check',
+    )
+    assert.equal(
+      ENDPOINTS.technicianOnSiteSurvey.confirmConditions('a1'),
+      '/technicians/me/appointments/a1/onsite-survey/conditions/confirm',
+    )
+    assert.equal(ENDPOINTS.installationReadiness, undefined)
+  })
+
+  test('chưa xác nhận an toàn hoặc đã báo sự cố thì vẫn bắt đầu được bằng lần xác nhận mới', () => {
+    assert.deepEqual([...START_CONFIRMABLE_REASONS].sort(), [
+      'INSTALLATION_SITE_ISSUE_REPORTED',
+      'INSTALLATION_SITE_SAFETY_NOT_CONFIRMED',
+    ])
+  })
+
+  test('không file nào gọi hoàn tiền hay duyệt điều kiện thi công', () => {
+    const retired = [/after-sales\/refunds/, /financial-review/, /installation-projects\/\$\{[^}]+\}\/readiness/]
+    for (const file of sources(srcDir)) {
+      const text = readFileSync(file, 'utf8')
+      for (const pattern of retired) assert.doesNotMatch(text, pattern, `${path.relative(srcDir, file)} ${pattern}`)
+    }
+  })
+
+  test('trả hai lần hiện là đã nhận, chưa áp; không hứa hoàn tiền', () => {
+    assert.equal(STAFF_PAYMENT_ATTEMPT_STATUSES.REFUND_REQUIRED.label, 'Đã nhận, chưa áp')
+    assert.doesNotMatch(STAFF_PAYMENT_ATTEMPT_STATUSES.REVIEW_REQUIRED.label, /hoàn/i)
   })
 })
 

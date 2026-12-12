@@ -190,7 +190,12 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
               />
             </div>
           ))}
-          <Button variant="soft" size="sm" icon="add" onClick={() => setItems((all) => [...all, { ...emptyItemDraft(), assetIds: [] }])}>
+          <Button
+            variant="soft"
+            size="sm"
+            icon="add"
+            onClick={() => setItems((all) => [...all, { ...emptyItemDraft(), assetIds: [] }])}
+          >
             Thêm hạng mục
           </Button>
           <Checkbox
@@ -221,7 +226,9 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           run={() => send.mutateAsync({ visitId: visit.visitId, body })}
           onClose={() => setConfirming(false)}
         >
-          <p>{noFault ? 'Không phát hiện lỗi.' : `${body.items?.length ?? 0} hạng mục hỏng.`} Gửi rồi không sửa được.</p>
+          <p>
+            {noFault ? 'Không phát hiện lỗi.' : `${body.items?.length ?? 0} hạng mục hỏng.`} Gửi rồi không sửa được.
+          </p>
         </ContractConfirmDialog>
       )}
     </div>
@@ -288,7 +295,12 @@ export function WorkReportForm({
   function choose(r: WorkReplacementDraft, choice: string, oldAssetId = r.replacedAssetId) {
     const old = visit.assets.find((a) => a.assetId === oldAssetId)
     if (choice === 'same' && old)
-      return setReplacement(r.key, { replacedAssetId: oldAssetId, choice, manufacturer: old.manufacturer, model: old.model })
+      return setReplacement(r.key, {
+        replacedAssetId: oldAssetId,
+        choice,
+        manufacturer: old.manufacturer,
+        model: old.model,
+      })
     const product = old ? productsFor(old.assetType).find((p) => p.id === choice) : undefined
     setReplacement(r.key, {
       replacedAssetId: oldAssetId,
