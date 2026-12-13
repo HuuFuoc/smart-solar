@@ -47,7 +47,8 @@ function Item({
 }) {
   const missing = item.status === 'POLICY_MISSING'
   // Gói đi kèm tính theo tấm pin nên chỉ gắn vào dòng tấm pin; gói đã huỷ không tính là đã mua
-  const bought = isSolarPanelType(item.productType) && packages ? packages.filter((p) => p.status !== 'DISCARDED') : null
+  const bought =
+    isSolarPanelType(item.productType) && packages ? packages.filter((p) => p.status !== 'DISCARDED') : null
   const detail = [item.manufacturer, item.model].filter(Boolean).join(' ')
   const heading = (
     <>
