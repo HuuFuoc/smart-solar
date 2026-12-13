@@ -159,8 +159,6 @@ export type VisitWarrantyContextView = {
   assets: AssetWarrantyContextView[]
   disasterClaim: { claimId: string; status: string; disasterType: string } | null
   items: ServiceItemDiagnosisView[]
-  /** Bản của yêu cầu, gửi lại làm expectedRevision khi kỹ thuật viên ghi thông tin kiểm tra (9b9a1c5) */
-  requestRevision?: number
 }
 
 export type RepairWarrantyView = {

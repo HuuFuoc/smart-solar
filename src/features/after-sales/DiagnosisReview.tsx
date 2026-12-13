@@ -8,7 +8,7 @@ import { Notice } from '@/components/common/ui/lists'
 import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { ServicePhotos } from '@/features/after-sales/ServicePhotos'
 import { photoCaption } from '@/features/after-sales/serviceDisplay'
-import { FACTS, factError, pendingFacts, type PendingFact } from '@/features/after-sales/structuredRules'
+import { correctableFacts, FACTS, factError, type PendingFact } from '@/features/after-sales/structuredRules'
 import { ReplacementEvaluation, WarrantyEvaluation } from '@/features/after-sales/WarrantyEvaluation'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -19,8 +19,9 @@ import { getEvidenceUrl } from '@/services/managerAfterSalesService'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesRes'
 
-// Quản lý đọc chẩn đoán có mã lỗi. Từ 9b9a1c5 kỹ thuật viên ghi thông tin và hệ thống tự xét; quản lý chỉ sửa một thông tin trước
-// khi chốt (bắt buộc ít nhất một ảnh, có ghi lịch sử, không cấp bảo hành) hoặc trả kỹ thuật viên sửa chẩn đoán
+// Quản lý đọc chẩn đoán có mã lỗi. Hệ thống tự xét bảo hành, không chờ xác nhận nào (backend c8fd08f). Quản lý có thể (không bắt
+// buộc) ghi một thông tin kiểm tra trước khi chốt, ví dụ có trường hợp loại trừ hay bằng chứng chưa đủ (bắt buộc ít nhất một ảnh,
+// có ghi lịch sử, không cấp bảo hành), hoặc trả kỹ thuật viên sửa chẩn đoán
 
 function FactDialog({
   request,
@@ -59,7 +60,7 @@ function FactDialog({
           expectedRevision: revision,
         },
       })
-      toast.success('Đã sửa thông tin. Hệ thống đã xét lại hạng mục này.')
+      toast.success('Đã ghi thông tin. Hệ thống đã xét lại hạng mục này.')
       onClose()
     } catch {
       // Lỗi hiện trong hộp thoại, giữ nội dung đã nhập
@@ -75,11 +76,12 @@ function FactDialog({
       aria-label={meta.title}
     >
       <DialogTitle>
-        Sửa {meta.title.toLowerCase()}, {warrantyTypeLabel(f.warrantyType).toLowerCase()}
+        Ghi {meta.title.toLowerCase()}, {warrantyTypeLabel(f.warrantyType).toLowerCase()}
       </DialogTitle>
       <div className="mt-4 space-y-4">
         <p className="text-body text-fg-2">
-          Chỉ sửa khi có ảnh làm bằng chứng. Thay đổi được ghi lịch sử; hệ thống tự xét lại, quản lý không cấp bảo hành.
+          Không bắt buộc. Cần ít nhất một ảnh làm bằng chứng; thay đổi được ghi lịch sử, hệ thống tự xét lại và quản lý
+          không cấp bảo hành.
         </p>
         <p className="rounded-container bg-surface-2 p-3 text-body whitespace-pre-line text-fg">{f.text}</p>
         <fieldset className="space-y-3">
@@ -95,7 +97,7 @@ function FactDialog({
           ))}
         </fieldset>
         {request.evidence.length === 0 && (
-          <Notice tone="warn">Yêu cầu chưa có ảnh nào nên chưa sửa thông tin được.</Notice>
+          <Notice tone="warn">Yêu cầu chưa có ảnh nào nên chưa ghi thông tin được.</Notice>
         )}
         {request.evidence.length > 0 && (
           <fieldset className="space-y-2">
@@ -163,7 +165,7 @@ export function DiagnosisReview({
   const [fact, setFact] = useState<PendingFact | null>(null)
   const [correcting, setCorrecting] = useState(false)
   const state = diagnosisStateMeta(d.diagnosisState)
-  const facts = canAct && d.diagnosisState === 'CLASSIFIED' ? pendingFacts(d.evaluation, d.replacementEvaluation) : []
+  const facts = canAct ? correctableFacts(d) : []
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -192,18 +194,31 @@ export function DiagnosisReview({
           <ReplacementEvaluation evaluation={d.replacementEvaluation} />
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        {facts.map((f) => (
-          <Button
-            key={`${f.warrantyType}-${f.fact}`}
-            size="sm"
-            variant="info"
-            icon="fact_check"
-            onClick={() => setFact(f)}
-          >
-            Sửa {FACTS[f.fact].title.toLowerCase()} ({warrantyTypeLabel(f.warrantyType).toLowerCase()})
-          </Button>
-        ))}
+      {facts.length > 0 && (
+        <details>
+          <summary className="tap w-fit cursor-pointer text-body ui-link">
+            Ghi thông tin kiểm tra (không bắt buộc)
+          </summary>
+          <p className="mt-2 text-meta text-fg-2">
+            Hệ thống đã tự xét bảo hành. Chỉ ghi khi kiểm tra cho thấy có trường hợp loại trừ, không đạt điều kiện hoặc
+            bằng chứng chưa đủ.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {facts.map((f) => (
+              <Button
+                key={`${f.warrantyType}-${f.fact}`}
+                size="sm"
+                variant="info"
+                icon="fact_check"
+                onClick={() => setFact(f)}
+              >
+                Ghi {FACTS[f.fact].title.toLowerCase()} ({warrantyTypeLabel(f.warrantyType).toLowerCase()})
+              </Button>
+            ))}
+          </div>
+        </details>
+      )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {canAct && d.diagnosisState !== 'CORRECTION_REQUIRED' && (
           <Button size="sm" variant="warn" icon="undo" onClick={() => setCorrecting(true)}>
             Yêu cầu sửa chẩn đoán

@@ -69,15 +69,6 @@ export const useCorrectDiagnosisMutation = (visitId: string) =>
     technicianAfterSalesKeys.visit(visitId),
   )
 
-export function useRecordTechnicianFactMutation(visitId: string) {
-  const queryClient = useQueryClient()
-  return useMutation<VisitWarrantyContextView, ApiError, { itemId: string; body: PolicyFactRequest }>({
-    mutationFn: (v) => service.recordTechnicianFact(visitId, v.itemId, v.body),
-    onSuccess: (context) => queryClient.setQueryData(structuredKeys.context(visitId), context),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visit(visitId) }),
-  })
-}
-
 export const useReevaluateVisitEntitlementMutation = (visitId: string) =>
   useInvalidating(() => service.reevaluateVisitEntitlement(visitId), technicianAfterSalesKeys.visit(visitId))
 

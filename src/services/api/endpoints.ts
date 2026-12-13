@@ -324,9 +324,6 @@ export const ENDPOINTS = {
     absence: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/absence`,
     // Kỹ thuật viên của buổi hẹn lập báo giá sửa chữa / bảo trì lẻ đã kiểm tra từ sản phẩm danh mục
     quotations: (requestId: string) => `/technicians/me/after-sales/requests/${encode(requestId)}/quotations`,
-    // Khách xác nhận kết quả tại công trình, kỹ thuật viên ghi bằng tài khoản của mình
-    completionConfirmation: (requestId: string) =>
-      `/technicians/me/after-sales/requests/${encode(requestId)}/completion-confirmation`,
     // Báo giá do kỹ thuật viên lập: ghi quyết định của khách tại chỗ, mở / xem / huỷ thanh toán QR hoặc tiền mặt
     quotationOnSiteDecision: (quotationId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/on-site-decision`,
@@ -647,9 +644,7 @@ export const ENDPOINTS = {
       `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-evaluation`,
     correctDiagnosis: (visitId: string, itemId: string) =>
       `/technicians/me/after-sales/visits/${encode(visitId)}/items/${encode(itemId)}/diagnosis`,
-    // 9b9a1c5: kỹ thuật viên ghi thông tin kiểm tra, hệ thống tự xét bảo hành
-    techFacts: (visitId: string, itemId: string) =>
-      `/technicians/me/after-sales/visits/${encode(visitId)}/items/${encode(itemId)}/facts`,
+    // Kỹ thuật viên chạy lại việc xét bảo hành của buổi (thiếu dữ liệu đã được bổ sung)
     techEntitlementEvaluation: (visitId: string) =>
       `/technicians/me/after-sales/visits/${encode(visitId)}/entitlement-evaluation`,
     staffDiagnosis: (requestId: string) => `/staff/after-sales/requests/${encode(requestId)}/diagnosis`,

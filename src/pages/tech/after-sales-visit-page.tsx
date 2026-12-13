@@ -26,14 +26,13 @@ import {
 } from '@/features/after-sales/technicianVisitDisplay'
 import {
   canAddSupplementary,
-  canConfirmCompletionOnSite,
   canQuoteRepair,
   canReportInspection,
   canReportWork,
   quotableItems,
 } from '@/features/after-sales/technicianVisitRules'
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
-import { CompletionConfirmation, ServiceQuotationsOnSite } from '@/features/after-sales/ServiceOnSitePanel'
+import { ServiceQuotationsOnSite } from '@/features/after-sales/ServiceOnSitePanel'
 import { InspectionReportForm, WorkReportForm } from '@/features/after-sales/VisitReportForms'
 import { OnSiteWaitPanel } from '@/features/after-sales/OnSiteWaitPanel'
 import { SupplementaryItemDialog } from '@/features/after-sales/SupplementaryItemDialog'
@@ -418,12 +417,6 @@ export function TechAfterSalesVisitPage() {
                       </div>
                     )}
                   </section>
-
-                  {canConfirmCompletionOnSite(v) && (
-                    <div className="sv-card">
-                      <CompletionConfirmation visit={v} />
-                    </div>
-                  )}
 
                   {!isOpen(v) && v.evidence.length > 0 && (
                     <div className="sv-card">

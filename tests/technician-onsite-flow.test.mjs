@@ -24,8 +24,6 @@ import { hasPaymentStage, isAwaitingPayment, isPrepaidContract } from '../src/fe
 import { canPay, isCustomerTodo, isPrepaid, paidMoment } from '../src/features/contracts/customerContractRules.ts'
 import { isDecidedOnSite } from '../src/features/after-sales/customerServiceRules.ts'
 import {
-  canConfirmCompletionOnSite,
-  confirmedOnSite,
   onSiteNoteError,
   serviceQuotationPollMs,
   serviceQuoteStage,
@@ -225,26 +223,6 @@ describe('Hậu mãi tại công trình', () => {
     assert.ok(onSiteNoteError('', true))
     assert.equal(onSiteNoteError('', false), null)
     assert.ok(onSiteNoteError('x'.repeat(1001), false))
-  })
-
-  test('ghi khách xác nhận hoàn thành chỉ sau báo cáo công việc của buổi sửa / bảo trì, không phải buổi kiểm tra', () => {
-    assert.equal(canConfirmCompletionOnSite({ purpose: 'REPAIR', status: 'REPORTED' }), true)
-    assert.equal(canConfirmCompletionOnSite({ purpose: 'MAINTENANCE', status: 'REPORTED' }), true)
-    assert.equal(canConfirmCompletionOnSite({ purpose: 'INSPECTION', status: 'REPORTED' }), false)
-    assert.equal(canConfirmCompletionOnSite({ purpose: 'REPAIR', status: 'IN_PROGRESS' }), false)
-  })
-
-  test('đã ghi khách xác nhận khi yêu cầu có ảnh xác nhận tại công trình; ảnh khác không tính', () => {
-    const photo = (caption) => ({
-      evidenceId: 'e',
-      visitId: null,
-      fileId: 'f',
-      caption,
-      addedAt: '2026-11-19T09:02:00+07:00',
-    })
-    assert.equal(confirmedOnSite({ evidence: [photo(null), photo('on-site confirmation')] }), true)
-    assert.equal(confirmedOnSite({ evidence: [photo(null), photo('customer')] }), false)
-    assert.equal(confirmedOnSite({ evidence: [] }), false)
   })
 })
 

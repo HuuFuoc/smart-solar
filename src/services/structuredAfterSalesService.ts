@@ -35,10 +35,6 @@ export const getDiagnosis = (requestId: string) => get<ServiceItemDiagnosisView[
 export const getRepairWarranties = (viewer: 'staff' | 'customer', requestId: string) =>
   get<RepairWarrantyView[]>((viewer === 'staff' ? api.staffRepairWarranties : api.customerRepairWarranties)(requestId))
 
-/** Kỹ thuật viên ghi một thông tin kiểm tra của hạng mục; backend xét lại và trả bối cảnh bảo hành mới của buổi */
-export const recordTechnicianFact = (visitId: string, itemId: string, body: PolicyFactRequest) =>
-  post<VisitWarrantyContextView>(api.techFacts(visitId, itemId), body)
-
 /** Kỹ thuật viên chạy lại việc xét các hạng mục chưa chốt của yêu cầu */
 export const reevaluateVisitEntitlement = (visitId: string) =>
   post<ItemEntitlementOutcome[]>(api.techEntitlementEvaluation(visitId))

@@ -164,11 +164,11 @@ export function FaultFields({
                 {asset ? assetName(asset) : 'Phần thi công'}. Chỉ để xem thử, hệ thống xét lại khi gửi chẩn đoán.
               </p>
               <WarrantyEvaluation evaluation={result.evaluation} />
-              {result.evaluation.candidates.some((c) => c.result === 'REQUIRES_REVIEW') && (
+              {/* c8fd08f: không chờ xác nhận điều khoản; chỉ thiếu ảnh của buổi khi chính sách yêu cầu bằng chứng */}
+              {result.evaluation.candidates.some((c) => c.reasonCodes.includes('REQUIRED_EVIDENCE_MISSING')) && (
                 <p className="mt-3 border-t border-line pt-3 text-body text-fg">
-                  Bình thường ở bước này: điều kiện, loại trừ, bằng chứng chưa ghi được khi chưa gửi chẩn đoán. Gửi chẩn
-                  đoán xong, ghi các điều này bằng các nút &quot;Ghi …&quot; ở khối Bảo hành theo hợp đồng, hệ thống sẽ
-                  tự xét.
+                  Buổi này chưa có ảnh của lỗi. Tải ảnh lên ở khối Ảnh trước khi gửi chẩn đoán để hệ thống xét được bảo
+                  hành.
                 </p>
               )}
             </div>

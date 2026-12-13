@@ -9,14 +9,7 @@ import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { FaultFields } from '@/features/after-sales/FaultFields'
 import { assetName } from '@/features/after-sales/serviceDisplay'
-import {
-  entitlementOutcomeMeta,
-  FACTS,
-  missingInformationText,
-  technicianFacts,
-  type PendingFact,
-} from '@/features/after-sales/structuredRules'
-import { TechFactDialog } from '@/features/after-sales/TechFactDialog'
+import { entitlementOutcomeMeta, missingInformationText } from '@/features/after-sales/structuredRules'
 import {
   correctionBody,
   faultErrors,
@@ -27,7 +20,7 @@ import { WarrantyEvaluation } from '@/features/after-sales/WarrantyEvaluation'
 import { WarrantySchedule } from '@/features/contract-review/WarrantySchedule'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { FormError } from '@/features/warranty/FormError'
-import { diagnosisStateMeta, repairMethodLabel, warrantyTypeLabel } from '@/features/warranty/warrantyDisplay'
+import { diagnosisStateMeta, repairMethodLabel } from '@/features/warranty/warrantyDisplay'
 import {
   useCorrectDiagnosisMutation,
   useReevaluateVisitEntitlementMutation,
@@ -38,8 +31,8 @@ import type { ServiceItemDiagnosisView, VisitWarrantyContextView } from '@/types
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Bảo hành theo hợp đồng của công trình để kỹ thuật viên chẩn đoán, và chẩn đoán có mã lỗi đã gửi. Hạng mục chưa có mã hoặc quản lý trả
-// lại thì sửa tại đây, miễn là hạng mục chưa có kết quả xét bảo hành. Từ 9b9a1c5 kỹ thuật viên ghi luôn các thông tin kiểm tra theo
-// điều khoản (điều kiện, loại trừ, bằng chứng; đổi mới miễn phí) để hệ thống tự xét, không còn quản lý duyệt
+// lại thì sửa tại đây, miễn là hạng mục chưa có kết quả xét bảo hành. Hệ thống tự xét bảo hành từ chẩn đoán đã gửi (backend
+// c8fd08f), không chờ kỹ thuật viên hay quản lý xác nhận điều khoản; chỉ thiếu dữ liệu thật (ảnh, cách sửa, ngày bắt đầu bảo hành)
 
 function CorrectionDialog({
   visit,
@@ -131,7 +124,6 @@ function contractTerms(c: VisitWarrantyContextView) {
 export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
   const query = useWarrantyContextQuery(visit.visitId)
   const [correcting, setCorrecting] = useState<ServiceItemDiagnosisView | null>(null)
-  const [recording, setRecording] = useState<{ item: ServiceItemDiagnosisView; fact: PendingFact } | null>(null)
   const reevaluate = useReevaluateVisitEntitlementMutation(visit.visitId)
   if (query.isError)
     return (
@@ -194,7 +186,6 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
               const state = diagnosisStateMeta(i.diagnosisState)
               const pending = i.status === 'OPEN' && i.coverage === 'PENDING'
               const outcome = pending ? entitlementOutcomeMeta(i.entitlementOutcome) : null
-              const facts = technicianFacts(i)
               return (
                 <li key={i.itemId} className="space-y-2 py-3 first:pt-0 last:pb-0">
                   <p className="flex flex-wrap items-center gap-2">
@@ -221,25 +212,10 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
                       )}
                     </Notice>
                   )}
-                  {(facts.length > 0 || pending) && (
-                    <div className="flex flex-wrap gap-2">
-                      {facts.map((f) => (
-                        <Button
-                          key={`${f.warrantyType}-${f.fact}`}
-                          size="sm"
-                          variant="info"
-                          icon="fact_check"
-                          onClick={() => setRecording({ item: i, fact: f })}
-                        >
-                          Ghi {FACTS[f.fact].title.toLowerCase()} ({warrantyTypeLabel(f.warrantyType).toLowerCase()})
-                        </Button>
-                      ))}
-                      {pending && (
-                        <Button size="sm" variant="soft" icon="edit" onClick={() => setCorrecting(i)}>
-                          Sửa chẩn đoán
-                        </Button>
-                      )}
-                    </div>
+                  {pending && (
+                    <Button size="sm" variant="soft" icon="edit" onClick={() => setCorrecting(i)}>
+                      Sửa chẩn đoán
+                    </Button>
                   )}
                 </li>
               )
@@ -263,17 +239,6 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
         </details>
       </PanelBody>
       {correcting && <CorrectionDialog visit={visit} item={correcting} onClose={() => setCorrecting(null)} />}
-      {recording && (
-        <TechFactDialog
-          visitId={visit.visitId}
-          itemId={recording.item.itemId}
-          itemName={recording.item.description}
-          revision={c.requestRevision ?? 0}
-          evidence={visit.evidence}
-          fact={recording.fact}
-          onClose={() => setRecording(null)}
-        />
-      )}
     </Panel>
   )
 }

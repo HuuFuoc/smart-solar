@@ -72,12 +72,20 @@ export function useMyVisitQuery(visitId: string | undefined) {
   })
 }
 
-/** Mutation trên một buổi hẹn; xong thì tải lại danh sách và chi tiết */
+/**
+ * Mutation trên một buổi hẹn. Backend trả luôn buổi hẹn mới: ghi ngay vào bộ nhớ đệm để màn hình đổi (vd. nhận việc xong bấm Bắt đầu
+ * được ngay), rồi tải lại danh sách và chi tiết ở nền, không bắt nút chờ (trước đây chờ tải lại cả danh sách buổi hẹn nên chậm)
+ */
 function useVisitMutation<Body>(action: (visitId: string, body: Body) => Promise<TechnicianVisitView>) {
   const queryClient = useQueryClient()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visits() })
   return useMutation<TechnicianVisitView, ApiError, { visitId: string; body: Body }>({
     mutationFn: ({ visitId, body }) => action(visitId, body),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visits() }),
+    onSuccess: (view, { visitId }) => {
+      if (view?.visitId === visitId) queryClient.setQueryData(technicianAfterSalesKeys.visit(visitId), view)
+      refresh()
+    },
+    onError: refresh,
   })
 }
 
@@ -126,7 +134,8 @@ export function useIssueRepairQuotationMutation() {
   return useMutation<ServiceRequestView, ApiError, { requestId: string; body: TechnicianQuotationRequest }>({
     mutationFn: ({ requestId, body }) => visitService.issueRepairQuotation(requestId, body),
     onSuccess: (view) => rememberQuotations(queryClient, view),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visits() }),
+    // Tải lại ở nền, không bắt nút chờ (kết quả backend trả đã đủ để đổi màn hình)
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visits() }),
   })
 }
 
@@ -147,7 +156,8 @@ function useOnSiteWrite<V, R>(write: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient()
   return useMutation<R, ApiError, V>({
     mutationFn: write,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
+    // Tải lại ở nền, không bắt nút chờ (kết quả backend trả đã đủ để đổi màn hình)
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
   })
 }
 
@@ -160,7 +170,8 @@ export function useServiceQuotationDecisionMutation() {
   >({
     mutationFn: ({ quotationId, decision, note }) => visitService.recordQuotationDecision(quotationId, decision, note),
     onSuccess: (view) => rememberQuotations(queryClient, view),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
+    // Tải lại ở nền, không bắt nút chờ (kết quả backend trả đã đủ để đổi màn hình)
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
   })
 }
 
@@ -173,18 +184,6 @@ export function useStartServicePaymentMutation() {
 
 export function useCancelServicePaymentMutation() {
   return useOnSiteWrite((quotationId: string) => visitService.cancelQuotationPayment(quotationId))
-}
-
-export function useConfirmCompletionOnSiteMutation() {
-  return useOnSiteWrite(({ requestId, note, files }: { requestId: string; note: string; files: File[] }) =>
-    // Ảnh tải lần lượt rồi mới gắn: lệnh ghi tệp bị giới hạn số lần mỗi phút
-    files
-      .reduce<Promise<string[]>>(
-        (ids, file) => ids.then(async (list) => [...list, (await uploadFile(file, 'SERVICE_EVIDENCE')).fileId]),
-        Promise.resolve([]),
-      )
-      .then((evidenceFileIds) => visitService.confirmCompletionOnSite(requestId, { note, evidenceFileIds })),
-  )
 }
 
 /** Phiếu chờ khách xác nhận thì hỏi lại để thấy ngay khi khách bấm xác nhận trên máy của họ */

@@ -154,7 +154,7 @@ export function pickupItemState(
   if (item.repairOutcome === 'REPAIRED') return { label: 'Đã sửa xong, chờ lắp lại', tone: 'info' }
   if (item.repairOutcome === 'REPLACED_BY_MANUFACTURER') return { label: 'Có thiết bị thay thế, chờ lắp', tone: 'info' }
   if (item.repairOutcome === 'NOT_REPAIRED') {
-    // 9b9a1c5: backend tự xét đổi mới miễn phí; thiếu thông tin thì đang xác minh, không còn chờ quản lý duyệt
+    // Backend tự xét đổi mới miễn phí (c8fd08f); thiếu dữ liệu thì đang xác minh, không còn chờ quản lý duyệt
     if (item.replacementBlocker === 'ENTITLEMENT_INFORMATION_REQUIRED')
       return { label: 'Không sửa được, đang xác minh điều kiện đổi mới', tone: 'warn' }
     if (item.replacementBlocker === 'AWAITING_REPLACEMENT_DEVICE' || item.replacementFunding === 'WARRANTY')
@@ -503,7 +503,8 @@ const RETURN_KINDS: Record<string, string> = {
 const BLOCKERS: Record<string, string> = {
   AWAITING_REPLACEMENT_DEVICE: 'Được đổi mới miễn phí, chờ đăng ký thiết bị thay thế.',
   // 9b9a1c5: thiếu thông tin để xét đổi mới; kỹ thuật viên ghi bổ sung, hệ thống tự xét
-  ENTITLEMENT_INFORMATION_REQUIRED: 'Đang xác minh điều kiện đổi mới: chờ kỹ thuật viên ghi bổ sung thông tin.',
+  ENTITLEMENT_INFORMATION_REQUIRED:
+    'Đang xác minh điều kiện đổi mới: còn thiếu dữ liệu (ảnh của lỗi hoặc ngày bắt đầu bảo hành).',
   // Chỉ còn ở đề xuất thay có tính tiền cũ (đã bỏ từ backend eaea35b)
   FINANCIAL_ELIGIBILITY_UNRESOLVED: 'Thay có tính tiền: chờ khách đồng ý và trả tiền.',
   RESOLUTION_REQUIRED:

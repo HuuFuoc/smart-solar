@@ -10,7 +10,7 @@ import { useDiagnosisQuery, useReevaluateEntitlementMutation } from '@/hooks/use
 import { errorMessage } from '@/services/api/errors'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 
-// Xét quyền bảo hành tự động (backend 9b9a1c5): kỹ thuật viên ghi thông tin kiểm tra, hệ thống tự quyết từng hạng mục, quản lý
+// Xét quyền bảo hành tự động (backend c8fd08f): kỹ thuật viên gửi chẩn đoán, hệ thống tự quyết từng hạng mục, quản lý
 // không duyệt bảo hành hay đổi mới. Khối này cho quản lý, quản trị thấy hạng mục nào còn chờ gì. Quản lý chạy lại việc xét (yêu
 // cầu chờ từ trước 14/12, hoặc sau khi ghi ngày kích hoạt bảo hành), sửa một thông tin trước khi chốt (bắt buộc kèm ảnh, có ghi
 // lịch sử) hoặc yêu cầu kỹ thuật viên sửa chẩn đoán. Không có nút nào cấp bảo hành
@@ -50,7 +50,8 @@ export function EntitlementPanel({ request, canAct }: { request: ServiceRequestV
       />
       <PanelBody className="space-y-4">
         <p className="text-body text-fg-2">
-          Hệ thống tự xét bảo hành theo thông tin kỹ thuật viên ghi khi kiểm tra; quản lý không duyệt bảo hành.
+          Hệ thống tự xét bảo hành từ chẩn đoán kỹ thuật viên gửi; quản lý không duyệt bảo hành. Chỉ chờ khi thiếu dữ
+          liệu thật.
         </p>
         {diagnosis.isError && <Notice tone="danger">{errorMessage(diagnosis.error)}</Notice>}
         <ul className="divide-y divide-line">

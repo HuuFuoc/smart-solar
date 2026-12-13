@@ -133,7 +133,7 @@ function nextStep(r: ServiceRequestView): TrackerNext {
       return {
         tone: 'danger',
         title: 'Bạn cần nghiệm thu',
-        body: 'Kỹ thuật viên ghi xác nhận khi bạn kiểm tra cùng tại công trình. Chưa xác nhận thì đọc báo cáo rồi chọn Đồng ý kết quả hoặc Chưa đạt.',
+        body: 'Đọc báo cáo của kỹ thuật viên, kiểm tra tại công trình rồi chọn Đồng ý kết quả hoặc Chưa đạt.',
         action: { label: 'Nghiệm thu', icon: 'fact_check', target: 'acceptance' },
       }
     case 'SUBMITTED':

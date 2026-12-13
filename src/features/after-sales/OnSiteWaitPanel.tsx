@@ -2,19 +2,17 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { Field, fieldMessageId, Radio, Textarea } from '@/components/common/ui/field'
+import { Field, fieldMessageId, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import {
   canContinueRepair,
   continueRepairBody,
-  continueRepairErrors,
   finishBody,
   FINISH_NOTE_MAX,
   onSiteBlock,
   readiness,
   repairTimeWarning,
-  type ContinueErrors,
   type Readiness,
 } from '@/features/after-sales/technicianVisitRules'
 import { useNow } from '@/hooks/useNow'
@@ -27,11 +25,11 @@ import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 // buổi chờ (FE không tự gọi), quản lý xếp buổi sửa riêng. Hết khung giờ thì backend tự kết thúc buổi bảo hành, bảo trì
 
 const READINESS_TEXT: Record<Readiness, (count: number) => string> = {
-  decision: (n) => `Còn ${n} hạng mục đang đánh giá bảo hành. Ghi đủ thông tin kiểm tra để hệ thống tự xét.`,
+  decision: (n) => `Còn ${n} hạng mục đang đánh giá bảo hành. Hệ thống tự xét khi đủ dữ liệu (ảnh của buổi, cách sửa).`,
   quotation: (n) =>
     `Còn ${n} hạng mục khách phải trả tiền chưa có báo giá. Bấm "Lập báo giá cho khách" ở khối Hạng mục.`,
   payment: (n) => `Còn ${n} hạng mục đã báo giá, chờ khách đồng ý và thanh toán.`,
-  ready: (n) => `${n} hạng mục đã được phép làm. Chọn có đủ linh kiện rồi bấm Bắt đầu làm.`,
+  ready: (n) => `${n} hạng mục đã được phép làm. Bấm Bắt đầu làm.`,
   none: () => 'Không còn hạng mục nào được làm. Kết thúc buổi bảo hành, bảo trì.',
 }
 
@@ -48,8 +46,6 @@ function noLongerWaiting(error: unknown) {
 export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
   const proceed = useContinueRepairMutation()
   const finish = useFinishOnSiteMutation()
-  const [partsAvailable, setPartsAvailable] = useState<boolean | null>(null)
-  const [errors, setErrors] = useState<ContinueErrors>({})
   const [blocked, setBlocked] = useState<{ title: string; body: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [finishing, setFinishing] = useState(false)
@@ -61,12 +57,9 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
   async function continueRepair() {
     setError(null)
     setBlocked(null)
-    const draft = { partsAvailable }
-    const found = continueRepairErrors(draft)
-    setErrors(found)
-    if (Object.keys(found).length > 0) return
     try {
-      await proceed.mutateAsync({ visitId: visit.visitId, body: continueRepairBody(draft) })
+      // Không hỏi linh kiện nữa: bấm Bắt đầu làm là đã có đủ để làm (thiếu thì kỹ thuật viên kết thúc buổi)
+      await proceed.mutateAsync({ visitId: visit.visitId, body: continueRepairBody({ partsAvailable: true }) })
       toast.success('Đã bắt đầu làm trong buổi này. Sửa xong thì chụp ảnh và gửi báo cáo.')
     } catch (e) {
       if (noLongerWaiting(e)) return
@@ -80,51 +73,13 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
     <Panel id="visit-onsite" className="scroll-mt-6">
       <PanelHeader title="Chờ tại công trình để bắt đầu làm" />
       <PanelBody className="space-y-4">
-        <Notice tone={status.state === 'ready' ? 'ok' : status.state === 'none' ? 'warn' : 'info'}>
-          {READINESS_TEXT[status.state](status.count)} Trang tự cập nhật khi có thay đổi.
-        </Notice>
-
-        {canContinueRepair(visit) && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <fieldset aria-describedby={errors.parts ? 'parts-error' : undefined}>
-              <legend className="mb-2 text-body font-medium text-fg">
-                Linh kiện
-                <span aria-hidden className="text-danger">
-                  {' '}
-                  *
-                </span>
-              </legend>
-              <div className="space-y-2">
-                <Radio
-                  name="parts-available"
-                  label="Có đủ linh kiện"
-                  checked={partsAvailable === true}
-                  disabled={busy}
-                  onChange={() => {
-                    setPartsAvailable(true)
-                    setErrors((current) => ({ ...current, parts: undefined }))
-                  }}
-                />
-                <Radio
-                  name="parts-available"
-                  label="Chưa đủ linh kiện"
-                  checked={partsAvailable === false}
-                  disabled={busy}
-                  onChange={() => {
-                    setPartsAvailable(false)
-                    setErrors((current) => ({ ...current, parts: undefined }))
-                  }}
-                />
-              </div>
-              {errors.parts && (
-                <p id="parts-error" className="mt-2 text-meta text-danger" role="alert">
-                  {errors.parts}
-                </p>
-              )}
-            </fieldset>
-            {warning && <p className="text-meta text-warn sm:self-end">{warning}</p>}
-          </div>
+        {/* Đã được phép làm thì chỉ còn nút Bắt đầu làm; còn chờ (bảo hành, báo giá, thanh toán) thì báo đang chờ gì */}
+        {status.state !== 'ready' && (
+          <Notice tone={status.state === 'none' ? 'warn' : 'info'}>
+            {READINESS_TEXT[status.state](status.count)} Trang tự cập nhật khi có thay đổi.
+          </Notice>
         )}
+        {canContinueRepair(visit) && warning && <p className="text-meta text-warn">{warning}</p>}
 
         {blocked && (
           <div role="alert">

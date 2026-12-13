@@ -5,7 +5,6 @@ import { Badge } from '@/components/common/ui/badge'
 import { Button, buttonClass } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, Textarea, fieldMessageId } from '@/components/common/ui/field'
-import { FileButton } from '@/components/common/ui/file-button'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
@@ -14,22 +13,17 @@ import { QuotationPresentationDialog } from '@/features/after-sales/QuotationPre
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
 import { formatVnd, quotationStatusMeta } from '@/features/after-sales/serviceDisplay'
 import {
-  COMPLETION_PHOTOS_MAX,
   ON_SITE_NOTE_MAX,
-  canConfirmCompletionOnSite,
   canQuoteRepair,
-  confirmedOnSite,
   onSiteNoteError,
   serviceQuoteStage,
   visitQuotationIds,
 } from '@/features/after-sales/technicianVisitRules'
-import { acceptFor, fileProblem } from '@/features/files/fileDisplay'
 import { PaymentQr } from '@/features/payments/PaymentQr'
 import { isCheckoutUrl } from '@/features/payments/payosReturn'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import {
   useCancelServicePaymentMutation,
-  useConfirmCompletionOnSiteMutation,
   useKnownQuotation,
   useServiceQuotationDecisionMutation,
   useServiceQuotationPaymentQuery,
@@ -369,174 +363,6 @@ export function ServiceQuotationsOnSite({ visit }: { visit: TechnicianVisitView 
         ))}
       </PanelBody>
       {editing && <RepairQuotationDialog visit={visit} initial={editing.initial} onClose={() => setEditing(null)} />}
-    </Panel>
-  )
-}
-
-// View buổi hẹn không có trạng thái yêu cầu: ghi khách xác nhận không kèm ảnh, hoặc backend báo yêu cầu không còn chờ xác nhận
-// (đã ghi trước đó, khách đã tự nghiệm thu / báo chưa đạt), thì tải lại trang không còn dấu hiệu nào. Nhớ kết quả trong trình duyệt
-// này theo mã yêu cầu; máy khác hoặc đã xoá dữ liệu trình duyệt thì vẫn hiện nút, bấm lại thì backend báo đã đóng
-type ConfirmOutcome = 'done' | 'closed'
-const CONFIRMED_KEY = (requestId: string) => `smart-solar:onsite-confirmed:${requestId}`
-
-function rememberOutcome(requestId: string, outcome: ConfirmOutcome) {
-  try {
-    localStorage.setItem(CONFIRMED_KEY(requestId), outcome)
-  } catch {
-    // Trình duyệt chặn lưu (chế độ riêng tư, hết chỗ): chỉ mất phần nhớ sau khi tải lại
-  }
-}
-
-function rememberedOutcome(requestId: string): ConfirmOutcome | null {
-  try {
-    const value = localStorage.getItem(CONFIRMED_KEY(requestId))
-    if (value === null) return null
-    // Bản trước lưu giờ ghi thay vì kết quả: là đã ghi thành công
-    return value === 'closed' ? 'closed' : 'done'
-  } catch {
-    return null
-  }
-}
-
-/** Khách kiểm tra kết quả cùng kỹ thuật viên: ghi chú bắt buộc, ảnh biên bản / kết quả không bắt buộc (≤ 10) */
-export function CompletionConfirmation({ visit }: { visit: TechnicianVisitView }) {
-  const confirm = useConfirmCompletionOnSiteMutation()
-  const [open, setOpen] = useState(false)
-  const [outcome, setOutcome] = useState<'done' | 'closed' | null>(null)
-  const [note, setNote] = useState('')
-  const [files, setFiles] = useState<File[]>([])
-  const [noteError, setNoteError] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  if (!canConfirmCompletionOnSite(visit)) return null
-  const state = outcome ?? (confirmedOnSite(visit) ? 'done' : rememberedOutcome(visit.requestId))
-
-  function pick(list: File[]) {
-    const all = [...files, ...list].slice(0, COMPLETION_PHOTOS_MAX)
-    const bad = all.map((f) => fileProblem(f, 'SERVICE_EVIDENCE')).find(Boolean)
-    setError(bad ?? null)
-    setFiles(all.filter((f) => !fileProblem(f, 'SERVICE_EVIDENCE')))
-  }
-
-  async function submit() {
-    setError(null)
-    const problem = onSiteNoteError(note, true)
-    setNoteError(problem)
-    if (problem) return
-    try {
-      await confirm.mutateAsync({ requestId: visit.requestId, note: note.trim(), files })
-      toast.success('Đã ghi khách xác nhận hoàn thành. Yêu cầu đã đóng.')
-      rememberOutcome(visit.requestId, 'done')
-      setOutcome('done')
-      setOpen(false)
-    } catch (e) {
-      // View buổi hẹn không có trạng thái yêu cầu: chỉ biết yêu cầu đã thôi chờ xác nhận khi backend từ chối
-      if (isApiError(e) && e.code === 'AFTER_SALES_INVALID_STATE') {
-        rememberOutcome(visit.requestId, 'closed')
-        setOutcome('closed')
-        setOpen(false)
-        return
-      }
-      setError(serviceError(e))
-    }
-  }
-
-  return (
-    <Panel id="completion-confirmation" className="scroll-mt-6">
-      <PanelHeader title="Khách xác nhận hoàn thành" />
-      <PanelBody className="space-y-3">
-        {state === 'done' ? (
-          <Notice tone="ok" title="Đã ghi khách xác nhận">
-            Yêu cầu đã hoàn thành; khách xem kết quả trong ứng dụng.
-          </Notice>
-        ) : state === 'closed' ? (
-          <Notice tone="info">
-            Yêu cầu không còn chờ khách xác nhận: đã ghi trước đó, khách đã tự nghiệm thu trong ứng dụng hoặc đã báo
-            chưa đạt.
-          </Notice>
-        ) : (
-          <>
-            <p className="text-body text-fg-2">
-              Cùng khách kiểm tra kết quả. Khách đồng ý thì ghi lại ở đây; khách chưa đồng ý thì không ghi, quản lý sẽ
-              liên hệ.
-            </p>
-            <Button icon="task_alt" variant="soft" onClick={() => setOpen(true)}>
-              Ghi khách xác nhận
-            </Button>
-          </>
-        )}
-      </PanelBody>
-      {open && (
-        <ModalDialog
-          open
-          onOpenChange={(o) => !o && !confirm.isPending && setOpen(false)}
-          dismissible={!confirm.isPending}
-          aria-label="Ghi khách xác nhận hoàn thành"
-        >
-          <DialogTitle>Ghi khách xác nhận hoàn thành?</DialogTitle>
-          <p className="mt-2 text-body text-fg-2">
-            Yêu cầu {visit.requestNumber} chuyển sang hoàn thành; lượt bảo trì / hỗ trợ của gói (nếu có) được tính là đã
-            dùng.
-          </p>
-          <div className="mt-4 space-y-4">
-            <Field label="Khách đã kiểm tra gì" htmlFor="completion-note" required error={noteError ?? undefined}>
-              <Textarea
-                id="completion-note"
-                rows={3}
-                maxLength={ON_SITE_NOTE_MAX}
-                value={note}
-                disabled={confirm.isPending}
-                aria-invalid={Boolean(noteError) || undefined}
-                aria-describedby={fieldMessageId('completion-note')}
-                placeholder="Ví dụ: Khách cùng kiểm tra inverter chạy lại bình thường, ký biên bản."
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </Field>
-            <Field label="Ảnh biên bản, kết quả" htmlFor="completion-photos" optional>
-              <div className="flex flex-wrap items-center gap-3">
-                <FileButton
-                  size="sm"
-                  icon="add_a_photo"
-                  multiple
-                  accept={acceptFor('SERVICE_EVIDENCE')}
-                  disabled={confirm.isPending || files.length >= COMPLETION_PHOTOS_MAX}
-                  onFiles={pick}
-                >
-                  Thêm ảnh
-                </FileButton>
-                {files.length > 0 && (
-                  <span className="text-body text-fg-2">
-                    {files.length} ảnh
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      bleed={false}
-                      icon="close"
-                      className="ml-2"
-                      disabled={confirm.isPending}
-                      onClick={() => setFiles([])}
-                    >
-                      Bỏ ảnh
-                    </Button>
-                  </span>
-                )}
-              </div>
-            </Field>
-          </div>
-          {error && (
-            <div role="alert" className="mt-4">
-              <Notice tone="danger">{error}</Notice>
-            </div>
-          )}
-          <DialogFooter>
-            <Button icon="close" variant="secondary" disabled={confirm.isPending} onClick={() => setOpen(false)}>
-              Đóng
-            </Button>
-            <Button icon="task_alt" variant="primary" disabled={confirm.isPending} onClick={() => void submit()}>
-              {confirm.isPending ? 'Đang ghi…' : 'Ghi xác nhận'}
-            </Button>
-          </DialogFooter>
-        </ModalDialog>
-      )}
     </Panel>
   )
 }

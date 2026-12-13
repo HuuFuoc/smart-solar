@@ -13,7 +13,7 @@ import type {
 } from '@/types/req/technicianAfterSalesReq'
 import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@/types/res/equipmentPickupRes'
 import type { EvidenceRequest } from '@/types/req/technicianInstallationsReq'
-import type { OnSiteCompletionRequest, TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
+import type { TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
 import type { ServicePaymentMethodRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
 
 import type { PaymentAttemptView, ServiceEvidenceUrlView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
@@ -116,11 +116,6 @@ export function getQuotationPayment(quotationId: string) {
 
 export function cancelQuotationPayment(quotationId: string) {
   return post<PaymentAttemptView>(api.quotationPaymentCancel(quotationId))
-}
-
-/** Khách kiểm tra kết quả cùng kỹ thuật viên tại công trình: ghi chú bắt buộc, ảnh SERVICE_EVIDENCE đã xác minh không bắt buộc */
-export function confirmCompletionOnSite(requestId: string, body: OnSiteCompletionRequest) {
-  return post<ServiceRequestView>(api.completionConfirmation(requestId), body)
 }
 
 /** Phiếu nhận thiết bị của yêu cầu có buổi hẹn này (view buổi hẹn không có phiếu), cũ trước */

@@ -9,7 +9,6 @@ import type { DiagnosisCorrectionRequest } from '@/types/req/technicianWarrantyR
 import type { InstalledAssetView, ServiceItemView } from '@/types/res/customerAfterSalesRes'
 import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
-import { ON_SITE_CONFIRMATION_CAPTION } from '../../common/afterSales.ts'
 
 // Luật buổi hẹn phía kỹ thuật viên: báo cáo kiểm tra (kể cả ở lại bắt đầu làm), bắt đầu làm trong buổi kiểm tra, kết thúc buổi
 // chờ, hạng mục phát sinh khi sửa. Bám TechnicianServiceHandlers và AfterSalesWorkflow.NextStatus của backend `main`
@@ -243,7 +242,7 @@ export function onSiteBlock(code: string | null | undefined): { title: string; b
   if (code === 'AFTER_SALES_PAYMENT_REQUIRED')
     return {
       title: 'Chưa được phép sửa',
-      body: 'Còn hạng mục đang đánh giá bảo hành (cần bổ sung thông tin kiểm tra), hoặc khách chưa đồng ý và thanh toán phần phải trả. Chờ thêm, hoặc kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa riêng.',
+      body: 'Còn hạng mục đang đánh giá bảo hành (còn thiếu ảnh, cách sửa hoặc ngày bắt đầu bảo hành), hoặc khách chưa đồng ý và thanh toán phần phải trả. Chờ thêm, hoặc kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa riêng.',
     }
   if (code === 'AFTER_SALES_PARTS_UNAVAILABLE')
     return {
@@ -466,20 +465,6 @@ export function onSiteNoteError(note: string, required: boolean): string | null 
   if (required && !text) return 'Ghi điều khách nói.'
   return null
 }
-
-/** Ảnh kèm lúc khách xác nhận hoàn thành: tối đa 10 tệp */
-export const COMPLETION_PHOTOS_MAX = 10
-
-/**
- * Ghi khách xác nhận hoàn thành: buổi sửa / bảo trì / làm lại đã gửi báo cáo công việc. View buổi hẹn không có trạng thái yêu cầu
- * nên backend còn kiểm yêu cầu đang chờ khách xác nhận (AFTER_SALES_INVALID_STATE khi đã xong hoặc khách tự nghiệm thu)
- */
-export const canConfirmCompletionOnSite = (v: Pick<TechnicianVisitView, 'purpose' | 'status'>) =>
-  v.purpose !== 'INSPECTION' && v.status === 'REPORTED'
-
-/** Đã ghi khách xác nhận ở lần trước: chỉ biết được khi lần đó có kèm ảnh (ảnh mang chú thích backend tự gắn) */
-export const confirmedOnSite = (v: Pick<TechnicianVisitView, 'evidence'>) =>
-  v.evidence.some((e) => e.caption === ON_SITE_CONFIRMATION_CAPTION)
 
 /** Báo giá đang chờ khách quyết định mới nhất trong yêu cầu backend vừa trả (sau khi lập báo giá), để trình bày cho khách */
 export const latestIssuedQuotation = <T extends { status: string; version: number }>(

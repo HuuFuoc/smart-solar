@@ -1,7 +1,6 @@
 import type { AfterSalesEventView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type {
-  ReplacementEvaluationView,
   ServiceItemDiagnosisView,
   WarrantyCandidateView,
   WarrantyEvaluationView,
@@ -61,7 +60,7 @@ export function coverageCheck(evaluation: WarrantyEvaluationView | null, coverag
     if (coverage === 'INSTALLATION_WARRANTY' && !request.withinInstallationWarranty) return no('hết hạn')
     if (coverage === 'REPAIR_WARRANTY' && !request.withinRepairWarranty) return no('không có')
     if (own.result === 'ELIGIBLE') return open
-    return isLegacyOnly(own) ? { blocked: null, reasonRequired: true } : no('cần xác nhận thêm')
+    return isLegacyOnly(own) ? { blocked: null, reasonRequired: true } : no('còn thiếu thông tin')
   }
   if (free) return no('đang có bảo hành miễn phí')
   const disaster = candidates.find((c) => c.warrantyType === 'DISASTER_PROTECTION')?.result === 'ELIGIBLE'
@@ -69,7 +68,7 @@ export function coverageCheck(evaluation: WarrantyEvaluationView | null, coverag
     return disaster && request.claim?.status === 'APPROVED' ? open : no('chưa duyệt hỗ trợ')
   if (disaster) return no('đã duyệt gói thiên tai')
   const review = candidates.filter((c) => c.result === 'REQUIRES_REVIEW')
-  if (review.some((c) => !isLegacyOnly(c))) return no('cần xác nhận thêm')
+  if (review.some((c) => !isLegacyOnly(c))) return no('còn thiếu thông tin')
   return { blocked: null, reasonRequired: review.length > 0 }
 }
 
@@ -120,61 +119,78 @@ const FACT_LINE = /^(CONDITIONS|EXCLUSIONS|EVIDENCE|DEFECT_CAUSE|REPLACE_CONDITI
 
 export type PendingFact = { warrantyType: string; fact: PolicyFact; text: string }
 
-const factsOf = (warrantyType: string, lines: string[]): PendingFact[] =>
-  lines.flatMap((line) => {
-    const match = FACT_LINE.exec(line)
-    if (!match) return []
-    const fact = match[1] as PolicyFact
-    // Câu của backend cho nguyên nhân lỗi là tiếng Anh, không phải điều khoản do quản trị viết
-    const text =
-      fact === 'DEFECT_CAUSE'
-        ? 'Xác nhận, kèm ảnh, nguyên nhân là lỗi của sản phẩm hoặc nhà sản xuất.'
-        : match[2]!.replace(/ \(no visit evidence yet\)$/, '')
-    return [{ warrantyType, fact, text }]
-  })
+/** Hậu tố tiếng Anh backend gắn vào dòng bằng chứng còn thiếu (c8fd08f) */
+const EVIDENCE_SUFFIX: [RegExp, string][] = [
+  [/ \(no visit evidence yet\)$/, ' (buổi chưa có ảnh)'],
+  [/ \(recorded as insufficient\)$/, ' (đã ghi là chưa đủ)'],
+]
+const withoutSuffix = (text: string) => EVIDENCE_SUFFIX.reduce((t, [re]) => t.replace(re, ''), text)
+const translateSuffix = (text: string) => EVIDENCE_SUFFIX.reduce((t, [re, vi]) => t.replace(re, vi), text)
 
-/** Dòng "FACT: nội dung" của backend: thay tên điều khoản bằng tiêu đề tiếng Việt; dòng khác giữ nguyên */
+/** Câu tiếng Anh của backend cho dữ liệu đổi mới còn thiếu (ReplacementEligibilityEngine, c8fd08f) */
+const MISSING_SENTENCES: [RegExp, string][] = [
+  [
+    /^the original warranty start is not recorded yet/i,
+    'Chưa có ngày bắt đầu bảo hành gốc (nghiệm thu lắp đặt hoặc ngày kích hoạt của hãng)',
+  ],
+  [/visit evidence/i, 'Buổi kiểm tra chưa có ảnh của lỗi'],
+]
+
+/**
+ * Dòng thông tin còn thiếu của backend ("FACT: nội dung" hoặc câu tiếng Anh): thay tên điều khoản bằng tiêu đề tiếng Việt, dịch hậu tố
+ * và các câu đã biết; dòng khác giữ nguyên
+ */
 export function missingConditionText(line: string) {
   const match = FACT_LINE.exec(line)
-  if (!match) return line
+  if (!match) return MISSING_SENTENCES.find(([re]) => re.test(line))?.[1] ?? line
   const fact = match[1] as PolicyFact
-  return fact === 'DEFECT_CAUSE' ? 'Chưa xác nhận nguyên nhân là lỗi của sản phẩm' : `${FACTS[fact].title}: ${match[2]}`
+  return fact === 'DEFECT_CAUSE' ? 'Nguyên nhân lỗi chưa rõ' : `${FACTS[fact].title}: ${translateSuffix(match[2]!)}`
 }
 
 /**
- * Điều khoản còn thiếu thông tin, đọc từ `missingConditions` ("CONDITIONS: …") của loại bảo hành có ghi điều khoản và của
- * đánh giá đổi mới miễn phí (điều khoản mới của hãng). Mục trùng (cùng loại, cùng điều khoản) chỉ lấy một lần
+ * Thông tin quản lý được sửa (không bắt buộc, backend c8fd08f): bảo hành tự xét không chờ xác nhận nào; quản lý chỉ ghi khi kiểm tra
+ * cho thấy có trường hợp loại trừ, không đạt điều kiện hoặc bằng chứng chưa đủ (kèm ảnh). Chỉ liệt kê điều khoản mà điều khoản đã
+ * ký của hạng mục có ghi: điều kiện / loại trừ của từng loại bảo hành có bản chụp hợp đồng khi hạng mục còn mở, chưa có kết quả;
+ * nguyên nhân lỗi, điều kiện / loại trừ đổi mới của hãng khi hợp đồng có điều khoản đổi mới riêng. Bằng chứng chỉ khi backend đang
+ * báo thiếu (không có văn bản điều khoản trong view)
  */
-export function pendingFacts(
-  evaluation: WarrantyEvaluationView | null,
-  replacement?: ReplacementEvaluationView | null,
-): PendingFact[] {
-  const all = [
-    ...(evaluation?.candidates ?? []).flatMap((c) =>
-      c.result !== 'REQUIRES_REVIEW' || !c.policySnapshotId ? [] : factsOf(c.warrantyType, c.missingConditions),
-    ),
-    ...(replacement?.result === 'REQUIRES_REVIEW' &&
-    replacement.basis === 'INDEPENDENT_REPLACEMENT_POLICY' &&
-    replacement.policySnapshotId
-      ? factsOf('MANUFACTURER', replacement.missingConditions)
-      : []),
-  ]
-  return all.filter((f, i) => all.findIndex((x) => x.warrantyType === f.warrantyType && x.fact === f.fact) === i)
-}
-
-/** `alwaysEvidence`: quản lý sửa thông tin (9b9a1c5) luôn phải kèm ít nhất một ảnh, kết luận nào cũng vậy */
-/**
- * Thông tin kỹ thuật viên còn phải ghi cho một hạng mục đã gửi chẩn đoán (9b9a1c5, RecordTechnicianFactAsync): điều khoản bảo hành của
- * hạng mục đang mở, chưa có kết quả; và điều khoản đổi mới miễn phí của hãng khi hạng mục chưa xong (kể cả lúc thiết bị đang ở nơi sửa)
- */
-export function technicianFacts(
+export function correctableFacts(
   d: Pick<ServiceItemDiagnosisView, 'diagnosisState' | 'status' | 'coverage' | 'evaluation' | 'replacementEvaluation'>,
 ): PendingFact[] {
   if (d.diagnosisState !== 'CLASSIFIED') return []
-  const coverage = d.status === 'OPEN' && d.coverage === 'PENDING' ? pendingFacts(d.evaluation) : []
-  const replacement = d.status !== 'DONE' && d.status !== 'DECLINED' ? pendingFacts(null, d.replacementEvaluation) : []
-  const all = [...coverage, ...replacement]
-  return all.filter((f, i) => all.findIndex((x) => x.warrantyType === f.warrantyType && x.fact === f.fact) === i)
+  const out: PendingFact[] = []
+  const evidenceOf = (warrantyType: string, lines: string[]) =>
+    lines.flatMap((line) => {
+      const match = FACT_LINE.exec(line)
+      return match?.[1] === 'EVIDENCE'
+        ? [{ warrantyType, fact: 'EVIDENCE' as const, text: withoutSuffix(match[2]!) }]
+        : []
+    })
+  if (d.status === 'OPEN' && d.coverage === 'PENDING')
+    for (const c of d.evaluation?.candidates ?? []) {
+      if (!c.policySnapshotId || !FREE_TYPES.includes(c.warrantyType)) continue
+      if (c.conditions?.trim()) out.push({ warrantyType: c.warrantyType, fact: 'CONDITIONS', text: c.conditions })
+      if (c.exclusions?.trim()) out.push({ warrantyType: c.warrantyType, fact: 'EXCLUSIONS', text: c.exclusions })
+      out.push(...evidenceOf(c.warrantyType, c.missingConditions))
+    }
+  const r = d.replacementEvaluation
+  const replacementOpen =
+    d.status !== 'DONE' &&
+    d.status !== 'DECLINED' &&
+    (d.coverage === 'PENDING' || d.coverage === 'MANUFACTURER_WARRANTY')
+  if (r && replacementOpen && r.basis === 'INDEPENDENT_REPLACEMENT_POLICY' && r.policySnapshotId) {
+    out.push({
+      warrantyType: 'MANUFACTURER',
+      fact: 'DEFECT_CAUSE',
+      text: 'Nguyên nhân lỗi là lỗi của sản phẩm hoặc nhà sản xuất.',
+    })
+    if (r.replacementConditions?.trim())
+      out.push({ warrantyType: 'MANUFACTURER', fact: 'REPLACE_CONDITIONS', text: r.replacementConditions })
+    if (r.replacementExclusions?.trim())
+      out.push({ warrantyType: 'MANUFACTURER', fact: 'REPLACE_EXCLUSIONS', text: r.replacementExclusions })
+    out.push(...evidenceOf('MANUFACTURER', r.missingConditions))
+  }
+  return out.filter((f, i) => out.findIndex((x) => x.warrantyType === f.warrantyType && x.fact === f.fact) === i)
 }
 
 export function factError(outcome: string, evidenceIds: readonly string[], reason: string, alwaysEvidence = false) {
@@ -272,7 +288,7 @@ const ENTITLEMENT_OUTCOMES: Record<string, { label: string; who: string }> = {
   DECIDED: { label: 'Đã xét xong', who: 'Không ai phải làm thêm.' },
   INSUFFICIENT_INFORMATION: {
     label: 'Thiếu thông tin',
-    who: 'Kỹ thuật viên ghi bổ sung thông tin kiểm tra; trong lúc chờ không tính tiền khách.',
+    who: 'Còn thiếu dữ liệu (ảnh của buổi, cách sửa hoặc ngày bắt đầu bảo hành). Bổ sung rồi xét lại; trong lúc chờ không tính tiền khách.',
   },
   DIAGNOSIS_UNRESOLVED: { label: 'Chưa xác định được lỗi', who: 'Kỹ thuật viên chẩn đoán lại bằng mã lỗi đã đăng ký.' },
   AWAITING_CLAIM_DECISION: { label: 'Chờ xét hỗ trợ thiên tai', who: 'Quản lý xét hỗ trợ của gói thiên tai.' },
@@ -316,8 +332,8 @@ const FACT_PREFIX: Record<string, string> = {
 export function missingInformationText(line: string) {
   const parts = line.split(': ')
   const warranty = parts[0] ? WARRANTY_PREFIX[parts[0]] : undefined
-  if (!warranty || parts.length < 2) return line
+  if (!warranty || parts.length < 2) return MISSING_SENTENCES.find(([re]) => re.test(line))?.[1] ?? line
   const fact = parts[1] ? FACT_PREFIX[parts[1]] : undefined
-  const rest = parts.slice(fact ? 2 : 1).join(': ')
+  const rest = translateSuffix(parts.slice(fact ? 2 : 1).join(': '))
   return fact ? `${warranty}, ${fact}: ${rest}` : `${warranty}: ${rest}`
 }

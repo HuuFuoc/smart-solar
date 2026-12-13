@@ -8,8 +8,8 @@ import {
   diagnosisBlocks,
   factError,
   failedPickupActions,
-  pendingFacts,
-  technicianFacts,
+  correctableFacts,
+  missingConditionText,
   pickupResolution,
   replacementEntitled,
   suggestedCoverage,
@@ -169,27 +169,26 @@ describe('chốt chi phí hạng mục có mã lỗi', () => {
     assert.equal(diagnosisBlocks({ diagnosisState: 'CLASSIFIED' }), false)
     assert.equal(diagnosisBlocks({ diagnosisState: null }), false)
   })
-  test('điều khoản chờ xác nhận; đủ bằng chứng phải kèm ảnh', () => {
-    const e = {
-      candidates: [
-        candidate('MANUFACTURER', 'REQUIRES_REVIEW', { missingConditions: ['CONDITIONS: Lắp đúng hướng dẫn'] }),
-      ],
-    }
-    assert.deepEqual(pendingFacts(e), [
-      { warrantyType: 'MANUFACTURER', fact: 'CONDITIONS', text: 'Lắp đúng hướng dẫn' },
-    ])
+  test('đủ bằng chứng phải kèm ảnh; quản lý ghi thông tin luôn kèm ảnh', () => {
     assert.match(factError('SUFFICIENT', [], 'Có ảnh'), /ảnh/)
     assert.equal(factError('SUFFICIENT', ['e1'], 'Có ảnh'), null)
     assert.ok(factError('SATISFIED', [], ' '))
-    // Quản lý sửa thông tin (9b9a1c5): luôn phải có ảnh
     assert.match(factError('SATISFIED', [], 'Đạt', true), /ảnh/)
   })
-  test('kỹ thuật viên ghi thông tin: chỉ hạng mục đã phân loại, đang mở và chưa có kết quả (9b9a1c5)', () => {
+  test('thông tin quản lý được ghi (c8fd08f): không bắt buộc, theo điều khoản đã ký, không theo dòng còn thiếu', () => {
     const evaluation = {
       candidates: [
-        candidate('INSTALLATION_WORKMANSHIP', 'REQUIRES_REVIEW', {
-          missingConditions: ['CONDITIONS: Lắp đúng thiết kế', 'EXCLUSIONS: Không do va đập', 'EVIDENCE: Ảnh đấu nối'],
+        // Được bảo hành ngay, không chờ xác nhận: vẫn ghi được loại trừ / điều kiện để sửa nếu kiểm tra thấy
+        candidate('INSTALLATION_WORKMANSHIP', 'ELIGIBLE', {
+          conditions: 'Lắp đúng thiết kế',
+          exclusions: 'Không do va đập',
         }),
+        // Thiếu ảnh của buổi: thêm mục bằng chứng, bỏ hậu tố tiếng Anh
+        candidate('MANUFACTURER', 'REQUIRES_REVIEW', {
+          missingConditions: ['EVIDENCE: Ảnh tem serial (no visit evidence yet)'],
+        }),
+        // Không có bản chụp hợp đồng: không có gì để ghi
+        candidate('REPAIR_WORKMANSHIP', 'NOT_ELIGIBLE', { policySnapshotId: null, conditions: 'x' }),
       ],
     }
     const item = {
@@ -200,11 +199,19 @@ describe('chốt chi phí hạng mục có mã lỗi', () => {
       replacementEvaluation: null,
     }
     assert.deepEqual(
-      technicianFacts(item).map((f) => f.fact),
-      ['CONDITIONS', 'EXCLUSIONS', 'EVIDENCE'],
+      correctableFacts(item).map((f) => `${f.warrantyType}:${f.fact}:${f.text}`),
+      [
+        'INSTALLATION_WORKMANSHIP:CONDITIONS:Lắp đúng thiết kế',
+        'INSTALLATION_WORKMANSHIP:EXCLUSIONS:Không do va đập',
+        'MANUFACTURER:EVIDENCE:Ảnh tem serial',
+      ],
     )
-    assert.deepEqual(technicianFacts({ ...item, coverage: 'INSTALLATION_WARRANTY' }), [])
-    assert.deepEqual(technicianFacts({ ...item, diagnosisState: 'UNRESOLVED' }), [])
+    assert.deepEqual(correctableFacts({ ...item, coverage: 'INSTALLATION_WARRANTY' }), [])
+    assert.deepEqual(correctableFacts({ ...item, diagnosisState: 'UNRESOLVED' }), [])
+    assert.equal(
+      missingConditionText('EVIDENCE: Ảnh tem serial (no visit evidence yet)'),
+      'Bằng chứng bắt buộc: Ảnh tem serial (buổi chưa có ảnh)',
+    )
   })
 })
 

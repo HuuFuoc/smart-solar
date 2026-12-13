@@ -9,8 +9,14 @@ import type { SubscriptionView } from '@/types/res/customerAfterSalesRes'
 // mới miễn phí: không gộp thời hạn, không đổi lịch bảo hành đã ký. Chỉ gói "Đang hiệu lực" mới đang bảo vệ. Gói theo tấm pin chỉ
 // bảo vệ các tấm được liệt kê
 
-const term = (s: SubscriptionView) =>
-  s.startsAt && s.endsAt ? `${formatDateVn(s.startsAt)} đến ${formatDateVn(s.endsAt)}` : null
+/** Kỳ của gói; gói thiên tai có thời gian chờ thì ghi thêm ngày thực sự bắt đầu bảo vệ */
+function term(s: SubscriptionView) {
+  if (!s.startsAt || !s.endsAt) return null
+  const range = `${formatDateVn(s.startsAt)} đến ${formatDateVn(s.endsAt)}`
+  return s.coverageStartsAt && s.coverageStartsAt !== s.startsAt
+    ? `${range}, bảo vệ từ ${formatDateVn(s.coverageStartsAt)}`
+    : range
+}
 
 export function PurchasedPackagesPanel({ packages }: { packages: SubscriptionView[] | null | undefined }) {
   const list = packages ?? []

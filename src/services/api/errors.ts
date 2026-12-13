@@ -566,7 +566,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_COVERAGE_NOT_SUPPORTED: 'Kết quả đánh giá bảo hành không cho phép chọn cách tính chi phí này.',
   AFTER_SALES_REPAIR_METHOD_NOT_APPROVED:
     'Quản lý chưa duyệt cách sửa này cho thiết bị (mang đi sửa hoặc thay thiết bị).',
-  AFTER_SALES_EVALUATION_FACTS_MISSING: 'Còn thông tin kiểm tra chưa ghi nên hệ thống chưa xét được bảo hành.',
+  AFTER_SALES_EVALUATION_FACTS_MISSING:
+    'Còn thiếu dữ liệu (ảnh của lỗi, cách sửa hoặc ngày bắt đầu bảo hành) nên hệ thống chưa xét được bảo hành.',
   AFTER_SALES_REPAIR_POLICY_MISSING:
     'Chưa có chính sách bảo hành sửa chữa đang áp dụng. Quản trị lập chính sách, quản lý kích hoạt rồi làm lại.',
   AFTER_SALES_PARTIAL_REMEDY_UNDETERMINED:
