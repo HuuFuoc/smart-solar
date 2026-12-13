@@ -248,7 +248,7 @@ function SimulationPanel({ request, preSurveyId }: { request: SurveyRequestDetai
           description={
             selected
               ? `${mountingLabel(selected.mountingType)}, ${selected.productName}: ${selected.panelCount} tấm, ${formatOne(selected.installedCapacityKwp)} kWp${
-                  selected.annualEnergyKwh != null ? `, ${formatKwh(selected.annualEnergyKwh)} kWh/năm` : ''
+                  selected.annualEnergyKwh != null ? `, ước tính ${formatKwh(selected.annualEnergyKwh)} kWh/năm` : ''
                 }.`
               : undefined
           }
@@ -407,8 +407,8 @@ export function OpsSurveyRequestPage() {
                       <PanelHeader title="Số liệu khách khai" />
                       <PanelBody>
                         <p className="text-body text-fg-2">
-                          Khách đặt khảo sát trực tiếp, không qua đánh giá sơ bộ nên không có số liệu khai trước và mô
-                          phỏng.
+                          Yêu cầu không qua đánh giá sơ bộ (khách đặt khảo sát trực tiếp, hoặc mua thiết bị thay thế cho
+                          thiết bị không sửa được) nên không có số liệu khai trước và mô phỏng.
                         </p>
                       </PanelBody>
                     </Panel>

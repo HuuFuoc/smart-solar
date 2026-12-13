@@ -24,8 +24,11 @@ export type CustomerAppointmentView = {
   canCustomerChange: boolean
 }
 
-/** PRE_SURVEY: gửi từ đánh giá sơ bộ; DIRECT_BOOKING: khách đặt khảo sát thẳng cho một địa điểm */
-export type SurveyRequestSource = 'PRE_SURVEY' | 'DIRECT_BOOKING' | (string & {})
+/**
+ * PRE_SURVEY: gửi từ đánh giá sơ bộ; DIRECT_BOOKING: khách đặt khảo sát thẳng cho một địa điểm; REPLACEMENT_PURCHASE: kỹ thuật viên mở
+ * khi khách mua thiết bị thay cho thiết bị không sửa được (backend eaea35b), thành hợp đồng mới theo Flow 2
+ */
+export type SurveyRequestSource = 'PRE_SURVEY' | 'DIRECT_BOOKING' | 'REPLACEMENT_PURCHASE' | (string & {})
 
 export type CustomerSurveyRequestView = {
   surveyRequestId: string

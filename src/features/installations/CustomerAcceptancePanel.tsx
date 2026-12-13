@@ -51,8 +51,6 @@ const TEXT: Record<AcceptanceDecision, { title: string; submit: string; icon: st
 /** Câu riêng cho khách: mã lỗi chung viết cho nhân viên */
 function acceptanceError(e: unknown) {
   if (isApiError(e)) {
-    if (e.code === 'INSTALLATION_CHECKLIST_INCOMPLETE')
-      return 'Smart Solar còn hoàn tất hồ sơ bắt buộc (điện lực, phòng cháy, kết cấu) nên chưa nghiệm thu được. Thử lại sau.'
     if (e.code === 'INSTALLATION_SUBSTITUTION_APPROVAL_REQUIRED')
       return 'Thiết bị đã lắp khác hợp đồng và Smart Solar chưa duyệt xong. Thử lại sau khi được duyệt.'
     if (e.code === 'INSTALLATION_STALE_REVISION' || e.code === 'INSTALLATION_INVALID_STATE')

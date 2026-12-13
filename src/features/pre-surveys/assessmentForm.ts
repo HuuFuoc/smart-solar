@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { HCM_PROVINCE } from '@/services/administrativeUnitService'
 import { wardCenter } from '@/features/pre-surveys/hcmWardCenters'
+import { PROFILE_LIMITS, SITE_LIMITS, tooLong } from '@/features/pre-surveys/assessmentLimits'
 import type { ApiError } from '@/services/api/errors'
 import { SURFACE_TYPES } from '@/common/preSurvey'
 import type { CreateCustomerProfileRequest, CreatePropertySiteRequest } from '@/types/req/customersReq'
@@ -106,7 +107,7 @@ function textOrNull(value: string) {
   return value.trim() || null
 }
 
-function addIssue(ctx: z.RefinementCtx, field: keyof SiteForm, message: string | null) {
+function addIssue<F>(ctx: z.RefinementCtx, field: keyof F & string, message: string | null) {
   if (message) ctx.addIssue({ code: 'custom', path: [field], message })
 }
 
@@ -119,6 +120,13 @@ export const profileSchema = z
     companyName: z.string(),
     taxCode: z.string(),
     note: z.string(),
+  })
+  .superRefine((form, ctx) => {
+    // Tên doanh nghiệp chỉ gửi khi là doanh nghiệp
+    if (form.customerType === '2')
+      addIssue<ProfileForm>(ctx, 'companyName', tooLong(form.companyName, PROFILE_LIMITS.companyName))
+    addIssue<ProfileForm>(ctx, 'taxCode', tooLong(form.taxCode, PROFILE_LIMITS.taxCode))
+    addIssue<ProfileForm>(ctx, 'note', tooLong(form.note, PROFILE_LIMITS.note))
   })
   .transform((form): CreateCustomerProfileRequest => {
     const isBusiness = form.customerType === '2'
@@ -146,7 +154,9 @@ export const siteSchema = z
   })
   .superRefine((form, ctx) => {
     // Gõ tay thì không có mã phường, xã mà backend cần để xếp kỹ thuật viên theo khu vực
-    if (form.ward.trim() && !form.communeCode) addIssue(ctx, 'ward', 'Chọn phường, xã trong danh sách.')
+    if (form.ward.trim() && !form.communeCode) addIssue<SiteForm>(ctx, 'ward', 'Chọn phường, xã trong danh sách.')
+    for (const field of ['name', 'ward', 'streetLine', 'surfaceMaterial', 'note'] as const)
+      addIssue<SiteForm>(ctx, field, tooLong(form[field], SITE_LIMITS[field]))
   })
   .transform((form): CreatePropertySiteRequest => {
     // Khách không nhập toạ độ: lấy điểm giữa của phường, xã đã chọn (đủ để ước tính sản lượng)

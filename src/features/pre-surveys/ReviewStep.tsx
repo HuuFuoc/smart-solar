@@ -204,7 +204,7 @@ function SimulationReview({
     { k: 'Kiểu lắp', v: mountingLabel(run.mountingType) },
     { k: 'Số tấm', v: `${run.panelCount} tấm` },
     { k: 'Công suất', v: `${formatOne(run.installedCapacityKwp)} kWp` },
-    { k: 'Ước lượng điện có thể thu được', v: annualEnergy },
+    { k: 'Sản lượng điện ước tính', v: annualEnergy },
   ]
 
   return (

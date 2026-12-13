@@ -44,7 +44,9 @@ export function SimulationHistory({
               </span>
               <span className="tnum block text-meta text-fg-2">
                 {s.panelCount} tấm, {formatOne(s.installedCapacityKwp)} kWp
-                {s.annualEnergyKwh != null ? `, ${formatKwh(s.annualEnergyKwh)} kWh/năm` : ', chưa có sản lượng'}
+                {s.annualEnergyKwh != null
+                  ? `, ước tính ${formatKwh(s.annualEnergyKwh)} kWh/năm`
+                  : ', chưa có sản lượng ước tính'}
               </span>
               {estimateBasisLabel(s.estimateBasis) && (
                 <span className="block text-meta text-fg-3">{estimateBasisLabel(s.estimateBasis)}</span>

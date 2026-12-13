@@ -195,7 +195,8 @@ export const ENDPOINTS = {
     byId: (quotationId: string) => `/quotations/${encode(quotationId)}`,
   },
   // Hợp đồng lắp đặt phía nhân viên (tag SalesContracts): kinh doanh chỉ đọc, quản lý / quản trị soạn, phát hành, gửi ký, duyệt
-  // bản ký. Thanh toán của hợp đồng (tag StaffPayments): kinh doanh / quản lý / quản trị đọc, kinh doanh / quản trị xác nhận tiền mặt
+  // bản ký. Thanh toán của hợp đồng (tag StaffPayments): kinh doanh / quản lý / quản trị đọc; tiền mặt của hợp đồng trả một lần (cách cũ) chỉ
+  // quản trị xác nhận (Business V4: kinh doanh không còn quyền; tiền mặt 30/70 do kỹ thuật viên phụ trách xác nhận trên mobile)
   contracts: {
     fromQuotation: (quotationId: string) => `/quotations/${encode(quotationId)}/contracts`,
     bySurveyRequest: (surveyRequestId: string) => `/survey-requests/${encode(surveyRequestId)}/contracts`,

@@ -7,6 +7,7 @@ import { useHcmCommunesQuery, useServiceProvinceQuery } from '@/hooks/useCommune
 import { HCM_PROVINCE } from '@/services/administrativeUnitService'
 import { errorMessage } from '@/services/api/errors'
 import type { FormErrors, SiteForm } from '@/features/pre-surveys/assessmentForm'
+import { SITE_LIMITS } from '@/features/pre-surveys/assessmentLimits'
 import { LegacyWardLookup } from '@/features/pre-surveys/LegacyWardLookup'
 import { SURFACE_TYPES } from '@/common/preSurvey'
 import { cx } from '@/utils/cx'
@@ -36,6 +37,7 @@ export function SiteFields({ value, errors, onChange }: Props) {
       >
         <Input
           id="siteName"
+          maxLength={SITE_LIMITS.name}
           value={value.name}
           onChange={(e) => onChange({ name: e.target.value })}
           aria-required
@@ -64,6 +66,7 @@ export function SiteFields({ value, errors, onChange }: Props) {
           >
             <Input
               id="streetLine"
+              maxLength={SITE_LIMITS.streetLine}
               autoComplete="address-line1"
               value={value.streetLine}
               onChange={(e) => onChange({ streetLine: e.target.value })}
@@ -114,6 +117,7 @@ export function SiteFields({ value, errors, onChange }: Props) {
         >
           <Input
             id="surfaceMaterial"
+            maxLength={SITE_LIMITS.surfaceMaterial}
             value={value.surfaceMaterial}
             onChange={(e) => onChange({ surfaceMaterial: e.target.value })}
             aria-invalid={Boolean(errors.surfaceMaterial)}
@@ -132,6 +136,7 @@ export function SiteFields({ value, errors, onChange }: Props) {
       >
         <Textarea
           id="siteNote"
+          maxLength={SITE_LIMITS.note}
           rows={3}
           value={value.note}
           onChange={(e) => onChange({ note: e.target.value })}

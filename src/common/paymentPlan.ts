@@ -49,7 +49,7 @@ export const INSTALLMENT_PAYMENT_STATES: Record<string, { label: string; tone: T
   NOT_PAYABLE: { label: 'Chưa trả được', tone: 'neutral' },
   AWAITING_PAYMENT: { label: 'Chờ thanh toán', tone: 'info' },
   ONLINE_IN_PROGRESS: { label: 'Đang chờ khách quét mã', tone: 'info' },
-  AWAITING_CASH_CONFIRMATION: { label: 'Chờ kinh doanh xác nhận tiền mặt', tone: 'info' },
+  AWAITING_CASH_CONFIRMATION: { label: 'Chờ kỹ thuật viên xác nhận tiền mặt', tone: 'info' },
   PAID: { label: 'Đã trả', tone: 'ok' },
 }
 
@@ -111,5 +111,5 @@ export const COLLECTION_EVIDENCE_MAX = 10
 export const FINANCE_PERIOD_MAX_DAYS = 366
 /** Hỏi lại trạng thái khi khách đang quét mã */
 export const INSTALLMENT_ONLINE_POLL_MS = 4_000
-/** Hỏi lại khi chờ kinh doanh xác nhận tiền mặt */
+/** Hỏi lại khi chờ kỹ thuật viên phụ trách xác nhận tiền mặt (Business V4) */
 export const INSTALLMENT_CASH_POLL_MS = 60_000

@@ -75,7 +75,7 @@ export type TechnicianJobView = {
   simulationDetailPath: string | null
   /** Đã qua giờ kết thúc mà chưa khảo sát xong */
   isOverdue: boolean
-  /** PRE_SURVEY | DIRECT_BOOKING */
+  /** PRE_SURVEY | DIRECT_BOOKING | REPLACEMENT_PURCHASE */
   source: string
   /** Người gặp kỹ thuật viên tại công trình khi khác chủ tài khoản (đặt trực tiếp); null = khách ở trên */
   onSiteContact: TechnicianJobContact | null

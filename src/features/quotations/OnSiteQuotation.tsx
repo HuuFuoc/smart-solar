@@ -100,7 +100,10 @@ export function DecisionDialog({
         note: note.trim() || null,
       })
       if (decision !== ON_SITE_DECISIONS.agreed) toast.success(text.done)
-      else if (view.contractId) toast.success('Đã ghi khách đồng ý. Hợp đồng 30/70 đã lập; thu 30% ở trang hợp đồng.')
+      else if (view.contractId)
+        toast.success(
+          'Đã ghi khách đồng ý. Hợp đồng 30/70 đã lập; khách ký, quản lý ký xác nhận rồi mới thu 30% ở trang hợp đồng.',
+        )
       // Backend 30/70 luôn trả hợp đồng khi ghi đồng ý; không có là máy chủ chưa cập nhật. Không quay lại thu 100% báo giá
       else toast.warning('Đã ghi khách đồng ý nhưng hệ thống chưa lập hợp đồng 30/70. Báo quản trị hệ thống.')
       onDone?.()
@@ -358,8 +361,9 @@ export function QuotationPaymentPanel({
         ) : state === 'ONLINE_IN_PROGRESS' ? (
           <QrBlock view={view} checking={query.isFetching} onCheck={() => void query.refetch()} />
         ) : state === 'AWAITING_CASH_CONFIRMATION' ? (
-          <Notice tone="info" title="Chờ kinh doanh xác nhận thu tiền mặt">
-            Nộp tiền và phiếu thu cho kinh doanh. Bạn không tự xác nhận được; hợp đồng lập khi kinh doanh ghi đã thu đủ.
+          <Notice tone="info" title="Chờ quản trị xác nhận thu tiền mặt">
+            Lần trả 100% báo giá theo cách cũ: nộp tiền và phiếu thu cho quản trị. Bạn không tự xác nhận được; hợp đồng
+            lập khi quản trị ghi đã thu đủ.
           </Notice>
         ) : state === 'AWAITING_PAYMENT' && outdated ? (
           <Notice tone="warn" title="Hệ thống chưa cập nhật hợp đồng 30/70">

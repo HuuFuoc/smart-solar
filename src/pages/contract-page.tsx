@@ -481,7 +481,9 @@ function PlanContract({
               {can.canPlanSchedule && isSchedulableContract(c) && <TechContractSchedulePanel contract={c} />}
             </>
           )}
-          {can.canManageSchedule && isSchedulableContract(c) && <StaffContractSchedulePanel contract={c} />}
+          {can.canSeeSchedule && isSchedulableContract(c) && (
+            <StaffContractSchedulePanel contract={c} canEdit={can.canManageSchedule} />
+          )}
           {pkg ? <InAppContractContent p={pkg} /> : inApp === false && <ContractSnapshotPanel contract={c} />}
           {viewer !== 'technician' && <EquipmentLookup scope={{ contractId: c.contractId }} hideWhenEmpty />}
           {inApp === false && <ContentPanel contract={c} />}
@@ -563,7 +565,9 @@ function ContractPage({ viewer }: { viewer: ContractViewer }) {
                 {canSeePayments(viewer) && (
                   <ContractPaymentPanel contract={c} viewer={viewer} installationsPath={INSTALLATIONS[viewer]} />
                 )}
-                {canWriteContract(viewer) && isSchedulableContract(c) && <StaffContractSchedulePanel contract={c} />}
+                {canWriteContract(viewer) && isSchedulableContract(c) && (
+                  <StaffContractSchedulePanel contract={c} canEdit={viewer === 'admin'} />
+                )}
                 {canWriteContract(viewer) && (
                   <AmendmentPanel contract={c} versions={list} viewer={viewer as 'manager' | 'admin'} />
                 )}

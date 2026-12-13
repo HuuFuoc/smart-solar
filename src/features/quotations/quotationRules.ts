@@ -28,11 +28,19 @@ export function workingQuotation<T extends Cart>(list: T[]): T | null {
 }
 
 /**
+ * Biên bản không cho lập / gửi / sửa báo giá: backend chỉ nhận kết luận FEASIBLE (QuotationTechnicianCart.AssignedSurveyAsync, eaea35b);
+ * NOT_FEASIBLE, kết luận có điều kiện của biên bản cũ hay chưa có kết luận đều bị chặn. `undefined` là chưa đọc được biên bản: không
+ * tự chặn, backend kiểm lại
+ */
+export const surveyBlocksQuotation = (feasibility: string | null | undefined) =>
+  feasibility !== undefined && feasibility !== 'FEASIBLE'
+
+/**
  * Tạo giỏ mới: khảo sát kết luận lắp được, chưa có giỏ nháp, và chưa có bản nào đang gửi / đã đồng ý / khách gửi lại (những bản
  * đó trả lời bằng bản sửa). Bản nháp cũ của kinh doanh không chặn: backend đóng nó (LEGACY_DRAFT_REPLACED) khi tạo giỏ
  */
 export function canCreateCart(list: Cart[], feasibility: string | null | undefined) {
-  if (feasibility === 'NOT_FEASIBLE') return false
+  if (surveyBlocksQuotation(feasibility)) return false
   return !list.some(
     (q) => isTechnicianDraft(q) || ['ISSUED', 'ACCEPTED', 'REVISION_REQUESTED', 'REJECTED'].includes(q.status),
   )
@@ -43,7 +51,7 @@ export function canCreateCart(list: Cart[], feasibility: string | null | undefin
  * nháp hoặc đã có bản mới làm từ bản này (backend: QUOTATION_DRAFT_EXISTS, QUOTATION_CANNOT_REVISE)
  */
 export function canReviseCart(q: Cart, list: Cart[], feasibility?: string | null) {
-  if (feasibility === 'NOT_FEASIBLE') return false
+  if (surveyBlocksQuotation(feasibility)) return false
   if (!['ISSUED', 'REVISION_REQUESTED', 'REJECTED'].includes(q.status)) return false
   if (list.some((other) => other.status === 'DRAFT')) return false
   return !list.some((other) => other.previousQuotationId === q.quotationId)
@@ -57,6 +65,8 @@ export function cartIssueBlockers(
   if (!isTechnicianDraft(q)) return []
   const reasons: string[] = []
   if (feasibility === 'NOT_FEASIBLE') reasons.push('Biên bản khảo sát kết luận không lắp được.')
+  else if (surveyBlocksQuotation(feasibility))
+    reasons.push('Biên bản khảo sát chưa kết luận lắp được (biên bản cũ có điều kiện phải được bổ sung).')
   if (q.lines.length === 0) reasons.push('Thêm ít nhất một sản phẩm.')
   return reasons
 }

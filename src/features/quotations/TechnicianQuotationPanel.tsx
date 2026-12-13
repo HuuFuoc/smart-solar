@@ -34,6 +34,7 @@ import {
   missingCartTypes,
   priceProblemLineIds,
   workingQuotation,
+  surveyBlocksQuotation,
 } from '@/features/quotations/quotationRules'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { stageMeta } from '@/features/payment-plan/paymentPlanDisplay'
@@ -110,10 +111,17 @@ export function TechnicianQuotationPanel({ surveyRequestId, feasibility, billOfM
               onRetry={() => void query.refetch()}
             />
           )
-        ) : feasibility === 'NOT_FEASIBLE' && !working ? (
-          <Notice tone="warn" title="Biên bản kết luận không lắp được">
-            Không lập báo giá lắp đặt cho công trình này. Kết luận sai thì bổ sung biên bản khảo sát trước.
-          </Notice>
+        ) : surveyBlocksQuotation(feasibility) && !working ? (
+          feasibility === 'NOT_FEASIBLE' ? (
+            <Notice tone="warn" title="Biên bản kết luận không lắp được">
+              Không lập báo giá lắp đặt cho công trình này. Kết luận sai thì bổ sung biên bản khảo sát trước.
+            </Notice>
+          ) : (
+            <Notice tone="warn" title="Biên bản chưa kết luận lắp được">
+              Chỉ lập báo giá khi biên bản kết luận lắp được. Biên bản cũ kết luận có điều kiện thì bổ sung biên bản
+              khảo sát trước.
+            </Notice>
+          )
         ) : working && isTechnicianDraft(working) ? (
           <CartEditor quotation={working} feasibility={feasibility} billOfMaterials={billOfMaterials} />
         ) : working &&

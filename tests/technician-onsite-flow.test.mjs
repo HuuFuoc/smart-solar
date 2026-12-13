@@ -154,7 +154,8 @@ describe('Hợp đồng lập sau thanh toán', () => {
   })
 })
 
-// Backend 7d27054: khách nghiệm thu, quản lý chỉ trả về làm lại và phải xong các điều kiện dưới thì khách mới nghiệm thu được
+// Backend 7d27054: khách nghiệm thu, quản lý chỉ trả về làm lại. eaea35b: chỉ còn chặn khi thiết bị khác hợp đồng chưa duyệt,
+// checklist giấy tờ cũ không chặn nghiệm thu (InstallationCustomerAcceptance.cs, "No paperwork gate")
 describe('Điều kiện để khách nghiệm thu', () => {
   const project = (extra = {}) => ({
     status: 'PENDING_CUSTOMER_ACCEPTANCE',
@@ -168,17 +169,14 @@ describe('Điều kiện để khách nghiệm thu', () => {
     ...extra,
   })
 
-  test('khách nghiệm thu được khi có báo cáo đang chờ, checklist bắt buộc đã xong, thiết bị khớp hoặc đã duyệt', () => {
+  test('khách nghiệm thu được khi có báo cáo đang chờ, thiết bị khớp hoặc đã duyệt', () => {
     assert.equal(awaitsCustomerAcceptance(project()), true)
     assert.deepEqual(customerAcceptanceBlockers(project()), [])
     assert.deepEqual(customerAcceptanceBlockers(project({ equipment: { status: 'SUBSTITUTION_APPROVED' } })), [])
   })
 
-  test('checklist bắt buộc chưa xong hoặc thiết bị khác hợp đồng chưa duyệt thì chặn', () => {
-    assert.equal(
-      customerAcceptanceBlockers(project({ checklist: [{ isRequired: true, status: 'PENDING' }] })).length,
-      1,
-    )
+  test('checklist cũ chưa xong không chặn; thiết bị khác hợp đồng chưa duyệt thì chặn', () => {
+    assert.deepEqual(customerAcceptanceBlockers(project({ checklist: [{ isRequired: true, status: 'PENDING' }] })), [])
     assert.equal(
       customerAcceptanceBlockers(project({ equipment: { status: 'SUBSTITUTION_APPROVAL_REQUIRED' } })).length,
       1,

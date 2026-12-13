@@ -32,9 +32,9 @@ import type { InstallationScheduleView } from '@/types/res/installationSchedules
 
 // Lịch thi công của hợp đồng đã ký, phía quản lý / quản trị: xem lịch kỹ thuật viên đã hẹn với khách, ghi lịch thay khi kỹ
 // thuật viên khảo sát không làm được, thử xác nhận lại lịch của hợp đồng đã thanh toán, huỷ lịch dự kiến. Lịch đã xác nhận là
-// phân công của dự án thi công: đổi người / huỷ làm ở mục Thi công
+// phân công của dự án thi công: đổi người / huỷ làm ở mục Thi công. Ghi, xác nhận lại, huỷ chỉ quản trị (`canEdit`); quản lý chỉ xem
 
-export function StaffContractSchedulePanel({ contract }: { contract: ContractView }) {
+export function StaffContractSchedulePanel({ contract, canEdit }: { contract: ContractView; canEdit: boolean }) {
   const query = useStaffContractScheduleQuery(contract.contractId)
   const confirm = useConfirmStaffScheduleMutation()
   const cancel = useCancelStaffScheduleMutation()
@@ -81,14 +81,14 @@ export function StaffContractSchedulePanel({ contract }: { contract: ContractVie
           <>
             {!live && (
               <p className="text-body text-fg-2">
-                Kỹ thuật viên đã khảo sát chưa hẹn ngày thi công với khách. Ghi lịch thay khi kỹ thuật viên đó không làm
-                được.
+                Kỹ thuật viên đã khảo sát chưa hẹn ngày thi công với khách.
+                {canEdit ? ' Ghi lịch thay khi kỹ thuật viên đó không làm được.' : ''}
               </p>
             )}
             {live?.status === 'RESCHEDULE_REQUIRED' && (
               <Notice tone="danger" title="Lịch không xác nhận được, cần hẹn lại">
-                {rescheduleReasonText(live.rescheduleReasonCode)} Kỹ thuật viên ghi ngày mới, hoặc ghi lịch cho người
-                khác ở đây.
+                {rescheduleReasonText(live.rescheduleReasonCode)} Kỹ thuật viên ghi ngày mới, hoặc{' '}
+                {canEdit ? 'ghi lịch cho người khác ở đây.' : 'quản trị ghi lịch cho người khác.'}
               </Notice>
             )}
             {live?.status === 'PLANNED' && live.awaitingPayment && (
@@ -112,17 +112,17 @@ export function StaffContractSchedulePanel({ contract }: { contract: ContractVie
               </p>
             )}
             <div className="flex flex-wrap gap-3">
-              {!locked && (
+              {canEdit && !locked && (
                 <Button icon="edit_calendar" variant="soft" onClick={() => setPlanning(true)}>
                   {live ? 'Ghi ngày khác' : 'Ghi lịch thay kỹ thuật viên'}
                 </Button>
               )}
-              {live && canRetryConfirm(live) && (
+              {canEdit && live && canRetryConfirm(live) && (
                 <Button icon="refresh" variant="info" disabled={confirm.isPending} onClick={() => void retryConfirm()}>
                   {confirm.isPending ? 'Đang xác nhận…' : 'Xác nhận lại'}
                 </Button>
               )}
-              {live && canCancelSchedule(live) && (
+              {canEdit && live && canCancelSchedule(live) && (
                 <Button icon="event_busy" variant="danger" onClick={() => setCancelling(live)}>
                   Huỷ lịch
                 </Button>

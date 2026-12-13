@@ -105,7 +105,6 @@ export const START_BLOCKED_REASONS: Record<string, string | null> = {
   INSTALLATION_INVALID_STATE: null,
   INSTALLATION_TOO_EARLY_TO_START: 'Chưa tới ngày lắp đặt.',
   INSTALLATION_SCHEDULE_EXPIRED: 'Đã hết khung giờ lắp đặt. Báo quản lý xếp lại lịch trước khi bắt đầu.',
-  INSTALLATION_CHECKLIST_INCOMPLETE: null,
 }
 
 /** Điều kiện bắt đầu thi công theo `startConditions.blockedReason`, cho quản lý / quản trị: thiếu gì và ai xử lý */
@@ -132,8 +131,8 @@ export const ASSIGNMENT_STATUSES: Record<string, { label: string; tone: Tone }> 
   CANCELLED: { label: 'Đã huỷ', tone: 'neutral' },
 }
 
-// Tình trạng một mục checklist trước khi thi công. Mục bắt buộc còn PENDING thì kỹ thuật viên chưa bắt đầu được;
-// SATISFIED là xác nhận của quản lý / quản trị, tài liệu không bắt buộc (backend 26cf594)
+// Tình trạng một mục checklist cũ (chỉ còn để xem ở dự án trước 12/12/2026): không còn chặn bắt đầu thi công hay nghiệm thu
+// (backend 59ee16b). SATISFIED là xác nhận của quản lý / quản trị lúc đó
 export const CHECKLIST_STATUSES = {
   pending: 'PENDING',
   satisfied: 'SATISFIED',

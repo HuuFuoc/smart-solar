@@ -7,7 +7,8 @@ import { useStartInstallationMutation } from '@/hooks/useTechnicianInstallations
 import { errorMessage } from '@/services/api/errors'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
 
-// Bắt đầu lắp đặt. Nút luôn bấm được: backend kiểm tra ngày, khung giờ và hạng mục bắt buộc rồi báo lý do ngay dưới nút nếu chưa cho
+// Bắt đầu lắp đặt. Nút luôn bấm được: backend kiểm tra ngày, khung giờ, hợp đồng (đủ hai chữ ký, đã nhận 30%) và kết luận khảo sát rồi
+// báo lý do ngay dưới nút nếu chưa cho
 export function StartInstallation({ view }: { view: InstallationTechnicianView }) {
   const start = useStartInstallationMutation()
   const [error, setError] = useState<string | null>(null)

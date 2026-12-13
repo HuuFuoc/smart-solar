@@ -84,11 +84,6 @@ export function checklistStatusLabel(status: string) {
   return CHECKLIST_STATUS_LABELS[status] ?? status
 }
 
-/** Mục bắt buộc còn "Chưa xong" chặn kỹ thuật viên bắt đầu thi công */
-export function blockingChecklist(items: ChecklistItemView[]) {
-  return items.filter((item) => item.isRequired && item.status === 'PENDING')
-}
-
 export function eventLabel(eventType: string) {
   return INSTALLATION_EVENT_TYPES[eventType] ?? eventType
 }

@@ -28,13 +28,14 @@ import type { InstallationScheduleView } from '@/types/res/installationSchedules
 
 // Lịch thi công kỹ thuật viên đã hẹn với khách (quản lý và quản trị dùng chung). Mặc định là hàng chờ phải hẹn lại: lịch không
 // xác nhận được khi hợp đồng đã thanh toán (kỹ thuật viên bận, khu vực đổi, dự án đã giao người khác). Mở hợp đồng để ghi lịch
-// cho người khác; xác nhận lại / huỷ làm ngay trên dòng. Lọc trạng thái gửi thẳng lên backend (?status=)
+// cho người khác; xác nhận lại / huỷ làm ngay trên dòng. Ghi, xác nhận lại, huỷ chỉ quản trị (Business V3); quản lý chỉ xem. Lọc
+// trạng thái gửi thẳng lên backend (?status=)
 
 type Filter = (typeof INSTALLATION_SCHEDULE_FILTERS)[number]['value']
 
 const isFilter = (value: string | null): value is Filter => INSTALLATION_SCHEDULE_FILTERS.some((f) => f.value === value)
 
-function InstallationSchedulesPage({ contractPattern }: { contractPattern: string }) {
+function InstallationSchedulesPage({ contractPattern, canEdit }: { contractPattern: string; canEdit: boolean }) {
   const [params, setParams] = useSearchParams()
   const raw = params.get('trang-thai')
   const filter: Filter = isFilter(raw) ? raw : 'RESCHEDULE_REQUIRED'
@@ -135,7 +136,7 @@ function InstallationSchedulesPage({ contractPattern }: { contractPattern: strin
                           </Td>
                           <Td>
                             <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-                              {canRetryConfirm(s) && (
+                              {canEdit && canRetryConfirm(s) && (
                                 <Button
                                   size="sm"
                                   icon="refresh"
@@ -146,7 +147,7 @@ function InstallationSchedulesPage({ contractPattern }: { contractPattern: strin
                                   Xác nhận lại
                                 </Button>
                               )}
-                              {canCancelSchedule(s) && (
+                              {canEdit && canCancelSchedule(s) && (
                                 <Button size="sm" icon="event_busy" variant="danger" onClick={() => setCancelling(s)}>
                                   Huỷ lịch
                                 </Button>
@@ -194,9 +195,9 @@ function InstallationSchedulesPage({ contractPattern }: { contractPattern: strin
 }
 
 export function ManageInstallationSchedulesPage() {
-  return <InstallationSchedulesPage contractPattern={ROUTES.manage.contract} />
+  return <InstallationSchedulesPage contractPattern={ROUTES.manage.contract} canEdit={false} />
 }
 
 export function AdminInstallationSchedulesPage() {
-  return <InstallationSchedulesPage contractPattern={ROUTES.admin.contract} />
+  return <InstallationSchedulesPage contractPattern={ROUTES.admin.contract} canEdit />
 }

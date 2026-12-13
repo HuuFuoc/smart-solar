@@ -180,13 +180,13 @@ export function SimulationStats({
       <Stat label="Số tấm" value={panelCount} unit="tấm" />
       <Stat label="Công suất lắp đặt" value={formatOne(capacityKwp)} unit="kWp" />
       <Stat
-        label="Ước lượng điện có thể thu được"
+        label="Sản lượng điện ước tính"
         value={hasEnergy ? formatKwh(annualEnergyKwh) : '—'}
         unit={hasEnergy ? 'kWh' : undefined}
         note={hasEnergy ? (afterShading ? 'Chỉ là ước lượng, đã trừ bóng che' : ESTIMATE_ONLY_NOTE) : 'Chưa có dữ liệu'}
       />
       <Stat
-        label="Sản lượng riêng"
+        label="Sản lượng riêng ước tính"
         value={hasYield ? formatKwh(specificYield) : '—'}
         unit={hasYield ? 'kWh/kWp' : undefined}
         note={hasYield ? 'Mỗi năm' : undefined}
@@ -358,7 +358,7 @@ function EnergySection({ detail }: { detail: SimulationDetail }) {
   const placeName = (place: string) => SCENARIO_PLACES[place] ?? place
 
   return (
-    <Section title="Sản lượng theo tháng (kWh)">
+    <Section title="Sản lượng điện ước tính theo tháng (kWh)">
       <EnergyChart monthly={energy.monthly} />
       {shading && <p className="text-body text-fg-2">{shading}</p>}
       {comparison && primary && (

@@ -73,8 +73,10 @@ export function planPermissions(role: PlanViewerRole, { assigned = true }: { ass
     signatureWriter: fieldTechnician ? 'technician' : staffWriter ? 'support' : null,
     /** Ghi lịch thi công đã thống nhất với khách */
     canPlanSchedule: fieldTechnician,
-    /** Ghi lịch thay, thử xác nhận lại, huỷ lịch */
-    canManageSchedule: staffWriter,
+    /** Xem lịch thi công của hợp đồng (quản lý, quản trị) */
+    canSeeSchedule: staffWriter,
+    /** Ghi lịch thay, thử xác nhận lại, huỷ lịch: chỉ quản trị (InstallationScheduleControllers, Business V3) */
+    canManageSchedule: role === 'admin',
     /** Nghiệm thu chỉ khách */
     canAccept: role === 'customer',
     /** Ghi theo dõi công nợ; xem xét pháp lý / đóng hồ sơ chỉ quản lý, quản trị */

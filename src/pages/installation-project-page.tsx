@@ -99,9 +99,10 @@ function startBlocker(p: InstallationStaffView) {
   return { code, ...(START_CONDITION_BLOCKERS[code] ?? { title: 'Chưa bắt đầu thi công được', owner: code }) }
 }
 
-// Việc tiếp theo và ai làm. Đỏ chỉ khi quản lý phải làm; quản trị không duyệt được thay thiết bị.
+// Việc tiếp theo và ai làm. Đỏ chỉ khi người đang xem phải làm: phân công, đổi lịch, huỷ là của quản trị; duyệt thiết bị khác
+// hợp đồng và trả về làm lại là của quản lý (InstallationControllers, Business V3).
 // Không còn duyệt sẵn sàng, checklist giấy tờ hay xác nhận an toàn (backend 59ee16b): kỹ thuật viên chỉ bấm bắt đầu
-function nextStep(p: InstallationStaffView, isManager: boolean): TrackerNext {
+function nextStep(p: InstallationStaffView, isManager: boolean, isAdmin: boolean): TrackerNext {
   const name = p.responsibleTechnician?.fullName || 'Kỹ thuật viên'
   const when = formatInterval(p.scheduledStartsAt, p.scheduledEndsAt)
   const blocker = startBlocker(p)
@@ -125,19 +126,27 @@ function nextStep(p: InstallationStaffView, isManager: boolean): TrackerNext {
         }
       : { tone: 'info', title: 'Thiết bị đã lắp khác hợp đồng, chờ quản lý duyệt' }
   if (p.status === 'PENDING_ASSIGNMENT')
-    return {
-      tone: 'danger',
-      title: 'Cần bạn phân công kỹ thuật viên',
-      body: 'Chọn thời gian thi công rồi chọn kỹ thuật viên ở khối Kỹ thuật viên và lịch thi công.',
-      action: { label: 'Phân công', icon: 'assignment_ind', target: 'assignment' },
-    }
+    return isAdmin
+      ? {
+          tone: 'danger',
+          title: 'Cần bạn phân công kỹ thuật viên',
+          body: 'Chọn thời gian thi công rồi chọn kỹ thuật viên ở khối Kỹ thuật viên và lịch thi công.',
+          action: { label: 'Phân công', icon: 'assignment_ind', target: 'assignment' },
+        }
+      : { tone: 'info', title: 'Chờ quản trị phân công kỹ thuật viên' }
   if (scheduleExpired(p.status, p.scheduledEndsAt))
-    return {
-      tone: 'danger',
-      title: 'Đã hết khung thi công mà chưa bắt đầu',
-      body: 'Kỹ thuật viên không bắt đầu được nữa. Đổi lịch ở khối Kỹ thuật viên và lịch thi công.',
-      action: { label: 'Đổi lịch', icon: 'edit_calendar', target: 'assignment' },
-    }
+    return isAdmin
+      ? {
+          tone: 'danger',
+          title: 'Đã hết khung thi công mà chưa bắt đầu',
+          body: 'Kỹ thuật viên không bắt đầu được nữa. Đổi lịch ở khối Kỹ thuật viên và lịch thi công.',
+          action: { label: 'Đổi lịch', icon: 'edit_calendar', target: 'assignment' },
+        }
+      : {
+          tone: 'info',
+          title: 'Đã hết khung thi công mà chưa bắt đầu',
+          body: 'Kỹ thuật viên không bắt đầu được nữa. Chờ quản trị đổi lịch.',
+        }
   if (p.status === 'SCHEDULED' && blocker)
     return {
       tone: 'info',
@@ -163,17 +172,20 @@ function nextStep(p: InstallationStaffView, isManager: boolean): TrackerNext {
       body: 'Kỹ thuật viên thêm ảnh mới rồi gửi báo cáo lượt sau để nghiệm thu lại.',
     }
   const blockers = customerAcceptanceBlockers(p)
+  const rework = isManager
+    ? 'Báo cáo sai hoặc thiếu thì trả về làm lại.'
+    : 'Báo cáo sai hoặc thiếu thì quản lý trả về làm lại.'
   return blockers.length > 0
     ? {
         tone: 'danger',
-        title: 'Hoàn tất hồ sơ để khách nghiệm thu được',
-        body: `${blockers.join(' ')} Báo cáo sai hoặc thiếu thì trả về làm lại.`,
+        title: 'Còn việc phải xong để khách nghiệm thu được',
+        body: `${blockers.join(' ')} ${rework}`,
         action: { label: 'Xem báo cáo', icon: 'visibility', target: 'completion' },
       }
     : {
         tone: 'info',
         title: 'Chờ khách nghiệm thu',
-        body: 'Khách nghiệm thu hoặc yêu cầu làm lại trong ứng dụng. Báo cáo sai hoặc thiếu thì trả về làm lại.',
+        body: `Khách nghiệm thu hoặc yêu cầu làm lại trong ứng dụng. ${rework}`,
         action: { label: 'Xem báo cáo', icon: 'visibility', target: 'completion' },
       }
 }
@@ -249,7 +261,9 @@ function InstallationProjectPage() {
   const { id } = useParams()
   const query = useInstallationProjectQuery(id)
   const energy = useEnergyMonitoringQuery(id ?? '')
-  const isManager = useAuth().user?.role === 'manager'
+  const role = useAuth().user?.role
+  const isManager = role === 'manager'
+  const isAdmin = role === 'admin'
   const [cancelling, setCancelling] = useState(false)
   usePageCrumb(query.data ? projectTitle(query.data) : null)
 
@@ -293,7 +307,7 @@ function InstallationProjectPage() {
                         <span className="sr-only"> (mở tab mới)</span>
                       </a>
                     )}
-                    {canCancel(p.status) && (
+                    {isAdmin && canCancel(p.status) && (
                       <Button icon="cancel" variant="danger" onClick={() => setCancelling(true)}>
                         Huỷ dự án
                       </Button>
@@ -316,7 +330,11 @@ function InstallationProjectPage() {
             </div>
 
             <div className="sv-card">
-              <ProgressTracker steps={trackerSteps(p)} next={nextStep(p, isManager)} title="Tình hình thực hiện" />
+              <ProgressTracker
+                steps={trackerSteps(p)}
+                next={nextStep(p, isManager, isAdmin)}
+                title="Tình hình thực hiện"
+              />
             </div>
 
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
@@ -329,7 +347,7 @@ function InstallationProjectPage() {
                   <StaffContractedEquipment projectId={p.projectId} assets={p.assets} />
                 </div>
                 <div id="completion" className="sv-card scroll-mt-6">
-                  <CompletionPanel project={p} />
+                  <CompletionPanel project={p} canReturn={isManager} />
                 </div>
                 {completed && (
                   <div className="sv-card">
@@ -351,7 +369,7 @@ function InstallationProjectPage() {
               </div>
               <div className="min-w-0 space-y-6">
                 <div id="assignment" className="sv-card scroll-mt-6">
-                  <AssignmentPanel project={p} />
+                  <AssignmentPanel project={p} canAssign={isAdmin} />
                 </div>
                 <div id="checklist" className="sv-card scroll-mt-6">
                   <ChecklistPanel project={p} />

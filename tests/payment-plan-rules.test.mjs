@@ -326,13 +326,15 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(s.canDecideCollection, false)
   })
 
-  test('quản lý, quản trị hỗ trợ trang ký, lịch, công nợ, không tự nghiệm thu thay khách; không xác nhận tiền mặt khoản 30/70', () => {
+  test('quản lý, quản trị hỗ trợ trang ký, xem lịch (chỉ quản trị ghi lịch), công nợ, không tự nghiệm thu thay khách; không xác nhận tiền mặt khoản 30/70', () => {
     for (const role of ['manager', 'admin']) {
       const m = planPermissions(role)
       assert.equal('canConfirmCash' in m, false, role)
       assert.equal(m.installmentActor, 'staff', role)
       assert.equal(m.signatureWriter, 'support', role)
-      assert.equal(m.canManageSchedule, true, role)
+      assert.equal(m.canSeeSchedule, true, role)
+      // Ghi / xác nhận lại / huỷ lịch thi công chỉ quản trị (InstallationScheduleControllers: [Authorize(Roles = Admin)])
+      assert.equal(m.canManageSchedule, role === 'admin', role)
       assert.equal(m.canOpenPayment, false, role)
       assert.equal(m.canAccept, false, role)
       assert.equal(m.canRecordCollection, true, role)

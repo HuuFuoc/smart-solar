@@ -385,7 +385,7 @@ export function TechJobPage() {
               <Panel raised>
                 <PanelHeader
                   title="Mô phỏng khách chọn"
-                  description={`${mountingLabel(sim.mountingType)}, ${sim.productName}: ${sim.panelCount} tấm, ${formatOne(sim.installedCapacityKwp)} kWp${sim.annualEnergyKwh != null ? `, ${formatKwh(sim.annualEnergyKwh)} kWh/năm` : ''}`}
+                  description={`${mountingLabel(sim.mountingType)}, ${sim.productName}: ${sim.panelCount} tấm, ${formatOne(sim.installedCapacityKwp)} kWp${sim.annualEnergyKwh != null ? `, ước tính ${formatKwh(sim.annualEnergyKwh)} kWh/năm` : ''}`}
                 />
                 <SimulationViewer
                   preSurveyId={s.preSurveyId}

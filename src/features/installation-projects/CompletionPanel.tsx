@@ -13,8 +13,8 @@ import { useReturnToReworkMutation } from '@/hooks/useManagerInstallations'
 import type { AcceptanceView, InstallationStaffView } from '@/types/res/managerInstallationsRes'
 
 // Báo cáo hoàn thành của kỹ thuật viên và kết quả nghiệm thu từng lượt. Khách nghiệm thu trong ứng dụng (backend 7d27054; lệnh
-// nghiệm thu nội bộ cũ trả 410). Quản lý / quản trị chỉ trả báo cáo về làm lại (lý do bắt buộc, tối đa 500 ký tự), và phải xong
-// checklist bắt buộc, duyệt thiết bị khác hợp đồng thì khách mới nghiệm thu được
+// nghiệm thu nội bộ cũ trả 410). Quản lý / quản trị chỉ trả báo cáo về làm lại (lý do bắt buộc, tối đa 500 ký tự). Thiết bị khác
+// hợp đồng phải được quản lý duyệt thì khách mới nghiệm thu được; checklist giấy tờ cũ không còn chặn (backend 59ee16b)
 
 function ReturnToReworkDialog({
   project,
@@ -82,7 +82,8 @@ function ReturnToReworkDialog({
   )
 }
 
-export function CompletionPanel({ project }: { project: InstallationStaffView }) {
+/** `canReturn`: trả về làm lại chỉ quản lý (POST .../return-to-rework); quản trị chỉ xem */
+export function CompletionPanel({ project, canReturn }: { project: InstallationStaffView; canReturn: boolean }) {
   // Giữ báo cáo lúc mở hộp thoại: dữ liệu tải lại sau lỗi không làm hộp thoại biến mất trước khi đọc được lỗi
   const [returning, setReturning] = useState<AcceptanceView | null>(null)
   const blockers = customerAcceptanceBlockers(project)
@@ -118,7 +119,8 @@ export function CompletionPanel({ project }: { project: InstallationStaffView })
                   {a === pending && (
                     <div className="mt-3 space-y-3">
                       <p className="text-body text-fg-2">
-                        Chờ khách nghiệm thu trong ứng dụng. Báo cáo sai hoặc thiếu thì trả về làm lại.
+                        Chờ khách nghiệm thu trong ứng dụng. Báo cáo sai hoặc thiếu thì {canReturn ? '' : 'quản lý '}trả
+                        về làm lại.
                       </p>
                       {blockers.length > 0 && (
                         <ul className="space-y-1 text-body text-danger">
@@ -127,11 +129,13 @@ export function CompletionPanel({ project }: { project: InstallationStaffView })
                           ))}
                         </ul>
                       )}
-                      <div className="flex flex-wrap gap-3">
-                        <Button icon="replay" size="sm" variant="warn" onClick={() => setReturning(a)}>
-                          Trả về làm lại
-                        </Button>
-                      </div>
+                      {canReturn && (
+                        <div className="flex flex-wrap gap-3">
+                          <Button icon="replay" size="sm" variant="warn" onClick={() => setReturning(a)}>
+                            Trả về làm lại
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>

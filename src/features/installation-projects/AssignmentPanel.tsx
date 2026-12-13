@@ -259,10 +259,17 @@ function AssignDialog({ project, onClose }: { project: InstallationStaffView; on
   )
 }
 
-export function AssignmentPanel({ project }: { project: InstallationStaffView }) {
+/** `canAssign`: phân công, đổi người, đổi lịch chỉ quản trị (PUT .../assignment, Business V3); quản lý chỉ xem */
+export function AssignmentPanel({
+  project,
+  canAssign: mayAssign,
+}: {
+  project: InstallationStaffView
+  canAssign: boolean
+}) {
   const [open, setOpen] = useState(false)
   const current = project.responsibleTechnician
-  const assignable = canAssign(project.status)
+  const assignable = mayAssign && canAssign(project.status)
   const latest = project.assignments.at(-1)
   const declined = !current && latest?.status === 'DECLINED' ? latest : null
   const history = [...project.assignments].reverse()

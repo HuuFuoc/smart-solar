@@ -17,7 +17,7 @@ export function PreSurveyEstimateFacts({ estimate: e }: { estimate: PreSurveyEst
           { k: 'Số tấm ước tính', v: `${e.estimatedPanelCount} tấm` },
           { k: 'Công suất ước tính', v: `${e.estimatedCapacityKwp.toLocaleString('vi-VN')} kWp` },
           {
-            k: 'Ước lượng điện có thể thu được',
+            k: 'Sản lượng điện ước tính',
             v:
               e.estimatedAnnualEnergyKwh === null ? (
                 'Chưa tính được'

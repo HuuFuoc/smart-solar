@@ -201,7 +201,7 @@ export const hasPaymentStage = (
 export const CASH_RECEIPT_MAX = 100
 export const CASH_NOTE_MAX = 500
 
-/** Khách đã chọn tiền mặt và chưa có ai xác nhận: kinh doanh / quản trị ghi nhận được */
+/** Khách đã chọn tiền mặt và chưa có ai xác nhận: chỉ quản trị ghi nhận được (PaymentDeskRoles.CashWrite, Business V4) */
 export function awaitingCashConfirmation(
   view: Pick<ContractPaymentView, 'paymentState' | 'current'> | null | undefined,
 ) {

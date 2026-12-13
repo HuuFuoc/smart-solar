@@ -26,17 +26,17 @@ export function EnergyEstimatePanel({
     <Panel>
       {card ? (
         <CardHeading icon="bolt" iconClass="text-sun" rule>
-          Sản lượng dự kiến
+          Điện năng dự kiến
         </CardHeading>
       ) : (
-        <PanelHeader title="Sản lượng dự kiến" />
+        <PanelHeader title="Điện năng dự kiến" />
       )}
       <PanelBody>
         {query.isPending ? (
           <Skeleton className="h-24" />
         ) : query.data === undefined ? (
           <ErrorState
-            title="Không tải được sản lượng dự kiến."
+            title="Không tải được điện năng dự kiến."
             message={errorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
@@ -56,12 +56,12 @@ export function EnergyEstimatePanel({
             <KeyValueList
               items={[
                 {
-                  k: 'Sản lượng một năm',
+                  k: 'Sản lượng điện ước tính một năm',
                   v: sim.annualEnergyKwh != null ? `${formatKwh(sim.annualEnergyKwh)} kWh` : 'Chưa tính được',
                 },
                 { k: 'Công suất lắp', v: `${formatOne(sim.installedCapacityKwp)} kWp, ${sim.panelCount} tấm` },
                 ...(sim.specificYieldKwhPerKwpYear != null
-                  ? [{ k: 'Mỗi kWp một năm', v: `${formatKwh(sim.specificYieldKwhPerKwpYear)} kWh` }]
+                  ? [{ k: 'Ước tính mỗi kWp một năm', v: `${formatKwh(sim.specificYieldKwhPerKwpYear)} kWh` }]
                   : []),
                 { k: 'Mô phỏng chọn lúc', v: formatMoment(sim.selectedAt) },
               ]}

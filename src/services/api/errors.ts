@@ -170,7 +170,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_ASSIGNMENT_NOT_ACCEPTED: 'Nhận việc trước rồi mới thi công được.',
   INSTALLATION_TOO_EARLY_TO_START: 'Chưa tới ngày thi công nên chưa bắt đầu được.',
   INSTALLATION_SCHEDULE_EXPIRED: 'Đã hết khung giờ thi công. Báo quản lý xếp lại lịch trước khi bắt đầu.',
-  INSTALLATION_CHECKLIST_INCOMPLETE: 'Quản lý chưa hoàn tất các hạng mục bắt buộc trước thi công.',
   INSTALLATION_EVIDENCE_REQUIRED: 'Cần ít nhất một ảnh thi công của lượt này trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_ASSETS_REQUIRED: 'Ghi tấm pin và inverter đã lắp trước khi gửi báo cáo hoàn thành.',
   INSTALLATION_DUPLICATE_SERIAL:
@@ -202,9 +201,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_MATERIAL_UNCHANGED: 'Số lượng không đổi so với lúc ghi.',
   INSTALLATION_MATERIAL_NOT_FOUND: 'Bản ghi vật tư này không còn (có thể đã bỏ). Đã tải lại.',
   RAG_DOCUMENT_AUDIENCE_UNCHANGED: 'Tài liệu đã ở đúng đối tượng này.',
-  INSTALLATION_PREREQUISITE_MANDATORY: 'Hạng mục bắt buộc trước thi công không thể bỏ qua.',
-  INSTALLATION_PREREQUISITE_EXEMPTION_NOT_AUTHORIZED: 'Chưa có quy định cho phép miễn hạng mục bắt buộc này.',
-  INSTALLATION_EXEMPTION_EVIDENCE_REQUIRED: 'Cần đính kèm tài liệu chứng minh khi miễn hạng mục bắt buộc.',
   // Lắp đặt: quản lý
   INSTALLATION_CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   INSTALLATION_CONTRACT_NOT_PAID:
@@ -212,7 +208,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_SURVEY_NOT_VALID:
     'Biên bản khảo sát chưa kết luận lắp được (kết cấu mái, PCCC hoặc điện không phù hợp, hoặc là kết luận có điều kiện của biên bản cũ).',
   INSTALLATION_PROJECT_EXISTS: 'Hợp đồng này đã có dự án thi công. Danh sách đã được tải lại.',
-  INSTALLATION_CHECKLIST_ITEM_NOT_FOUND: 'Không tìm thấy hạng mục này trong checklist. Tải lại trang.',
   INSTALLATION_INVALID_SCHEDULE:
     'Khoảng thời gian chưa hợp lệ: kết thúc phải sau bắt đầu, bắt đầu ở tương lai, trong vòng một năm tới và không dài quá số ngày hệ thống cho phép cho một lần phân công.',
   CROSS_ZONE_AUTHORIZATION_REQUIRED:
@@ -595,7 +590,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   WARRANTY_OPTION_NOT_FOUND: 'Không tìm thấy lựa chọn bảo hành này.',
   ONSITE_SURVEY_COMMERCIALLY_LOCKED: 'Yêu cầu này đã có hợp đồng nên không bổ sung biên bản khảo sát được nữa.',
   ONSITE_SURVEY_REQUEST_CLOSED: 'Yêu cầu khảo sát đã được rút hoặc đã đóng nên không sửa được nữa.',
-  INSTALLATION_CHECKLIST_WAIVER_REASON_REQUIRED: 'Ghi lý do mục này không cần hoặc không áp dụng.',
   DISASTER_SUPPORT_LIMIT_REACHED: 'Gói bảo vệ thiên tai đã hết hạn mức hỗ trợ.',
   SERVICE_EVIDENCE_NOT_FOUND: 'Không tìm thấy ảnh này.',
   BUNDLED_PACKAGE_NOT_FOUND: 'Không tìm thấy gói đi kèm này.',

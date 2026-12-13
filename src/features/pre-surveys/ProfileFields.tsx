@@ -1,5 +1,6 @@
 import { Field, Input, Radio, Textarea } from '@/components/common/ui/field'
 import type { FormErrors, ProfileForm } from '@/features/pre-surveys/assessmentForm'
+import { PROFILE_LIMITS } from '@/features/pre-surveys/assessmentLimits'
 import { CUSTOMER_TYPES } from '@/common/preSurvey'
 
 type Props = {
@@ -34,6 +35,7 @@ export function ProfileFields({ value, errors, onChange }: Props) {
           <Field label="Tên doanh nghiệp" htmlFor="companyName" optional error={errors.companyName}>
             <Input
               id="companyName"
+              maxLength={PROFILE_LIMITS.companyName}
               autoComplete="organization"
               value={value.companyName}
               onChange={(e) => onChange({ companyName: e.target.value })}
@@ -43,6 +45,7 @@ export function ProfileFields({ value, errors, onChange }: Props) {
           <Field label="Mã số thuế" htmlFor="taxCode" optional error={errors.taxCode}>
             <Input
               id="taxCode"
+              maxLength={PROFILE_LIMITS.taxCode}
               inputMode="numeric"
               value={value.taxCode}
               onChange={(e) => onChange({ taxCode: e.target.value })}
@@ -53,7 +56,13 @@ export function ProfileFields({ value, errors, onChange }: Props) {
       )}
 
       <Field label="Ghi chú" htmlFor="profileNote" optional className="sm:col-span-2" error={errors.note}>
-        <Textarea id="profileNote" rows={3} value={value.note} onChange={(e) => onChange({ note: e.target.value })} />
+        <Textarea
+          id="profileNote"
+          rows={3}
+          maxLength={PROFILE_LIMITS.note}
+          value={value.note}
+          onChange={(e) => onChange({ note: e.target.value })}
+        />
       </Field>
     </div>
   )
