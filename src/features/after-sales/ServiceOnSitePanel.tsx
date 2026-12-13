@@ -12,9 +12,7 @@ import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
 import { QuotationPresentationDialog } from '@/features/after-sales/QuotationPresentation'
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
-import { ServiceCashReceipt } from '@/features/after-sales/ServiceCashReceipt'
 import { formatVnd, quotationStatusMeta } from '@/features/after-sales/serviceDisplay'
-import { receiptStep } from '@/features/payments/cashReceiptRules'
 import {
   COMPLETION_PHOTOS_MAX,
   ON_SITE_NOTE_MAX,
@@ -49,22 +47,17 @@ function serviceError(error: unknown) {
   if (isApiError(error)) {
     if (error.code === 'AFTER_SALES_INVALID_STATE')
       return 'Trạng thái vừa đổi (khách có thể đã tự xác nhận, hoặc báo giá đã đóng). Trang đã tải lại.'
+    // 409: đang chọn tiền mặt (muốn quét QR thì bỏ chọn trước), hoặc lần chọn tiền mặt vừa đổi ở nơi khác khi bỏ chọn
     if (error.code === 'PAYMENT_CASH_SELECTED')
-      return 'Đã ghi trả tiền mặt. Bỏ chọn tiền mặt trước nếu khách muốn quét QR.'
+      return 'Cách trả tiền mặt vừa thay đổi hoặc đang được chọn. Trạng thái đã tải lại; bỏ chọn tiền mặt trước nếu khách muốn quét QR.'
     if (error.code === 'PAYMENT_CHECKOUT_IN_PROGRESS')
       return 'Đang có mã QR chờ khách quét. Huỷ mã QR trước nếu khách trả tiền mặt.'
-    if (error.code === 'PAYMENT_CASH_RECEIPT_UNDER_REVIEW')
-      return 'Còn phiếu thu gửi trước đang mở nên chưa đổi được. Xác nhận đã nhận tiền trên ứng dụng di động để đóng phiếu.'
   }
   return errorMessage(error)
 }
 
 /** Nhãn bước tiền mặt: đỏ là việc của kỹ thuật viên (xác nhận đã nhận tiền trên ứng dụng di động, Business V4) */
-const CASH_STEP_BADGE = {
-  capture: { label: 'Chờ xác nhận đã nhận tiền mặt', tone: 'danger' },
-  review: { label: 'Còn phiếu thu gửi trước đang mở', tone: 'info' },
-  rejected: { label: 'Chờ xác nhận đã nhận tiền mặt', tone: 'danger' },
-} as const
+const CASH_STEP_BADGE = { label: 'Chờ xác nhận đã nhận tiền mặt', tone: 'danger' } as const
 
 function DeclineDialog({ quotationId, onClose }: { quotationId: string; onClose: () => void }) {
   const decide = useServiceQuotationDecisionMutation()
@@ -173,7 +166,7 @@ function QuotationBlock({
     )
   const attempt = q.current
   const closed = stage === 'closed' ? quotationStatusMeta(q.quotationStatus) : null
-  const cashBadge = stage === 'cash' ? CASH_STEP_BADGE[receiptStep(q.currentCashReceipt)] : null
+  const cashBadge = stage === 'cash' ? CASH_STEP_BADGE : null
 
   return (
     <section
@@ -310,21 +303,27 @@ function QuotationBlock({
         </div>
       )}
 
-      {stage === 'cash' && (
-        <ServiceCashReceipt
-          quotationId={quotationId}
-          view={q}
-          cancelAction={(sending) => (
+      {stage === 'cash' && attempt && (
+        <div className="space-y-4">
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span className="text-body text-fg-2">Cần thu</span>
+            <span className="tnum text-figure font-semibold text-fg">{formatVnd(attempt.amount)}</span>
+          </p>
+          <Notice tone="info" title="Xác nhận tiền mặt trên ứng dụng di động">
+            Nhận đủ tiền thì bấm Xác nhận đã nhận tiền mặt trên ứng dụng Smart Solar cho kỹ thuật viên. Tiền được ghi
+            nhận ngay, việc có phí làm được sau đó. Web không xác nhận tiền mặt.
+          </Notice>
+          <div className="flex flex-wrap gap-3">
             <Button
               icon="undo"
               variant="warn"
-              disabled={busy || sending}
+              disabled={busy}
               onClick={() => void run(() => cancel.mutateAsync(quotationId), 'Đã bỏ chọn tiền mặt.')}
             >
               {cancel.isPending ? 'Đang bỏ chọn…' : 'Bỏ chọn tiền mặt'}
             </Button>
-          )}
-        />
+          </div>
+        </div>
       )}
 
       {stage === 'unapplied' && (

@@ -350,7 +350,7 @@ describe('8. Ca không hợp lệ của lệnh ghi (API thật)', { skip }, () =
       'PUT',
       `/quotations/${state.quotationId}/document`,
       { fileId: doc },
-      'gắn PDF báo giá: chức năng đã gỡ (410)',
+      'gắn PDF báo giá: route đã xoá (404, backend a82c8bb)',
     )
     const signed = await S.uploadFile(
       'CUSTOMER',
@@ -365,7 +365,7 @@ describe('8. Ca không hợp lệ của lệnh ghi (API thật)', { skip }, () =
       'POST',
       `/customers/me/contracts/${state.contractId}/signed-document`,
       { fileId: signed, officialDocumentSha256: c.officialDocument.sha256 },
-      'gửi bản ký cho hợp đồng PAID',
+      'gửi bản ký: route của khách đã xoá (404, backend a82c8bb)',
     )
     await reject(
       'C03',
@@ -436,7 +436,8 @@ describe('8. Ca không hợp lệ của lệnh ghi (API thật)', { skip }, () =
     await reject('A07', 'SALES', 'GET', `/admin/operational-zones/${state.zoneId}`, undefined, 'sai vai trò')
     await reject('A10', 'TECH', 'GET', `/admin/operational-zones/${state.zoneId}/technicians`, undefined, 'sai vai trò')
     await reject('M07', 'SALES', 'GET', '/manager/after-sales/tasks', undefined, 'sai vai trò')
-    await reject('M09', 'CUSTOMER', 'GET', '/manager/after-sales/refunds', undefined, 'sai vai trò')
+    // Hoàn tiền đã bỏ (backend a82c8bb); kiểm sai vai trò trên sổ tiền chưa áp còn dùng
+    await reject('M09', 'CUSTOMER', 'GET', '/manager/after-sales/unapplied-money', undefined, 'sai vai trò')
   })
 
   test('khách báo lỗi từ một yêu cầu không phải bảo trì đã làm xong (C09)', async () => {

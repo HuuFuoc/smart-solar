@@ -1,7 +1,7 @@
 import type { Tone } from '@/components/common/ui/badge'
 
-// Enum của gói thanh toán 30/70, hợp đồng ký giấy và thu hồi công nợ (backend 7d27054: PaymentPlanStages, InstallmentStatuses,
-// InstallmentPaymentStates, SignatureSetStatuses, CollectionCaseStatuses, CollectionActivityKinds, CollectionHandlers.Channels)
+// Enum của gói thanh toán 30/70, hợp đồng ký giấy (backend 7d27054: PaymentPlanStages, InstallmentStatuses,
+// InstallmentPaymentStates, SignatureSetStatuses)
 
 export const PAYMENT_PLAN_CODE = 'DEPOSIT_30_BALANCE_70'
 
@@ -65,48 +65,10 @@ export const SIGNATURE_SET_STATUSES: Record<string, { label: string; tone: Tone 
   SUPERSEDED: { label: 'Bị thay (lịch sử)', tone: 'neutral' },
 }
 
-export const COLLECTION_STATUSES: Record<string, { label: string; tone: Tone }> = {
-  SALES_CONTACT_REQUIRED: { label: 'Cần liên hệ khách', tone: 'danger' },
-  CONTACTED: { label: 'Đã liên hệ', tone: 'info' },
-  NEGOTIATION_IN_PROGRESS: { label: 'Đang thương lượng', tone: 'info' },
-  AGREEMENT_RECORDED: { label: 'Khách đã hẹn trả', tone: 'info' },
-  ESCALATED_TO_MANAGER: { label: 'Chuyển quản lý', tone: 'warn' },
-  LEGAL_REVIEW_REQUIRED: { label: 'Chờ xem xét pháp lý', tone: 'warn' },
-  RESOLVED: { label: 'Đã đóng hồ sơ', tone: 'neutral' },
-}
-
-/** Loại ghi nhận khi theo dõi công nợ */
-export const COLLECTION_ACTIVITY_KINDS: Record<string, string> = {
-  OPENED: 'Mở hồ sơ',
-  CONTACT: 'Liên hệ',
-  NEGOTIATION: 'Thương lượng',
-  AGREEMENT: 'Khách hẹn trả',
-  NOTE: 'Ghi chú',
-  ESCALATE: 'Chuyển quản lý',
-  LEGAL_REVIEW: 'Chuyển xem xét pháp lý',
-  RESOLVE: 'Đóng hồ sơ',
-  PAID: 'Khách đã trả, tự đóng',
-}
-
-/** Loại ghi nhận nhân viên tự ghi được */
-export const COLLECTION_RECORDABLE_KINDS = ['CONTACT', 'NEGOTIATION', 'AGREEMENT', 'NOTE'] as const
-
-export const COLLECTION_CHANNELS: Record<string, string> = {
-  PHONE: 'Điện thoại',
-  VISIT: 'Tới nhà',
-  ZALO: 'Zalo',
-  EMAIL: 'Email',
-  SMS: 'SMS',
-  OTHER: 'Cách khác',
-}
-
 export const SIGNED_PAGES_MAX = 50
 export const SIGNATURE_NOTE_MAX = 500
 export const ACCEPTANCE_REASON_MAX = 2000
 export const ACCEPTANCE_EVIDENCE_MAX = 10
-export const COLLECTION_SUMMARY_MAX = 2000
-export const COLLECTION_REASON_MAX = 1000
-export const COLLECTION_EVIDENCE_MAX = 10
 /** Khoảng tối đa của báo cáo tài chính */
 export const FINANCE_PERIOD_MAX_DAYS = 366
 /** Hỏi lại trạng thái khi khách đang quét mã */

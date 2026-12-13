@@ -17,13 +17,12 @@ import { KpiLabel } from '@/components/common/charts/KpiLabel'
 import { Segmented } from '@/components/common/ui/segmented'
 import { Stat, StatRow } from '@/components/common/ui/stat'
 import { ErrorState, Skeleton, UnavailableState } from '@/components/common/ui/states'
-import { COLLECTION_STATUSES, PAYMENT_PLAN_STAGES } from '@/common/paymentPlan'
+import { PAYMENT_PLAN_STAGES } from '@/common/paymentPlan'
 import {
   collectedComponents,
   collectedSplit,
   financeKpis,
   installmentsByStatus,
-  openCasesRanked,
   STAGE_ORDER,
 } from '@/features/admin-dashboard/financeMapping'
 import { monthAxisLabel, monthTitle, trendPeriods } from '@/features/dashboard/dashboardStats'
@@ -156,9 +155,6 @@ export function AdminFinanceSection({
   )
   const unpaidOnChart = installments.reduce((s, g) => s + g.amount.due + g.amount.overdue + g.amount.pending, 0)
 
-  // ---- công nợ đang mở
-  const cases = openCasesRanked(v)
-
   // ---- tiền đã thu theo thành phần (backend 763cb0b; máy chủ cũ không có thì không vẽ). Lắp đặt + gói đi kèm là chính các khoản
   // 30% và 70% đã thu, không cộng thêm; gói mua riêng là tiền riêng
   const components = collectedComponents(v)
@@ -187,24 +183,53 @@ export function AdminFinanceSection({
             note={`Phải thu ngay ${formatVndCompact(k.outstandingDueNow.amount)} (${formatCount(k.outstandingDueNow.count)} khoản)`}
           />
           <Stat
-            label={<KpiLabel label="Khoản 70% quá hạn" hint="Khoản 70% đến hạn đã qua hạn trả" />}
-            value={formatVndCompact(k.overdue.amount)}
-            tone={k.overdue.count > 0 ? 'danger' : 'default'}
-            note={
-              k.overdue.count > 0 && linkable ? (
-                <Link className="ui-link" to={`${ROUTES.admin.contracts}?goi=${PLAN}&qua-han=1`}>
-                  {formatCount(k.overdue.count)} khoản, xem hợp đồng
-                </Link>
-              ) : (
-                `${formatCount(k.overdue.count)} khoản`
-              )
-            }
-          />
-          <Stat
             label={<KpiLabel label="Đã trả đủ 100%" hint="Hợp đồng 30/70 đã nhận đủ cả hai khoản" />}
             value={formatCount(k.fullyPaid.count)}
             unit="hợp đồng"
             note={formatVndCompact(k.fullyPaid.amount)}
+          />
+        </StatRow>
+      </section>
+
+      <section aria-label="Quá hạn thanh toán" className="space-y-2">
+        <h3 className="flex items-center gap-2 text-body font-semibold text-fg">
+          Quá hạn thanh toán <ScopeTag>Hiện tại</ScopeTag>
+        </h3>
+        <StatRow framed>
+          <Stat
+            label={
+              <KpiLabel
+                label="Khoản thanh toán quá hạn"
+                hint="Khoản đến hạn đã qua hạn trả, vẫn trả được và được ghi trả muộn"
+              />
+            }
+            value={formatCount(k.overdueInstallments.count)}
+            unit="khoản"
+            tone={k.overdueInstallments.count > 0 ? 'danger' : 'default'}
+            note={
+              k.overdueInstallments.count > 0 && linkable ? (
+                <Link className="ui-link" to={`${ROUTES.admin.contracts}?goi=${PLAN}&qua-han=1`}>
+                  Xem hợp đồng quá hạn
+                </Link>
+              ) : undefined
+            }
+          />
+          <Stat
+            label="Tổng tiền quá hạn"
+            value={formatVndCompact(k.overdueInstallments.amount)}
+            tone={k.overdueInstallments.amount > 0 ? 'danger' : 'default'}
+            note={formatVndFull(k.overdueInstallments.amount)}
+          />
+          <Stat
+            label={
+              <KpiLabel
+                label="Khách hàng quá hạn đã được thông báo"
+                hint="Hệ thống báo khách một lần khi khoản quá hạn; việc nhắc tiếp làm ngoài ứng dụng"
+              />
+            }
+            value={formatCount(k.overdueNotified)}
+            unit="khoản"
+            note={`trên ${formatCount(k.overdueInstallments.count)} khoản quá hạn`}
           />
         </StatRow>
       </section>
@@ -400,37 +425,6 @@ export function AdminFinanceSection({
             ariaLabel="Biểu đồ cột chồng số tiền khoản 30% và khoản 70% theo trạng thái"
           />
         </ChartPanel>
-
-        <ChartPanel
-          className="lg:col-span-2"
-          title="Công nợ đang theo dõi"
-          scope="Hiện tại"
-          description="Hồ sơ thu hồi đang mở theo bước xử lý, xếp theo số tiền."
-          state={cases.length === 0 ? 'empty' : 'ready'}
-          emptyText="Không có hồ sơ công nợ nào đang mở."
-          table={{
-            caption: 'Hồ sơ công nợ đang mở',
-            columns: [{ label: 'Bước' }, { label: 'Hồ sơ', numeric: true }, { label: 'Số tiền', numeric: true }],
-            rows: cases.map((b) => ({
-              key: b.key,
-              cells: [COLLECTION_STATUSES[b.key]?.label ?? b.key, formatCount(b.count), formatVndFull(b.amount)],
-            })),
-          }}
-          footer={`Đang thương lượng ${formatVndCompact(v.negotiations.amount)}, đã chuyển quản lý / pháp lý ${formatVndCompact(v.escalations.amount)}.`}
-        >
-          <BarList
-            ariaLabel="Số tiền công nợ đang mở theo bước xử lý"
-            formatValue={formatVndCompact}
-            items={cases.map((b) => ({
-              key: b.key,
-              label: COLLECTION_STATUSES[b.key]?.label ?? b.key,
-              value: b.amount,
-              note: `${formatCount(b.count)} hồ sơ`,
-              color: caseColor(b.key),
-              href: linkable ? `${ROUTES.admin.collections}?trang-thai=${b.key}` : undefined,
-            }))}
-          />
-        </ChartPanel>
       </div>
     </div>
   )
@@ -447,9 +441,4 @@ function stageHref(stage: string) {
   if (stage === 'BALANCE_OVERDUE') return `${ROUTES.admin.contracts}?goi=${PLAN}&qua-han=1`
   if (stage === 'FULLY_PAID') return `${ROUTES.admin.contracts}?goi=${PLAN}&trang-thai=PAID`
   return undefined
-}
-
-function caseColor(status: string) {
-  const tone = COLLECTION_STATUSES[status]?.tone
-  return tone === 'danger' ? STATUS_COLOR.danger : tone === 'warn' ? STATUS_COLOR.warn : STATUS_COLOR.info
 }

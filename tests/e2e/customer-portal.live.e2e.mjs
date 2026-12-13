@@ -25,11 +25,9 @@ async function reachable() {
 
 const ENDPOINTS = [
   ['GET', `/customers/me/contracts/${ID}`],
-  ['POST', `/customers/me/contracts/${ID}/signed-document`],
   ['POST', `/customers/me/contracts/${ID}/payments`],
   ['GET', `/customers/me/contracts/${ID}/payments`],
   ['POST', `/customers/me/contracts/${ID}/payments/cancel`],
-  ['POST', `/customers/me/after-sales/maintenance/${ID}/book`],
   ['POST', `/customers/me/after-sales/requests/${ID}/reschedule`],
   ['POST', `/customers/me/after-sales/requests/${ID}/reconsideration`],
   ['POST', `/customers/me/after-sales/requests/${ID}/report-fault`],
@@ -37,7 +35,7 @@ const ENDPOINTS = [
   ['PUT', `/customers/me/sites/${ID}/administrative-location`],
 ]
 
-describe('backend thật: 11 route của cổng khách tồn tại và cần đăng nhập', async () => {
+describe('backend thật: 9 route của cổng khách tồn tại và cần đăng nhập', async () => {
   const skip = (await reachable()) ? false : `không gọi được ${apiBase}`
   for (const [method, path] of ENDPOINTS)
     test(`${method} ${path}`, { skip }, async () => {
@@ -47,6 +45,19 @@ describe('backend thật: 11 route của cổng khách tồn tại và cần đ�
         body: method === 'GET' ? undefined : '{}',
       })
       assert.equal(res.status, 401, `${method} ${path} trả ${res.status}`)
+    })
+  // Backend a82c8bb đã xoá gửi bản ký của khách và đặt lượt bảo trì của gói: hai route này trả 404 (không còn cần đăng nhập)
+  for (const [method, path] of [
+    ['POST', `/customers/me/contracts/${ID}/signed-document`],
+    ['POST', `/customers/me/after-sales/maintenance/${ID}/book`],
+  ])
+    test(`đã xoá: ${method} ${path}`, { skip }, async () => {
+      const res = await fetch(`${apiBase}/api${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      assert.equal(res.status, 404, `${method} ${path} trả ${res.status}`)
     })
   test('đối chứng: route không có trả 404', { skip }, async () => {
     const res = await fetch(`${apiBase}/api/customers/me/khong-co-route`)

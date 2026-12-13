@@ -18,12 +18,10 @@ import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { EmptyState } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { paymentStatusMeta } from '@/features/after-sales/afterSalesDisplay'
-import { receiptDetailPath } from '@/features/cash-receipts/cashReceiptRoutes'
 import { CashConfirmDialog } from '@/features/contracts/CashConfirmDialog'
 import { adminCashConfirmable, cashConfirmerLabel, unappliedReasonText } from '@/features/payments/paymentDeskDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatMoment, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
-import { useCashReceiptQueueQuery } from '@/hooks/useCashReceipts'
 import {
   useConfirmAttemptCashMutation,
   usePaymentDeskQuery,
@@ -39,7 +37,8 @@ import { formatMoney } from '@/utils/format'
 // (backend 0b95388) kỹ thuật viên được giao xác nhận tiền mặt khoản 30/70, báo giá hậu mãi, gói dịch vụ trên ứng dụng khi nhận tiền:
 // bàn này chỉ đọc với kinh doanh, quản lý. Quản trị còn xác nhận được luồng trả 100% cũ (adminCashConfirmable), số tiền đúng bằng số
 // cần thu. Tab "Tiền chưa áp" là sổ chỉ đọc các khoản tiền đã nhận mà không áp vào khoản nào, chỉ quản lý / quản trị (kinh doanh
-// 403). Mọi danh sách phân trang ở backend. Phiếu thu gửi trước V4 còn mở thì có link xem, không xét duyệt
+// 403). Mọi danh sách phân trang ở backend. Backend a82c8bb đã xoá hẳn phiếu thu tiền mặt: tiền mặt đã nhận hiện qua mã tham chiếu,
+// người xác nhận, lúc trả và số tiền đã trả của chính lần thanh toán
 
 const PAGE_SIZE = 20
 
@@ -54,9 +53,6 @@ const CONTRACTS = { sales: ROUTES.ops.contracts, manager: ROUTES.manage.contract
 const isInstallment = (row: StaffPaymentAttemptView) => row.lines.some((l) => l.itemType === 'CONTRACT_INSTALLMENT')
 
 const pageOf = (raw: string | null) => Math.max(1, Number.parseInt(raw ?? '1', 10) || 1)
-
-/** Phiếu thu gửi trước V4 còn mở, theo lần thanh toán (tối đa 100 phiếu mới nhất; máy chủ chưa có phiếu thu thì rỗng) */
-const RECEIPTS_UNDER_REVIEW = { status: 'SUBMITTED', page: 1, pageSize: 100 } as const
 
 function Lines({ row }: { row: StaffPaymentAttemptView }) {
   if (row.lines.length === 0) return <span className="text-fg-2">Hợp đồng lắp đặt</span>
@@ -93,8 +89,6 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
   })
   const confirm = useConfirmAttemptCashMutation()
   const [confirming, setConfirming] = useState<StaffPaymentAttemptView | null>(null)
-  const reviewQueue = useCashReceiptQueueQuery(RECEIPTS_UNDER_REVIEW)
-  const underReview = new Map((reviewQueue.data?.items ?? []).map((r) => [r.receipt.paymentAttemptId, r.receipt]))
 
   // Đổi bộ lọc thì về trang 1
   const set = (key: string, value: string) =>
@@ -179,7 +173,6 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                     const contractId = a.contractId ?? row.lines.find((l) => l.contractId)?.contractId ?? null
                     const installment = isInstallment(row)
                     const cashPending = a.method === 'CASH' && a.status === 'PENDING'
-                    const receipt = cashPending ? underReview.get(a.paymentAttemptId) : undefined
                     const legacyConfirm = adminCashConfirmable(row, viewer)
                     const confirmer = cashConfirmerLabel(a)
                     return (
@@ -195,17 +188,19 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                         </Td>
                         <Td label="Trạng thái">
                           <Badge tone={cashPending ? 'danger' : meta.tone}>{meta.label}</Badge>
-                          {a.paidAt && <p className="tnum text-meta text-fg-2">Trả lúc {formatMoment(a.paidAt)}</p>}
-                          {a.providerReference && a.method === 'CASH' && (
-                            <p className="text-meta text-fg-2">Phiếu thu {a.providerReference}</p>
+                          {a.paidAt && (
+                            <p className="tnum text-meta text-fg-2">Thời gian thanh toán: {formatMoment(a.paidAt)}</p>
                           )}
-                          {confirmer && <p className="text-meta text-fg-2">{confirmer}</p>}
-                          {receipt && (
-                            <p className="text-meta text-fg-2">
-                              Còn phiếu thu {receipt.receiptNumber} gửi trước, đóng khi kỹ thuật viên xác nhận
+                          {a.amountPaid != null && a.amountPaid !== a.amount && (
+                            <p className="tnum text-meta text-fg-2">
+                              Số tiền đã thanh toán: {formatMoney(a.amountPaid, a.currency)}
                             </p>
                           )}
-                          {cashPending && !legacyConfirm && !receipt && (
+                          {a.providerReference && (
+                            <p className="tnum text-meta text-fg-2">Mã tham chiếu thanh toán: {a.providerReference}</p>
+                          )}
+                          {confirmer && <p className="text-meta text-fg-2">Người xác nhận: {confirmer}</p>}
+                          {cashPending && !legacyConfirm && (
                             <p className="text-meta text-fg-2">Chờ kỹ thuật viên xác nhận khi nhận tiền</p>
                           )}
                         </Td>
@@ -214,17 +209,7 @@ function PaymentsTab({ viewer }: { viewer: Viewer }) {
                         </Td>
                         <Td>
                           <div className="flex flex-wrap gap-2 xl:justify-end">
-                            {receipt && (
-                              <ButtonLink
-                                size="sm"
-                                icon="visibility"
-                                variant="soft"
-                                to={receiptDetailPath(viewer, receipt.cashReceiptId)}
-                              >
-                                Xem phiếu thu
-                              </ButtonLink>
-                            )}
-                            {legacyConfirm && !receipt && (
+                            {legacyConfirm && (
                               <Button size="sm" icon="task_alt" variant="soft" onClick={() => setConfirming(row)}>
                                 Xác nhận đã thu
                               </Button>

@@ -6,8 +6,6 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { Notice } from '@/components/common/ui/lists'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
-import { InstallmentCashReceipt } from '@/features/cash-receipts/InstallmentCashReceipt'
-import { acceptedReceipt, cashReceiptUnderReview } from '@/features/cash-receipts/cashReceiptRules'
 import { paymentStatusMeta } from '@/features/contracts/contractDisplay'
 import { formatCountdown, secondsLeft } from '@/features/contracts/customerContractRules'
 import {
@@ -39,9 +37,8 @@ import type { InstallmentPaymentView } from '@/types/res/paymentPlanRes'
 // Thanh toán một khoản của hợp đồng 30/70. Kỹ thuật viên (tại công trình) và khách (trong ứng dụng) mở QR PayOS hoặc ghi trả
 // tiền mặt; nhân viên khác chỉ đọc. "Đã trả" chỉ hiện khi backend trả PAID; trang PayOS chuyển về hay khách nói đã quét đều không
 // đủ. Mở / huỷ bị giới hạn số lần nên chỉ gọi khi bấm. Business V4 (backend 0b95388): tiền mặt do kỹ thuật viên được giao xác nhận
-// trên ứng dụng di động khi nhận tiền, không còn phiếu thu hay nhân viên xác nhận; web không xác nhận tiền mặt. Phiếu thu gửi trước
-// V4 chỉ còn đọc (InstallmentCashReceipt); phiếu còn mở thì không bỏ chọn tiền mặt được (409 PAYMENT_CASH_RECEIPT_UNDER_REVIEW).
-// Khách không thấy phiếu thu
+// trên ứng dụng di động khi nhận tiền, không còn phiếu thu hay nhân viên xác nhận; web không xác nhận tiền mặt (backend a82c8bb đã
+// xoá hẳn phiếu thu). Bỏ chọn tiền mặt mà lần chọn vừa đổi ở nơi khác thì backend trả 409 PAYMENT_CASH_SELECTED: báo và tải lại
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now())
@@ -236,8 +233,6 @@ export function InstallmentPaymentBlock({
 
   const state = installmentPaymentStateMeta(view.paymentState)
   const name = installmentName(view)
-  const underReview = cashReceiptUnderReview(view)
-  const accepted = acceptedReceipt(view)
 
   return (
     <div className="space-y-3">
@@ -255,15 +250,13 @@ export function InstallmentPaymentBlock({
 
       {isVerifiedInstallmentPaid(view) ? (
         <Notice tone="ok" title={`Đã nhận ${formatVnd(view.amount)}`}>
-          {accepted
-            ? `Đã xác nhận phiếu thu ${accepted.receiptNumber}`
-            : view.current?.method === 'CASH'
-              ? view.current.confirmedByUserId && !view.current.evidenceFileId
-                ? `Kỹ thuật viên đã xác nhận nhận tiền mặt${
-                    view.current.providerReference ? ` (số tham chiếu ${view.current.providerReference})` : ''
-                  }`
-                : 'Đã xác nhận tiền mặt'
-              : 'PayOS đã xác nhận'}
+          {view.current?.method === 'CASH'
+            ? view.current.confirmedByUserId && !view.current.evidenceFileId
+              ? `Kỹ thuật viên đã xác nhận nhận tiền mặt${
+                  view.current.providerReference ? ` (số tham chiếu ${view.current.providerReference})` : ''
+                }`
+              : 'Đã xác nhận tiền mặt'
+            : 'PayOS đã xác nhận'}
           {view.paidAt ? ` lúc ${formatMoment(view.paidAt)}` : ''}
           {view.paidLate ? '. Trả sau hạn.' : '.'}
         </Notice>
@@ -282,7 +275,6 @@ export function InstallmentPaymentBlock({
                 : 'Chờ kỹ thuật viên phụ trách xác nhận đã nhận tiền mặt.'}
             </p>
           )}
-          <InstallmentCashReceipt actor={actor} view={view} />
         </div>
       ) : view.paymentState === 'NOT_PAYABLE' ? (
         <p className="text-body text-fg-2">
@@ -311,7 +303,7 @@ export function InstallmentPaymentBlock({
             </Button>
           </>
         )}
-        {writer && canCancelInstallment(view) && !underReview && (
+        {writer && canCancelInstallment(view) && (
           <Button icon="cancel" variant="danger" disabled={busy} onClick={() => void stop()}>
             {cancel.isPending
               ? 'Đang huỷ…'
@@ -321,7 +313,7 @@ export function InstallmentPaymentBlock({
           </Button>
         )}
       </div>
-      {writer && canCancelInstallment(view) && !underReview && (
+      {writer && canCancelInstallment(view) && (
         <p className="text-meta text-fg-2">Muốn đổi cách trả thì huỷ lần đang mở trước.</p>
       )}
 

@@ -436,7 +436,6 @@ type OnSiteQuote = {
   quotationStatus: string
   nothingToPay: boolean
   current: { status: string; method: string } | null
-  currentCashReceipt?: { status: string } | null
 }
 
 const LIVE_ATTEMPT = ['PENDING', 'PROCESSING']
@@ -445,7 +444,7 @@ const MONEY_RECEIVED = ['PAID', 'REVIEW_REQUIRED']
 
 /**
  * Bước của một báo giá tại công trình: `decide` chờ khách đồng ý / không; `pay` đã đồng ý, chưa mở thanh toán; `online` mã QR đang
- * chờ; `cash` khách trả tiền mặt, kỹ thuật viên gửi phiếu thu cho quản lý duyệt; `authorized` đã trả hoặc không phải trả, làm được;
+ * chờ; `cash` khách trả tiền mặt, kỹ thuật viên phụ trách xác nhận đã nhận tiền trên ứng dụng di động (Business V4); `authorized` đã trả hoặc không phải trả, làm được;
  * `unapplied` tiền đã nhận nhưng không áp vào báo giá (vd. thu sau hạn): không mở thanh toán lại, quản lý xử lý; `closed` báo giá
  * đã đóng
  */
@@ -461,13 +460,13 @@ export function serviceQuoteStage(q: OnSiteQuote | null | undefined) {
 }
 
 /**
- * QR 5 giây một lần; phiếu thu đang chờ duyệt 15 giây một lần để thấy ngay khi quản lý duyệt; tiền mặt chưa gửi phiếu 1 phút một
- * lần; không có gì đang mở thì thôi hỏi (backend cho 30 lần xem / phút)
+ * QR 5 giây một lần; tiền mặt chờ kỹ thuật viên xác nhận 1 phút một lần (không còn phiếu thu chờ duyệt, backend a82c8bb); không có gì
+ * đang mở thì thôi hỏi (backend cho 30 lần xem / phút)
  */
 export function serviceQuotationPollMs(q: OnSiteQuote | null | undefined): number | false {
   const stage = serviceQuoteStage(q)
   if (stage === 'online') return 5_000
-  if (stage === 'cash') return q?.currentCashReceipt?.status === 'SUBMITTED' ? 15_000 : 60_000
+  if (stage === 'cash') return 60_000
   return false
 }
 

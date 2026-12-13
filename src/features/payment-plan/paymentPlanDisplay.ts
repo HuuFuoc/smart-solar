@@ -1,5 +1,4 @@
 import {
-  COLLECTION_STATUSES,
   INSTALLMENT_KINDS,
   INSTALLMENT_PAYMENT_STATES,
   INSTALLMENT_STATUSES,
@@ -29,7 +28,6 @@ export function stageMeta(stage: string | null | undefined, viewer: 'staff' | 'c
 export const installmentStatusMeta = (status: string | null | undefined) => meta(INSTALLMENT_STATUSES, status)
 export const installmentPaymentStateMeta = (state: string | null | undefined) => meta(INSTALLMENT_PAYMENT_STATES, state)
 export const signatureSetMeta = (status: string | null | undefined) => meta(SIGNATURE_SET_STATUSES, status)
-export const collectionStatusMeta = (status: string | null | undefined) => meta(COLLECTION_STATUSES, status)
 
 export const installmentName = (i: Pick<InstallmentView, 'kind' | 'sequence'>) =>
   INSTALLMENT_KINDS[i.kind] ?? `Khoản ${i.sequence}`
@@ -195,10 +193,8 @@ export function planNextStep(plan: ContractPaymentPlanView, viewer: PlanViewer):
         : {
             tone: viewer === 'sales' ? 'danger' : 'warn',
             title: 'Khoản 70% đã quá hạn',
-            body:
-              viewer === 'observer' || viewer === 'technician'
-                ? 'Bộ phận kinh doanh theo dõi thu hồi công nợ. Hạn trong hợp đồng không đổi.'
-                : 'Theo dõi ở mục Thu hồi công nợ. Hạn trong hợp đồng không đổi.',
+            // Backend a82c8bb: hệ thống báo khách một lần khi quá hạn; việc nhắc tiếp làm ngoài ứng dụng
+            body: 'Khách vẫn trả được; khoản trả muộn được ghi lại. Hạn trong hợp đồng không đổi.',
           }
     case 'FULLY_PAID':
       return { tone: 'neutral', title: 'Đã trả đủ 100%' }
@@ -211,7 +207,4 @@ export function planNextStep(plan: ContractPaymentPlanView, viewer: PlanViewer):
 
 /** Lỗi 409 vì dữ liệu vừa đổi ở nơi khác: tải lại rồi người dùng tự làm lại */
 export const isStaleError = (error: unknown) =>
-  isApiError(error) &&
-  (error.code === 'CONTRACT_STALE_REVISION' ||
-    error.code === 'INSTALLATION_STALE_REVISION' ||
-    error.code === 'COLLECTION_INVALID_TRANSITION')
+  isApiError(error) && (error.code === 'CONTRACT_STALE_REVISION' || error.code === 'INSTALLATION_STALE_REVISION')

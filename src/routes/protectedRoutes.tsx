@@ -45,14 +45,8 @@ const OpsAfterSalesPage = page(() => import('@/pages/ops/after-sales-page'), 'Op
 const OpsAfterSalesRequestPage = page(() => import('@/pages/ops/after-sales-request-page'), 'OpsAfterSalesRequestPage')
 const OpsContractPage = page(() => import('@/pages/contract-page'), 'OpsContractPage')
 const OpsContractsPage = page(() => import('@/pages/contracts-page'), 'OpsContractsPage')
-const OpsCollectionsPage = page(() => import('@/pages/collections-page'), 'OpsCollectionsPage')
-const OpsCollectionPage = page(() => import('@/pages/collection-page'), 'OpsCollectionPage')
 const TechContractsPage = page(() => import('@/pages/contracts-page'), 'TechContractsPage')
 const TechContractPage = page(() => import('@/pages/contract-page'), 'TechContractPage')
-const ManageCollectionsPage = page(() => import('@/pages/collections-page'), 'ManageCollectionsPage')
-const ManageCollectionPage = page(() => import('@/pages/collection-page'), 'ManageCollectionPage')
-const AdminCollectionsPage = page(() => import('@/pages/collections-page'), 'AdminCollectionsPage')
-const AdminCollectionPage = page(() => import('@/pages/collection-page'), 'AdminCollectionPage')
 const OpsCatalogPage = page(() => import('@/pages/catalog-page'), 'OpsCatalogPage')
 const OpsCatalogProductPage = page(() => import('@/pages/catalog-product-page'), 'OpsCatalogProductPage')
 
@@ -90,12 +84,6 @@ const ManageContractsPage = page(() => import('@/pages/contracts-page'), 'Manage
 const OpsPaymentsPage = page(() => import('@/pages/payments-page'), 'OpsPaymentsPage')
 const ManagePaymentsPage = page(() => import('@/pages/payments-page'), 'ManagePaymentsPage')
 const AdminPaymentsPage = page(() => import('@/pages/payments-page'), 'AdminPaymentsPage')
-const OpsCashReceiptsPage = page(() => import('@/pages/cash-receipts-page'), 'OpsCashReceiptsPage')
-const ManageCashReceiptsPage = page(() => import('@/pages/cash-receipts-page'), 'ManageCashReceiptsPage')
-const AdminCashReceiptsPage = page(() => import('@/pages/cash-receipts-page'), 'AdminCashReceiptsPage')
-const OpsCashReceiptPage = page(() => import('@/pages/cash-receipt-page'), 'OpsCashReceiptPage')
-const ManageCashReceiptPage = page(() => import('@/pages/cash-receipt-page'), 'ManageCashReceiptPage')
-const AdminCashReceiptPage = page(() => import('@/pages/cash-receipt-page'), 'AdminCashReceiptPage')
 const ManageInstallationSchedulesPage = page(
   () => import('@/pages/installation-schedules-page'),
   'ManageInstallationSchedulesPage',
@@ -259,10 +247,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: ops.contract, lazy: OpsContractPage },
       { path: ops.contractSigning, lazy: OpsContractSigningPage },
       { path: ops.payments, lazy: OpsPaymentsPage },
-      { path: ops.cashReceipts, lazy: OpsCashReceiptsPage },
-      { path: ops.cashReceipt, lazy: OpsCashReceiptPage },
-      { path: ops.collections, lazy: OpsCollectionsPage },
-      { path: ops.collection, lazy: OpsCollectionPage },
       { path: ops.afterSales, lazy: OpsAfterSalesPage },
       { path: ops.afterSalesRequest, lazy: OpsAfterSalesRequestPage },
       { path: ops.products, lazy: OpsCatalogPage },
@@ -312,10 +296,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: manage.contractReview, lazy: ManageContractReviewPage },
       { path: manage.installationSchedules, lazy: ManageInstallationSchedulesPage },
       { path: manage.payments, lazy: ManagePaymentsPage },
-      { path: manage.cashReceipts, lazy: ManageCashReceiptsPage },
-      { path: manage.cashReceipt, lazy: ManageCashReceiptPage },
-      { path: manage.collections, lazy: ManageCollectionsPage },
-      { path: manage.collection, lazy: ManageCollectionPage },
       { path: manage.afterSales, lazy: ManageAfterSalesPage },
       { path: manage.afterSalesRequest, lazy: ManageAfterSalesRequestPage },
       { path: manage.bundledPackages, lazy: ManageBundledPackagesPage },
@@ -353,10 +333,6 @@ export const protectedRoutes: RouteObject[] = [
       { path: admin.contractSigning, lazy: AdminContractSigningPage },
       { path: admin.installationSchedules, lazy: AdminInstallationSchedulesPage },
       { path: admin.payments, lazy: AdminPaymentsPage },
-      { path: admin.cashReceipts, lazy: AdminCashReceiptsPage },
-      { path: admin.cashReceipt, lazy: AdminCashReceiptPage },
-      { path: admin.collections, lazy: AdminCollectionsPage },
-      { path: admin.collection, lazy: AdminCollectionPage },
       { path: admin.packages, lazy: AdminPackagesPage },
       { path: admin.bundledPackages, lazy: AdminBundledPackagesPage },
       { path: admin.subscriptions, lazy: AdminSubscriptionsPage },

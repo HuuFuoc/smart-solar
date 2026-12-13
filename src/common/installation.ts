@@ -119,7 +119,7 @@ export const START_CONDITION_BLOCKERS: Record<string, { title: string; owner: st
   },
 }
 
-// Các khoá dưới đây chỉ quản lý / quản trị thấy (checklist, lịch sử phân công, nhật ký là dữ liệu nội bộ)
+// Các khoá dưới đây chỉ quản lý / quản trị thấy (lịch sử phân công, nhật ký là dữ liệu nội bộ)
 
 /** Trạng thái một lần phân công kỹ thuật viên (assignments[].status) */
 export const ASSIGNMENT_STATUSES: Record<string, { label: string; tone: Tone }> = {
@@ -129,42 +129,6 @@ export const ASSIGNMENT_STATUSES: Record<string, { label: string; tone: Tone }> 
   REPLACED: { label: 'Đã đổi người hoặc đổi lịch', tone: 'neutral' },
   COMPLETED: { label: 'Đã hoàn thành', tone: 'neutral' },
   CANCELLED: { label: 'Đã huỷ', tone: 'neutral' },
-}
-
-// Tình trạng một mục checklist cũ (chỉ còn để xem ở dự án trước 12/12/2026): không còn chặn bắt đầu thi công hay nghiệm thu
-// (backend 59ee16b). SATISFIED là xác nhận của quản lý / quản trị lúc đó
-export const CHECKLIST_STATUSES = {
-  pending: 'PENDING',
-  satisfied: 'SATISFIED',
-  notApplicable: 'NOT_APPLICABLE',
-} as const
-
-export const CHECKLIST_STATUS_LABELS: Record<string, string> = {
-  PENDING: 'Chưa xong',
-  SATISFIED: 'Đã đạt',
-  NOT_APPLICABLE: 'Không áp dụng',
-}
-
-/**
- * Mục checklist mặc định của mỗi dự án (code); backend chỉ có tên tiếng Anh. `todo` hiện khi mục còn Chưa xong,
- * `done` khi đã Đạt
- */
-export const CHECKLIST_ITEMS: Record<string, { title: string; todo: string; done: string }> = {
-  FIRE_SAFETY_APPROVAL: {
-    title: 'Kiểm tra an toàn PCCC',
-    todo: 'Kiểm tra an toàn cháy nổ. Bổ sung hồ sơ thẩm định nếu công trình thuộc diện bắt buộc.',
-    done: 'Đã kiểm tra an toàn cháy nổ. Bổ sung hồ sơ thẩm định nếu công trình thuộc diện bắt buộc.',
-  },
-  GRID_CONNECTION_APPROVAL: {
-    title: 'Xác minh thủ tục thông báo và đấu nối điện',
-    todo: 'Hoàn thành thủ tục pháp lý và đáp ứng yêu cầu đấu nối tương ứng với loại hệ thống.',
-    done: 'Đã hoàn thành thủ tục pháp lý và đáp ứng yêu cầu đấu nối tương ứng với loại hệ thống.',
-  },
-  STRUCTURAL_ASSESSMENT: {
-    title: 'Đánh giá an toàn kết cấu mái',
-    todo: 'Xác minh khả năng chịu tải và điều kiện lắp đặt hệ thống.',
-    done: 'Đã xác minh khả năng chịu tải và điều kiện lắp đặt hệ thống.',
-  },
 }
 
 /** Loại sự kiện trong nhật ký dự án (events[].eventType) */
@@ -191,7 +155,9 @@ export const INSTALLATION_EVENT_TYPES: Record<string, string> = {
   CUSTOMER_ACCEPTED: 'Khách nghiệm thu',
   REWORK_REQUESTED: 'Khách yêu cầu làm lại',
   RETURNED_TO_REWORK: 'Quản lý trả về làm lại',
-  CHECKLIST_UPDATED: 'Cập nhật checklist',
+  // Chỉ còn ở nhật ký dự án cũ: checklist giấy tờ đã bỏ, backend a82c8bb lưu các mục đã quyết thành sự kiện
+  CHECKLIST_UPDATED: 'Cập nhật checklist (cách cũ)',
+  CHECKLIST_ITEM_ARCHIVED: 'Lưu trữ mục checklist cũ',
   PROJECT_CANCELLED: 'Huỷ dự án',
   EQUIPMENT_SUBSTITUTION_APPROVED: 'Duyệt thiết bị khác hợp đồng',
   EQUIPMENT_SUBSTITUTION_CUSTOMER_APPROVED: 'Khách đồng ý thiết bị khác hợp đồng (cách cũ)',

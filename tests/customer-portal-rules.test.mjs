@@ -1,4 +1,4 @@
-// Luật cổng khách hàng: ký và thanh toán hợp đồng, lượt bảo trì, đổi giờ, xin xét lại, báo lỗi từ bảo trì, điểm quay về PayOS.
+// Luật cổng khách hàng: ký và thanh toán hợp đồng, giờ hẹn bảo trì, đổi giờ, xin xét lại, báo lỗi từ bảo trì, điểm quay về PayOS.
 // Bám ContractHandlers, PaymentService, ServiceCustomerHandlers của backend `main` (7c79fa8). Chạy: npm test
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, test } from 'node:test'
@@ -9,11 +9,8 @@ import {
   canReportFaultFromMaintenance,
   canRequestReconsideration,
   canReschedule,
-  entitlementDeadline,
-  entitlementOf,
   faultDescriptionError,
   incidentTimeError,
-  isBookable,
   maintenanceFinding,
   preferredStartProblem,
   reconsiderationNoteError,
@@ -268,41 +265,12 @@ describe('Điểm quay về PayOS', () => {
 
 const NOW = Date.parse('2026-11-03T03:00:00Z') // 10:00 giờ Việt Nam
 
-function subscription(extra = {}) {
-  return {
-    subscriptionId: 'sub-1',
-    contractId: 'c-1',
-    projectId: 'p-1',
-    kind: 'MAINTENANCE',
-    status: 'ACTIVE',
-    packageName: 'Bảo trì 2 lần',
-    endsAt: '2027-06-01T00:00:00+07:00',
-    entitlements: [entitlement()],
-    ...extra,
-  }
-}
-
-function entitlement(extra = {}) {
-  return {
-    entitlementId: 'ent-1',
-    planMonth: 6,
-    periodStartsAt: '2026-10-01T00:00:00+07:00',
-    periodEndsAt: '2026-11-01T00:00:00+07:00',
-    status: 'AVAILABLE',
-    currentRequestId: null,
-    extendedUntil: null,
-    consumedAt: null,
-    ...extra,
-  }
-}
-
 function request(extra = {}) {
   return {
     requestId: 'r-1',
     kind: 'MAINTENANCE',
     status: 'SUBMITTED',
     cancellationRequestedAt: null,
-    maintenanceEntitlementId: 'ent-1',
     visits: [],
     claim: null,
     ...extra,
@@ -328,29 +296,14 @@ const limits = (extra = {}) => ({
   ...extra,
 })
 
-describe('Đặt lượt bảo trì của gói', () => {
-  test('lượt còn đặt được của gói đang hiệu lực', () => {
-    assert.equal(isBookable(entitlement(), subscription()), true)
-    assert.equal(isBookable(entitlement({ status: 'NOT_COMPLETED' }), subscription()), true)
-  })
-
-  test('chuyển không hợp lệ: lượt đã đặt / đã dùng / hết hạn, gói chưa hiệu lực thì không đặt', () => {
-    for (const status of ['BOOKED', 'CONSUMED', 'EXPIRED', 'EXPIRED_UNFULFILLED'])
-      assert.equal(isBookable(entitlement({ status }), subscription()), false, status)
-    for (const status of ['PAID', 'EXPIRED', 'CANCELLED'])
-      assert.equal(isBookable(entitlement(), subscription({ status })), false, status)
-    assert.equal(isBookable(entitlement(), subscription({ projectId: null })), false)
-  })
-
+// Backend a82c8bb: bảo trì định kỳ đã ngừng, không còn lượt của gói để đặt (POST …/maintenance/{entitlementId}/book trả 404).
+// Luật chọn giờ hẹn dưới vẫn dùng cho đổi giờ bảo trì một lần
+describe('Chọn giờ hẹn bảo trì', () => {
   test('lịch mở từ ngày thứ 8 theo giờ Việt Nam, không trước kỳ, tới trước hạn của lượt', () => {
     assert.deepEqual(bookingDays(limits()), { minDay: '2026-11-11', maxDay: '2027-05-31' })
     assert.equal(bookingDays(limits({ periodStartsAt: '2026-12-01T00:00:00+07:00' })).minDay, '2026-12-01')
     // Đầu kỳ không đúng 0 giờ thì từ ngày sau, để giờ nào trong ngày cũng không trước kỳ
     assert.equal(bookingDays(limits({ periodStartsAt: '2026-12-01T09:30:00+07:00' })).minDay, '2026-12-02')
-    assert.equal(
-      entitlementDeadline(entitlement({ extendedUntil: '2027-07-01T00:00:00+07:00' }), subscription()),
-      '2027-07-01T00:00:00+07:00',
-    )
   })
 
   test('giờ hẹn phải cách bây giờ đủ 7 × 24 giờ, trong kỳ và trước hạn (như backend)', () => {
@@ -362,12 +315,6 @@ describe('Đặt lượt bảo trì của gói', () => {
     )
     assert.match(preferredStartProblem('2027-06-01T00:00:00+07:00', limits()), /hạn của lượt/)
     assert.match(preferredStartProblem('không phải giờ', limits()), /Chọn ngày/)
-  })
-
-  test('tìm lượt của gói gắn với yêu cầu bảo trì', () => {
-    const found = entitlementOf(request(), [subscription({ subscriptionId: 'x', entitlements: [] }), subscription()])
-    assert.equal(found.subscription.subscriptionId, 'sub-1')
-    assert.equal(entitlementOf(request({ maintenanceEntitlementId: null }), [subscription()]), null)
   })
 })
 

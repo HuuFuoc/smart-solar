@@ -1,6 +1,5 @@
-import { ENTITLEMENT_STATUSES } from '@/common/afterSales'
 import { Badge } from '@/components/common/ui/badge'
-import { Button, ButtonLink } from '@/components/common/ui/button'
+import { Button } from '@/components/common/ui/button'
 import {
   bySubscriptionRank,
   cancelMode,
@@ -10,15 +9,13 @@ import {
   subscriptionStatusMeta,
   visitMonthsLabel,
   isMaintenance,
+  isWarrantyExtensionKind,
 } from '@/features/after-sales/afterSalesDisplay'
-import { entitlementDeadline, isBookable } from '@/features/after-sales/customerServiceRules'
 import { mayRenew } from '@/features/after-sales/panelCoverageRules'
 import { coveredPanelLabel, formatUnitPrice } from '@/features/after-sales/servicePackageDisplay'
-import { formatDateOnly } from '@/features/installations/installationDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatMoment, vnDate } from '@/features/scheduling/schedulingDisplay'
-import { ROUTES, withId } from '@/routes/paths'
-import type { EntitlementView, SubscriptionView } from '@/types/res/customerAfterSalesRes'
+import { formatMoment } from '@/features/scheduling/schedulingDisplay'
+import type { SubscriptionView } from '@/types/res/customerAfterSalesRes'
 import { formatMoney } from '@/utils/format'
 
 const vnd = (amount: number | null) => <span className="tnum">{formatMoney(amount, 'VND')}</span>
@@ -30,16 +27,21 @@ function termText(s: SubscriptionView) {
   switch (s.status) {
     // Danh sách gói không cho biết cách trả; đơn tiền mặt không hết hạn khi còn chờ Smart Solar xác nhận đã thu
     case 'AWAITING_PAYMENT':
-      return `Trả qua PayOS trước ${formatMoment(s.checkoutExpiresAt)}. Đã chọn tiền mặt thì chờ Smart Solar xác nhận đã thu.`
+      return `Trả qua PayOS trước ${formatMoment(s.checkoutExpiresAt)}. Đã chọn tiền mặt thì chờ kỹ thuật viên xác nhận đã nhận tiền.`
     case 'CHECKOUT_EXPIRED':
       return 'Link thanh toán đã hết hạn. Mua lại nếu bạn vẫn cần gói.'
     case 'PAID':
+      // Gia hạn bảo hành (backend a82c8bb): bắt đầu khi bảo hành của hãng hết, hoặc nối kỳ được gia hạn; tới lúc đó vẫn là PAID
+      if (isWarrantyExtensionKind(s.kind))
+        return s.startsAt
+          ? `Đã thanh toán, chưa hiệu lực. Kỳ ${range(s)}.`
+          : 'Đã thanh toán, chưa hiệu lực. Kỳ bắt đầu khi bảo hành của hãng cho tấm này hết.'
       return s.startsAt
         ? `Kỳ ${range(s)}, nối tiếp kỳ đang hiệu lực.`
         : 'Kỳ của gói bắt đầu khi công trình được bàn giao.'
     case 'ACTIVE':
       // Thời gian chờ trước khi được bảo vệ chỉ có ở gói thiên tai
-      return isMaintenance(s.kind)
+      return isMaintenance(s.kind) || isWarrantyExtensionKind(s.kind)
         ? `Kỳ ${range(s)}.`
         : `Kỳ ${range(s)}. Bảo vệ từ ${formatMoment(s.coverageStartsAt)}.`
     case 'CANCELLATION_REQUESTED':
@@ -51,21 +53,15 @@ function termText(s: SubscriptionView) {
   }
 }
 
-/** Quyền lợi đã chụp lúc mua */
+/** Quyền lợi đã chụp lúc mua. Bảo trì định kỳ đã ngừng (backend a82c8bb): gói cũ chỉ còn ghi lịch theo hợp đồng lúc mua, không đặt lượt */
 function benefitText(s: SubscriptionView) {
-  if (isMaintenance(s.kind)) {
-    const visits = `${s.visitMonths.length} lượt bảo trì, vào ${visitMonthsLabel(s.visitMonths)} tính từ khi gói bắt đầu`
-    return s.status === 'ACTIVE' && s.remainingVisits != null
-      ? `${visits}. Còn ${s.remainingVisits} lượt.`
-      : `${visits}.`
-  }
+  if (isMaintenance(s.kind))
+    return `Gói bảo trì định kỳ cũ (đã ngừng): ${s.visitMonths.length} lượt, vào ${visitMonthsLabel(s.visitMonths)} tính từ khi gói bắt đầu.`
   const parts = [`Hỗ trợ ${formatPercent(s.coveragePercent)} chi phí sửa chữa được duyệt`]
   if (s.perIncidentLimit != null) parts.push(`tối đa ${formatMoney(s.perIncidentLimit, 'VND')} mỗi sự cố`)
   if (s.termLimit != null) parts.push(`${formatMoney(s.termLimit, 'VND')} mỗi kỳ`)
   return `${parts.join(', ')}. ${disasterTypesLabel(s.coveredDisasterTypes)}.`
 }
-
-const day = (iso: string | null) => (iso ? formatDateOnly(vnDate(iso)) : '—')
 
 /** Gói đến từ đâu: đi kèm hợp đồng lắp đặt (trả trong 30/70), gia hạn kỳ trước, hay mua riêng */
 function originText(s: SubscriptionView) {
@@ -102,61 +98,11 @@ function CoveredPanels({ subscription: s }: { subscription: SubscriptionView }) 
   )
 }
 
-/** Các lượt bảo trì của gói: kỳ của lượt, trạng thái, đặt lịch lượt còn đặt được, mở yêu cầu của lượt đã đặt */
-function EntitlementList({
-  subscription: s,
-  onBook,
-}: {
-  subscription: SubscriptionView
-  onBook: (entitlement: EntitlementView, subscription: SubscriptionView) => void
-}) {
-  const visits = [...s.entitlements].sort((a, b) => a.planMonth - b.planMonth)
-  return (
-    <ul className="mt-3 divide-y divide-line border-t border-line">
-      {visits.map((e, i) => {
-        const status = ENTITLEMENT_STATUSES[e.status] ?? { label: e.status, tone: 'neutral' as const }
-        return (
-          <li key={e.entitlementId} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
-                <span className="font-medium text-fg">Lượt {i + 1}</span>
-                <Badge tone={status.tone}>{status.label}</Badge>
-              </p>
-              <p className="tnum text-meta text-fg-2">
-                Kỳ từ {day(e.periodStartsAt)}, đặt được đến trước {day(entitlementDeadline(e, s))}
-                {e.consumedAt ? `, bảo trì xong ${day(e.consumedAt)}` : ''}
-              </p>
-            </div>
-            {isBookable(e, s) ? (
-              <Button icon="event" size="sm" variant="soft" onClick={() => onBook(e, s)}>
-                Đặt lịch
-              </Button>
-            ) : (
-              e.status === 'BOOKED' &&
-              e.currentRequestId && (
-                <ButtonLink
-                  to={withId(ROUTES.customer.afterSalesRequest, e.currentRequestId)}
-                  icon="visibility"
-                  size="sm"
-                  variant="info"
-                >
-                  Xem lịch hẹn
-                </ButtonLink>
-              )
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 export function SubscriptionList({
   items,
   contractNumbers,
   onPay,
   onCancel,
-  onBook,
   onRenew,
 }: {
   items: SubscriptionView[]
@@ -164,8 +110,6 @@ export function SubscriptionList({
   contractNumbers: Map<string, string>
   onPay: (attemptId: string) => void
   onCancel: (subscription: SubscriptionView) => void
-  /** Đặt lịch một lượt bảo trì của gói đang hiệu lực */
-  onBook: (entitlement: EntitlementView, subscription: SubscriptionView) => void
   /** Gia hạn một kỳ gói theo tấm pin (hộp gia hạn hỏi backend kỳ đó gia hạn được không) */
   onRenew?: (subscription: SubscriptionView) => void
 }) {
@@ -224,7 +168,6 @@ export function SubscriptionList({
                 )}
               </div>
             </div>
-            {isMaintenance(s.kind) && s.entitlements.length > 0 && <EntitlementList subscription={s} onBook={onBook} />}
           </li>
         )
       })}

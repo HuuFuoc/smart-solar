@@ -92,8 +92,6 @@ function TaskRow({ task, tab, onFollowUp }: { task: SalesTaskView; tab: Tab; onF
             <Link className="ui-link" to={withId(ROUTES.ops.afterSalesRequest, task.requestId)}>
               {shortCode(task.requestId)}
             </Link>
-          ) : task.entitlementId ? (
-            'Lượt bảo trì của gói'
           ) : (
             '—'
           )}

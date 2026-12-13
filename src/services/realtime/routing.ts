@@ -30,7 +30,8 @@ export const FAMILIES = [
 
 export type Family = (typeof FAMILIES)[number]
 
-const SUBSCRIPTION_TYPES = /^(MAINTENANCE_DUE|PACKAGE_)/
+// MAINTENANCE_DUE đã bỏ cùng bảo trì định kỳ (backend a82c8bb); PACKAGE_EXPIRING và các thông báo gói khác vẫn còn
+const SUBSCRIPTION_TYPES = /^PACKAGE_/
 // Nghiệm thu xong thì tới hạn trả 70%: hợp đồng và khoản trả cũng đổi
 const INSTALLATION_PAYMENT_TYPES = new Set(['INSTALLATION_ACCEPTANCE_REQUESTED', 'INSTALLATION_COMPLETED'])
 

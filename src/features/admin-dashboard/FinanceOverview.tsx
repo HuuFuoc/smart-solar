@@ -1,4 +1,4 @@
-import { COLLECTION_STATUSES, PAYMENT_PLAN_STAGES } from '@/common/paymentPlan'
+import { PAYMENT_PLAN_STAGES } from '@/common/paymentPlan'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
@@ -91,22 +91,18 @@ export function FinanceOverview({ view: v }: { view: FinanceOverviewView }) {
               { label: 'Chờ khách nghiệm thu', bucket: v.awaitingAcceptance },
               { label: 'Đã nghiệm thu, chưa trả 70%', bucket: v.acceptedUnpaid },
               { label: 'Đã trả đủ 100%', bucket: v.fullyPaid },
-              { label: 'Đang thương lượng công nợ', bucket: v.negotiations },
-              { label: 'Đã chuyển quản lý / pháp lý', bucket: v.escalations },
+              {
+                label: 'Khoản thanh toán quá hạn',
+                hint: `Tổng tiền quá hạn ở cột số tiền; ${v.overdueCustomersNotified.toLocaleString('vi-VN')} khoản khách hàng quá hạn đã được thông báo`,
+                bucket: v.overdueInstallments,
+              },
             ]}
           />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Breakdown
-              title="Hợp đồng theo chặng"
-              buckets={v.contractsByStage}
-              labels={(k) => PAYMENT_PLAN_STAGES[k]?.staff ?? k}
-            />
-            <Breakdown
-              title="Hồ sơ công nợ đang mở"
-              buckets={v.openCollectionCasesByStatus}
-              labels={(k) => COLLECTION_STATUSES[k]?.label ?? k}
-            />
-          </div>
+          <Breakdown
+            title="Hợp đồng theo chặng"
+            buckets={v.contractsByStage}
+            labels={(k) => PAYMENT_PLAN_STAGES[k]?.staff ?? k}
+          />
         </PanelBody>
       </Panel>
 

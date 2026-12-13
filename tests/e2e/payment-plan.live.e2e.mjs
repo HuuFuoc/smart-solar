@@ -1,9 +1,9 @@
 // E2E gói thanh toán 30/70 với BACKEND THẬT (Vite dev, proxy /api tới API_PROXY_TARGET). CHỈ ĐỌC: không mở thanh toán, không
-// xác nhận tiền mặt, không tải trang ký, không nghiệm thu. Kiểm danh sách hợp đồng phân trang (lọc gửi lên server), hồ sơ công nợ,
+// xác nhận tiền mặt, không tải trang ký, không nghiệm thu. Kiểm danh sách hợp đồng phân trang (lọc gửi lên server), không còn hồ sơ công nợ,
 // báo cáo tài chính của quản trị, danh sách hợp đồng của khách, và không có lệnh ghi nào bị gửi. Bỏ qua khi chưa khai tài khoản:
 //   E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... E2E_CUSTOMER_EMAIL=... E2E_CUSTOMER_PASSWORD=... \
 //   node --test tests/e2e/payment-plan.live.e2e.mjs
-// Backend phải chạy bản có gói 30/70 (main 7d27054); bản cũ trả 404 cho /contracts và /collections
+// Backend phải chạy bản a82c8bb trở lên (đã bỏ /collections)
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import { chromium } from 'playwright'
@@ -88,18 +88,19 @@ describe('gói 30/70 với backend thật', { skip: skipAdmin && skipCustomer },
         )
         assert.match(s.page.url(), /goi=DEPOSIT_30_BALANCE_70/)
 
-        await s.page.goto(`${baseUrl}/admin/collections`)
-        await s.until(() => s.responses.some((r) => r.path === '/collections'), 'GET /collections')
-        const cases = s.responses.find((r) => r.path === '/collections')
-        assert.equal(cases.status, 200)
-        assert.equal(cases.query.openOnly, 'true')
-
         await s.page.goto(`${baseUrl}/admin/reports?muc=tai-chinh`)
         await s.until(() => s.responses.some((r) => r.path === '/admin/finance/overview'), 'GET finance')
         const finance = s.responses.find((r) => r.path === '/admin/finance/overview')
         assert.equal(finance.status, 200)
         assert.match(finance.query.from, /^\d{4}-\d{2}-01$/)
         await s.page.getByRole('heading', { name: 'Trong kỳ' }).waitFor()
+        // Backend a82c8bb: thu hồi công nợ đã bỏ, báo cáo có số khoản quá hạn và số khách đã được thông báo
+        await s.page.getByText('Khoản thanh toán quá hạn').first().waitFor()
+        assert.equal(
+          s.responses.some((r) => r.path.startsWith('/collections')),
+          false,
+          'không gọi /collections',
+        )
 
         assert.deepEqual(s.writes(), [])
       } finally {

@@ -121,7 +121,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Lịch hẹn đã đổi trạng thái (đã phân công, đã qua giờ hoặc đã huỷ) nên không làm được thao tác này. Tải lại để xem trạng thái mới.',
   TECHNICIAN_NOT_AVAILABLE: 'Kỹ thuật viên này không nhận được lịch vào giờ đó. Tải lại danh sách và chọn người khác.',
   TECHNICIAN_NOT_FOUND: 'Không tìm thấy kỹ thuật viên.',
-  TECHNICIAN_NOT_ASSIGNED: 'Lịch này không giao cho bạn.',
   APPOINTMENT_CONCURRENCY_CONFLICT: 'Lịch hẹn vừa được thay đổi ở nơi khác. Đã tải lại, hãy thử lại.',
   SITE_LOCATION_REQUIRED: 'Địa điểm chưa có mã phường, xã nên chưa biết thuộc khu vực nào để xếp kỹ thuật viên.',
   NO_ZONE_COVERAGE: 'Phường, xã của công trình chưa thuộc khu vực phục vụ nào. Bộ phận kinh doanh sẽ liên hệ xếp lịch.',
@@ -200,7 +199,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_MATERIAL_ALREADY_RECORDED: 'Vật tư này đã có số ghi trước đó. Ghi lý do để sửa số.',
   INSTALLATION_MATERIAL_UNCHANGED: 'Số lượng không đổi so với lúc ghi.',
   INSTALLATION_MATERIAL_NOT_FOUND: 'Bản ghi vật tư này không còn (có thể đã bỏ). Đã tải lại.',
-  RAG_DOCUMENT_AUDIENCE_UNCHANGED: 'Tài liệu đã ở đúng đối tượng này.',
   // Lắp đặt: quản lý
   INSTALLATION_CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   INSTALLATION_CONTRACT_NOT_PAID:
@@ -282,9 +280,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_TECHNICIAN_UNAVAILABLE:
     'Kỹ thuật viên không nhận được buổi hẹn vào giờ này (trùng lịch, nghỉ hoặc ngoài giờ làm). Chọn người khác hoặc đổi giờ.',
   MAINTENANCE_BOOKING_TOO_SOON: 'Ngày hẹn quá gần so với thời gian phải đặt trước. Chọn ngày xa hơn.',
-  MAINTENANCE_OUTSIDE_PERIOD:
-    'Giờ hẹn nằm ngoài thời gian đặt được của lượt bảo trì này. Chọn ngày trong khoảng được ghi.',
-  MAINTENANCE_ENTITLEMENT_NOT_FOUND: 'Không tìm thấy lượt bảo trì này trong gói của bạn. Danh sách đã được tải lại.',
   SITE_HAS_ACTIVE_INSTALLATION: 'Công trình đang thi công nên chưa đổi được phường, xã của địa điểm.',
   // Khảo sát tại công trình
   ONSITE_APPOINTMENT_NOT_FOUND: 'Không tìm thấy lịch khảo sát, hoặc lịch không còn giao cho bạn.',
@@ -356,7 +351,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   // Gói dịch vụ đi kèm báo giá, gói mua riêng theo tấm pin (backend 763cb0b): câu ở nhóm "Mã chung" cuối bảng
   // Hợp đồng lắp đặt (phía nhân viên)
   CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng, hoặc bạn không phụ trách hợp đồng này.',
-  // Gói thanh toán 30/70, hợp đồng ký giấy, thu hồi công nợ
+  // Gói thanh toán 30/70, hợp đồng ký giấy
   CONTRACT_PAYMENT_PLAN_NOT_APPLICABLE:
     'Thao tác này không dùng cho hợp đồng này (hợp đồng trả 30/70 và hợp đồng trả 100% theo cách cũ có các bước khác nhau). Đã tải lại.',
   PAYMENT_CONTRACT_HAS_INSTALLMENTS:
@@ -372,9 +367,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   CONTRACT_SIGNED_PAGE_OUT_OF_RANGE: 'Số trang này nằm ngoài số trang đã khai.',
   CONTRACT_SIGNED_PAGES_INCOMPLETE: 'Còn thiếu trang nên chưa chốt được. Tải đủ các trang còn thiếu.',
   CONTRACT_SIGNATURE_ALREADY_FINALIZED: 'Các trang hợp đồng giấy đã được chốt nên không sửa được nữa.',
-  COLLECTION_CASE_NOT_FOUND: 'Không tìm thấy hồ sơ công nợ này.',
-  COLLECTION_CASE_CLOSED: 'Hồ sơ công nợ đã đóng nên không ghi thêm được.',
-  COLLECTION_INVALID_TRANSITION: 'Hồ sơ đã ở bước này rồi. Đã tải lại.',
   CONTRACT_QUOTATION_NOT_ACCEPTED: 'Chỉ lập được hợp đồng từ báo giá khách đã đồng ý.',
   CONTRACT_PAYMENT_REQUIRED:
     'Hợp đồng chỉ lập khi báo giá đã được thanh toán (tiền được xác minh thì hệ thống tự lập). Báo giá này chưa có thanh toán đã xác minh.',
@@ -387,7 +379,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   CONTRACT_CANONICAL_HASH_MISMATCH:
     'PDF không được tạo từ phiên bản hợp đồng đang xem (mã nội dung không khớp). Tạo lại PDF từ đúng phiên bản.',
   CONTRACT_DOCUMENT_MISSING: 'Gắn PDF hợp đồng chính thức trước khi gửi khách ký.',
-  CONTRACT_DOCUMENT_NOT_FOUND: 'Hợp đồng chưa có tài liệu này.',
   CONTRACT_SUBMISSION_NOT_FOUND: 'Không tìm thấy bản ký này của hợp đồng.',
   CONTRACT_WRONG_DOCUMENT_VERSION: 'Bản ký không phải bản in của PDF hợp đồng chính thức hiện tại.',
   CONTRACT_REJECTION_REASON_REQUIRED: 'Ghi lý do từ chối để kỹ thuật viên biết cần sửa gì.',
@@ -414,24 +405,16 @@ const ERROR_MESSAGES: Record<string, string> = {
   PAYMENT_CONTRACT_NOT_FOUND: 'Không tìm thấy hợp đồng.',
   PAYMENT_CONTRACT_NOT_SIGNED: 'Hợp đồng chưa được duyệt bản ký nên chưa thanh toán được.',
   PAYMENT_ALREADY_PAID: 'Khoản này đã được thanh toán. Danh sách đã được tải lại.',
-  PAYMENT_CASH_SELECTED: 'Đã chọn trả tiền mặt cho khoản này. Bỏ chọn tiền mặt trước nếu muốn trả qua PayOS.',
+  // 409: đang chọn tiền mặt, hoặc lần chọn tiền mặt vừa đổi ở nơi khác khi bỏ chọn (backend a82c8bb)
+  PAYMENT_CASH_SELECTED:
+    'Cách trả tiền mặt vừa thay đổi hoặc đang được chọn. Trạng thái đã tải lại; bỏ chọn tiền mặt trước nếu muốn trả qua PayOS.',
   PAYMENT_CASH_NOT_SELECTED: 'Khách chưa chọn trả tiền mặt cho khoản này, hoặc vừa bỏ chọn. Đã tải lại.',
   PAYMENT_CASH_AMOUNT_MISMATCH: 'Số tiền xác nhận phải đúng bằng số cần thu; không ghi nhận trả thiếu hay trả dư.',
   PAYMENT_CASH_ITEM_NOT_PAYABLE:
     'Khoản này không còn thu được (báo giá đã hết hạn, bị từ chối hoặc đã thay bản mới). Chưa ghi nhận gì. Đã tải lại.',
   PAYMENT_CASH_RECEIPT_DUPLICATE: 'Số phiếu thu này đã dùng cho một lần thanh toán khác. Kiểm tra lại số phiếu thu.',
   // Phiếu thu tiền mặt gửi trước Business V4: chỉ còn đọc (gửi / xét duyệt trả 410). Giữ câu cho lỗi đọc và lệnh cũ còn sót
-  PAYMENT_CASH_RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu này.',
-  PAYMENT_CASH_RECEIPT_ALREADY_SUBMITTED: 'Đã có phiếu thu đang chờ kinh doanh duyệt cho lần thu này. Đã tải lại.',
-  PAYMENT_CASH_RECEIPT_ATTEMPT_MISMATCH: 'Lần thu tiền mặt vừa thay đổi. Đã tải lại, kiểm tra rồi gửi lại.',
   PAYMENT_CASH_RECEIPT_CONTEXT_MISMATCH: 'Lần thu tiền mặt không khớp với khoản này. Đã tải lại.',
-  PAYMENT_CASH_RECEIPT_EVIDENCE_REUSED: 'Ảnh này đã là phiếu thu của lần thanh toán khác. Chụp lại phiếu thu.',
-  PAYMENT_CASH_RECEIPT_UNDER_REVIEW:
-    'Còn phiếu thu tiền mặt gửi trước khi đổi quy trình nên chưa huỷ hay đổi cách trả được. Kỹ thuật viên xác nhận đã nhận tiền trên ứng dụng thì phiếu tự đóng.',
-  PAYMENT_CASH_RECEIPT_NOT_REVIEWABLE: 'Phiếu thu này đã được xác nhận hoặc đã yêu cầu bổ sung. Đã tải lại.',
-  PAYMENT_CASH_RECEIPT_STALE: 'Phiếu thu vừa thay đổi ở nơi khác. Đã tải lại, xem lại rồi quyết định.',
-  PAYMENT_CASH_RECEIPT_REQUIRED:
-    'Đơn mua gói dịch vụ trả tiền mặt do kỹ thuật viên được giao xác nhận trên ứng dụng khi nhận tiền.',
   // Business V4 (backend 0b95388): tiền mặt khoản 30/70, báo giá hậu mãi, gói dịch vụ chỉ kỹ thuật viên được giao xác nhận
   PAYMENT_CASH_CONFIRMED_BY_TECHNICIAN:
     'Khoản tiền mặt này do kỹ thuật viên được giao xác nhận trên ứng dụng khi nhận tiền. Nhân viên không xác nhận trên web.',
@@ -453,10 +436,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_SCHEDULE_NOT_LIVE: 'Lịch này đã được thay hoặc đã huỷ. Đã tải lại.',
   INSTALLATION_SCHEDULE_COVERAGE_UNAVAILABLE:
     'Khu vực của công trình hiện chưa có kỹ thuật viên phục vụ; quản lý sẽ sắp xếp lịch thi công.',
-  INSTALLATION_SLOT_OFFER_NOT_FOUND: 'Không tìm thấy khung thời gian này.',
-  INSTALLATION_SLOT_OFFER_UNAVAILABLE:
-    'Khung thời gian này không còn trống. Chọn khung khác hoặc nhờ kỹ thuật viên đề xuất ngày mới.',
-  INSTALLATION_SLOT_OFFER_NOT_OPEN: 'Khung thời gian này vừa được thay hoặc đã được chọn. Đã tải lại danh sách.',
   // Báo giá, duyệt giá, sinh tự động kiểu cũ đã bỏ
   ENDPOINT_RETIRED: 'Chức năng này đã đổi cách làm. Tải lại trang để dùng cách mới.',
   // Giám sát IoT
@@ -608,7 +587,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   QUOTATION_SERVICE_PACKAGE_INCOMPATIBLE: 'Gói này không bán kèm báo giá lắp đặt được. Chọn gói khác.',
   QUOTATION_SERVICE_PACKAGE_NOT_FOUND: 'Không tìm thấy gói này trong báo giá.',
   QUOTATION_TOTAL_OUT_OF_RANGE: 'Tổng báo giá vượt mức cho phép.',
-  RAG_AUDIENCE_RETIRED: 'Tài liệu dùng chung cho mọi vai trò, không chọn người xem nữa.',
   RAG_PUBLISH_CONFIRMATION_REQUIRED: 'Xác nhận công bố cho mọi người dùng trước khi công bố.',
   SETTINGS_VERSION_CONFLICT: 'Cài đặt vừa được sửa ở nơi khác. Tải lại rồi thử lại.',
   SYSTEM_SETTING_INVALID_UNIT: 'Đơn vị của cài đặt chưa đúng.',

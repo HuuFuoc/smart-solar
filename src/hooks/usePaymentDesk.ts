@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { adminFinanceKeys } from '@/hooks/useAdminFinance'
-import { cashReceiptKeys } from '@/hooks/cashReceiptKeys'
 import { contractKeys } from '@/hooks/useContracts'
 import { installationScheduleKeys } from '@/hooks/useInstallationSchedules'
 import { managerAfterSalesKeys } from '@/hooks/useManagerAfterSales'
@@ -67,8 +66,6 @@ function invalidateAfterCash(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: paymentPlanKeys.all }),
     queryClient.invalidateQueries({ queryKey: adminFinanceKeys.all }),
     queryClient.invalidateQueries({ queryKey: managerAfterSalesKeys.all }),
-    // Hàng chờ, chi tiết và số đỏ của mục "Phiếu thu tiền mặt" (useCashReceipts)
-    queryClient.invalidateQueries({ queryKey: cashReceiptKeys.all }),
   ])
 }
 

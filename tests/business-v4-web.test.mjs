@@ -52,8 +52,8 @@ describe('bàn thu tiền: ai xác nhận tiền mặt', () => {
 
   test('người xác nhận: kỹ thuật viên không kèm ảnh, nhân viên luôn kèm ảnh phiếu thu', () => {
     const paid = { method: 'CASH', status: 'PAID', confirmedByUserId: 'u1' }
-    assert.equal(cashConfirmerLabel({ ...paid, evidenceFileId: null }), 'Kỹ thuật viên xác nhận đã nhận tiền')
-    assert.match(cashConfirmerLabel({ ...paid, evidenceFileId: 'f1' }), /Nhân viên/)
+    assert.equal(cashConfirmerLabel({ ...paid, evidenceFileId: null }), 'kỹ thuật viên phụ trách')
+    assert.match(cashConfirmerLabel({ ...paid, evidenceFileId: 'f1' }), /nhân viên/)
     assert.equal(cashConfirmerLabel({ ...paid, confirmedByUserId: null }), null)
     assert.equal(cashConfirmerLabel({ ...paid, status: 'PENDING' }), null)
     assert.equal(cashConfirmerLabel({ ...paid, method: 'ONLINE' }), null)

@@ -6,7 +6,6 @@ import type { ApiError } from '@/services/api/errors'
 import type {
   CreateFaultRequest,
   OneTimeMaintenanceRequest,
-  PreferredTimeRequest,
   ReconsiderationRequest,
 } from '@/types/req/customerAfterSalesReq'
 import type { ReturnBookingRequest } from '@/types/req/customerWarrantyAfterSalesReq'
@@ -170,19 +169,6 @@ export function useMarkNotificationReadMutation() {
       queryClient.setQueryData<NotificationView[]>(customerServiceKeys.notifications(), (list) =>
         list?.map((n) => (n.notificationId === view.notificationId ? { ...n, readAt: view.readAt } : n)),
       ),
-  })
-}
-
-/** Đặt một lượt bảo trì của gói. Lượt chỉ thành "đã đặt" theo backend nên tải lại cả gói đã mua */
-export function useBookMaintenanceMutation() {
-  const queryClient = useQueryClient()
-  return useMutation<ServiceRequestView, ApiError, { entitlementId: string; body: PreferredTimeRequest }>({
-    mutationFn: ({ entitlementId, body }) => afterSalesService.bookMaintenance(entitlementId, body),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: customerServiceKeys.requests() }),
-        queryClient.invalidateQueries({ queryKey: customerAfterSalesKeys.subscriptions() }),
-      ]),
   })
 }
 

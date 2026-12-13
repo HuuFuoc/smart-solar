@@ -1,8 +1,6 @@
 import {
   ASSET_TYPES,
   ASSIGNMENT_STATUSES,
-  CHECKLIST_ITEMS,
-  CHECKLIST_STATUS_LABELS,
   INSTALLATION_EVENT_TYPES,
   INSTALLATION_STATUS_LABELS,
   INSTALLATION_STATUS_TONES,
@@ -10,7 +8,7 @@ import {
 import type { Tone } from '@/components/common/ui/badge'
 import { formatDay, formatTime, vnDate } from '@/features/scheduling/schedulingDisplay'
 import { errorMessage, isApiError } from '@/services/api/errors'
-import type { ChecklistItemView, InstallationSiteInfo, InstallationStatus } from '@/types/res/managerInstallationsRes'
+import type { InstallationSiteInfo, InstallationStatus } from '@/types/res/managerInstallationsRes'
 
 // Nhãn và quy tắc hiển thị của dự án thi công phía quản lý / quản trị
 // Tập trạng thái chỉ lấy từ InstallationStatuses của backend; các điều kiện dưới đây chép từ InstallationStatuses.Is*
@@ -58,30 +56,13 @@ export function canCancel(status: InstallationStatus) {
   return status === 'PENDING_ASSIGNMENT' || status === 'PENDING_TECHNICIAN_ACCEPTANCE' || status === 'SCHEDULED'
 }
 
-/** Dự án đã khép lại (IsFinal): checklist không sửa được nữa */
+/** Dự án đã khép lại (IsFinal) */
 export function isFinal(status: InstallationStatus) {
   return status === 'COMPLETED' || status === 'CANCELLED'
 }
 
 export function assignmentStatusMeta(status: string): { label: string; tone: Tone } {
   return ASSIGNMENT_STATUSES[status] ?? { label: status, tone: 'neutral' }
-}
-
-export function checklistItemLabel(item: Pick<ChecklistItemView, 'code' | 'title'>) {
-  return CHECKLIST_ITEMS[item.code]?.title ?? item.title
-}
-
-/** Việc cần làm (Chưa xong) hoặc điều đã xác minh (Đã đạt) của mục mặc định; mục khác hay Không áp dụng thì không có */
-export function checklistItemText(item: Pick<ChecklistItemView, 'code' | 'status'>) {
-  const known = CHECKLIST_ITEMS[item.code]
-  if (!known) return null
-  if (item.status === 'SATISFIED') return known.done
-  if (item.status === 'PENDING') return known.todo
-  return null
-}
-
-export function checklistStatusLabel(status: string) {
-  return CHECKLIST_STATUS_LABELS[status] ?? status
 }
 
 export function eventLabel(eventType: string) {

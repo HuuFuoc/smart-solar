@@ -27,6 +27,37 @@ export const panelAvailable = (panel: Pick<PanelAssetView, 'coverage'>, kind: st
 export const panelHeld = (panel: Pick<PanelAssetView, 'coverage'>, kind: string) =>
   panel.coverage.find((c) => c.kind === kind)?.heldUnits ?? 0
 
+// ---------- Gia hạn bảo hành: một tấm mỗi đơn (backend a82c8bb, ServicePackageHandlers.PlanPanelPurchaseAsync) ----------
+
+/** Loại gói chỉ mua cho đúng một tấm mỗi đơn; không có lựa chọn "tất cả tấm còn mua được" */
+export const isSinglePanelKind = (kind: string) => kind === 'WARRANTY_EXTENSION'
+
+/** Chọn một tấm: thay hẳn lựa chọn cũ, không cộng dồn */
+export const pickSinglePanel = (assetId: string): PanelSelection => ({ [assetId]: 1 })
+
+/** Tấm đang chọn của đơn một tấm; chưa chọn hoặc chọn sai số thì null */
+export function singlePanelOf(selection: PanelSelection): string | null {
+  const chosen = Object.entries(selection).filter(([, units]) => units > 0)
+  return chosen.length === 1 && chosen[0]![1] === 1 ? chosen[0]![0] : null
+}
+
+/** Lỗi lựa chọn của đơn một tấm; null khi đúng một tấm */
+export const singlePanelError = (selection: PanelSelection) =>
+  singlePanelOf(selection) ? null : 'Chọn đúng một tấm pin. Muốn gia hạn nhiều tấm thì tạo từng đơn cho mỗi tấm.'
+
+/** Câu cho lỗi 400 SERVICE_PANEL_SELECTION_VALIDATION_FAILED của gói một tấm, dùng `details.requestedPanels` nếu có */
+export function singlePanelRejection(details: unknown) {
+  const requested =
+    details &&
+    typeof details === 'object' &&
+    typeof (details as { requestedPanels?: unknown }).requestedPanels === 'number'
+      ? (details as { requestedPanels: number }).requestedPanels
+      : null
+  return requested === null
+    ? 'Gói gia hạn bảo hành mua cho đúng một tấm pin mỗi đơn. Chọn một tấm rồi gửi lại.'
+    : `Gói gia hạn bảo hành mua cho đúng một tấm pin mỗi đơn (đơn vừa gửi có ${requested} tấm). Chọn một tấm rồi gửi lại.`
+}
+
 /** Tổng số tấm đã chọn (dòng 0 tấm không tính) */
 export const selectionUnits = (selection: PanelSelection) =>
   Object.values(selection).reduce((sum, units) => sum + (units > 0 ? units : 0), 0)
@@ -81,9 +112,8 @@ export function selectionErrors(
 
 export const hasSelectionErrors = (e: SelectionErrors) => Object.keys(e.rows).length > 0 || e.total !== null
 
-/** Hai ô id gói theo loại; backend từ chối id sai loại */
+/** Ô id gói theo loại; backend từ chối id sai loại. Backend a82c8bb bỏ `maintenancePackageId` (bảo trì định kỳ đã ngừng) */
 const packageIds = (kind: string, packageId: string) => ({
-  maintenancePackageId: kind === 'MAINTENANCE' ? packageId : null,
   disasterPackageId: kind === 'DISASTER_PROTECTION' ? packageId : null,
   ...(kind === 'WARRANTY_EXTENSION' && { warrantyExtensionPackageId: packageId }),
 })

@@ -48,19 +48,20 @@ export async function setAfterSalesSettings() {
 }
 
 /** Quản trị tạo một gói đang bán; trả packageId */
+// Backend a82c8bb chỉ nhận DISASTER_PROTECTION và WARRANTY_EXTENSION (MAINTENANCE trả 400), không còn `visitMonths`
 export async function createPackage(kind, name, price) {
-  const maintenance = kind === 'MAINTENANCE'
+  const disaster = kind === 'DISASTER_PROTECTION'
   const p = await S.must('ADMIN', 'POST', '/admin/after-sales/packages', {
     kind,
     name,
     description: null,
     price,
     durationMonths: 12,
-    visitMonths: maintenance ? [1, 2] : [],
-    coveredDisasterTypes: maintenance ? [] : ['STORM'],
-    coveragePercent: maintenance ? null : 50,
-    perIncidentLimit: maintenance ? null : 10_000_000,
-    termLimit: maintenance ? null : 20_000_000,
+    coveredDisasterTypes: disaster ? ['STORM'] : [],
+    coveragePercent: disaster ? 50 : null,
+    perIncidentLimit: disaster ? 10_000_000 : null,
+    termLimit: disaster ? 20_000_000 : null,
+    ...(kind === 'WARRANTY_EXTENSION' && { pricingUnit: 'PER_PANEL' }),
     isActive: true,
     revision: 0,
   })
@@ -71,7 +72,6 @@ export async function createPackage(kind, name, price) {
 export async function buyPackages(customer, contractId, packages) {
   const buy = await S.must(customer, 'POST', '/customers/me/after-sales/purchases', {
     contractId,
-    maintenancePackageId: packages.maintenancePackageId ?? null,
     disasterPackageId: packages.disasterPackageId ?? null,
     includeContract: false,
   })
@@ -128,29 +128,6 @@ export async function projectOf(contractId) {
     (await S.must('MANAGER', 'GET', '/installation-projects')).find((p) => p.contractId === contractId)?.projectId
   assert.ok(projectId, `không có dự án: ${created.status} ${created.error?.code}`)
   return projectId
-}
-
-/** Quản lý xong mọi mục checklist bắt buộc (PROJECT_DOCUMENT đã xác minh) */
-export async function satisfyChecklist(projectId) {
-  const p = await S.must('MANAGER', 'GET', `/installation-projects/${projectId}`)
-  for (const item of p.checklist ?? []) {
-    if (!item.isRequired || item.status === 'SATISFIED') continue
-    const doc = await S.uploadFile(
-      'MANAGER',
-      'PROJECT_DOCUMENT',
-      'bien-ban.pdf',
-      'application/pdf',
-      S.tinyPdf('Checklist dat'),
-    )
-    const fresh = await S.must('MANAGER', 'GET', `/installation-projects/${projectId}`)
-    await S.must('MANAGER', 'PUT', `/installation-projects/${projectId}/checklist/${item.itemId}`, {
-      revision: fresh.revision,
-      isRequired: true,
-      status: 'SATISFIED',
-      evidenceFileId: doc,
-      note: 'Kiểm thử',
-    })
-  }
 }
 
 /**
@@ -266,14 +243,13 @@ export async function payInstallment(customer, contractId, sequence) {
 }
 
 /**
- * Hợp đồng sẵn sàng thi công (30/70 SIGNED, hoặc hợp đồng cũ PAID) → dự án → phân công → checklist → kỹ thuật viên lắp, ghi thiết bị
+ * Hợp đồng sẵn sàng thi công (30/70 SIGNED, hoặc hợp đồng cũ PAID) → dự án → phân công → kỹ thuật viên lắp, ghi thiết bị
  * → quản lý duyệt thiết bị khác hợp đồng → báo cáo → KHÁCH nghiệm thu (backend 7d27054; quản lý không nghiệm thu thay khách) → bàn
  * giao; hợp đồng 30/70 thì khách trả khoản 70% → PAID. Trả { projectId, assets }
  */
 export async function installAndHandOver(contractId, panelProductId, customer = 'CUSTOMER') {
   const projectId = await projectOf(contractId)
   const startsAt = await assignSoon(projectId)
-  await satisfyChecklist(projectId)
   await acceptAndWait(projectId, startsAt)
   await S.must('TECH', 'POST', `/technicians/me/installation-projects/${projectId}/start`)
   await reportCompletion(projectId, panelProductId)

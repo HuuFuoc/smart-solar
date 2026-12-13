@@ -110,7 +110,6 @@ describe('Chọn tấm pin theo số tấm còn mua được của backend', () 
     })
     assert.deepEqual(body, {
       contractId: 'k1',
-      maintenancePackageId: null,
       disasterPackageId: 'pd',
       includeContract: false,
       paymentMethod: 'ONLINE',
@@ -219,23 +218,16 @@ describe('Khi nào chưa mua được (theo cờ backend)', () => {
 })
 
 describe('Gói theo hệ thống và gói theo tấm pin không trộn lẫn', () => {
-  test('Gói theo hệ thống không mang quantity / targetAssets / renewsSubscriptionId', () => {
+  test('Gói theo hệ thống không mang quantity / targetAssets / renewsSubscriptionId; không còn maintenancePackageId (backend a82c8bb)', () => {
     const body = legacyPurchaseBody({
       contractId: 'k1',
-      kind: 'MAINTENANCE',
+      kind: 'DISASTER_PROTECTION',
       packageId: 'legacy',
       includeContract: true,
       paymentMethod: 'ONLINE',
     })
-    assert.deepEqual(Object.keys(body).sort(), [
-      'contractId',
-      'disasterPackageId',
-      'includeContract',
-      'maintenancePackageId',
-      'paymentMethod',
-    ])
-    assert.equal(body.maintenancePackageId, 'legacy')
-    assert.equal(body.disasterPackageId, null)
+    assert.deepEqual(Object.keys(body).sort(), ['contractId', 'disasterPackageId', 'includeContract', 'paymentMethod'])
+    assert.equal(body.disasterPackageId, 'legacy')
   })
 
   test('Gói theo tấm pin luôn includeContract false (không gộp với hợp đồng, trả 100% trước)', () => {
@@ -282,7 +274,6 @@ describe('Gia hạn kỳ theo tấm pin', () => {
     })
     assert.deepEqual(body, {
       contractId: 'k1',
-      maintenancePackageId: null,
       disasterPackageId: 'pd',
       includeContract: false,
       paymentMethod: 'ONLINE',

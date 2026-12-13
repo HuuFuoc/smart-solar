@@ -7,7 +7,6 @@ export type SalesTaskView = {
   /** OPEN | CLAIMED | IN_PROGRESS | DONE | CANCELLED */
   status: string
   requestId: string | null
-  entitlementId: string | null
   customerUserId: string
   assignedSalesUserId: string | null
   claimedAt: string | null

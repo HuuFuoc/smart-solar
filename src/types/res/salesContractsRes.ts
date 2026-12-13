@@ -1,25 +1,6 @@
 /* Sinh tự động từ docs/api/swagger.json bằng `npm run gen:api`, KHÔNG sửa tay. */
 import type { InstallmentAllocation, SignatureSetView } from '@/types/res/contractDirectoryRes'
 
-export type CollectionCaseSummaryView = {
-  /** Format: uuid */
-  caseId?: string
-  /** Format: uuid */
-  installmentId?: string
-  status?: string | null
-  /** Format: date-time */
-  openedAt?: string
-  /** Format: date-time */
-  dueAt?: string
-  /** Format: double */
-  amountDue?: number
-  /** Format: date */
-  promisedPaymentDate?: string | null
-  /** Format: date-time */
-  resolvedAt?: string | null
-  resolution?: string | null
-}
-
 export type ContractDiscardView = {
   /** Format: date-time */
   discardedAt?: string
@@ -66,10 +47,8 @@ export type ContractPaymentPlanView = {
   nextDueAt?: string | null
   ownershipStatus?: string | null
   termsPendingLegalReview?: boolean
-  legalReviewRequired?: boolean
   installments?: InstallmentView[] | null
   signature?: SignatureSetView
-  collection?: CollectionCaseSummaryView[] | null
 }
 
 export type ContractServicePackageView = {
@@ -188,6 +167,8 @@ export type InstallmentView = {
   /** Format: double */
   paidAmount?: number | null
   paidLate?: boolean
+  /** Format: date-time */
+  overdueNotifiedAt?: string | null
   /** Format: uuid */
   settledPaymentAttemptId?: string | null
   allocation?: InstallmentAllocation

@@ -5,12 +5,7 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { Field, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { cancelMode } from '@/features/after-sales/afterSalesDisplay'
-import {
-  isPackageCashAttempt,
-  useCancelSubscriptionMutation,
-  usePackagePaymentQuery,
-  usePaymentQuery,
-} from '@/hooks/useCustomerAfterSales'
+import { useCancelSubscriptionMutation } from '@/hooks/useCustomerAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import type { SubscriptionView } from '@/types/res/customerAfterSalesRes'
 
@@ -41,12 +36,6 @@ export function CancelSubscriptionDialog({
   const cancel = useCancelSubscriptionMutation()
   const mode = subscription ? cancelMode(subscription.status) : null
   const copy = mode ? COPY[mode] : null
-  // Đơn gói trả tiền mặt đã có phiếu thu chờ kinh doanh xác nhận thì không huỷ được (backend 409 PAYMENT_CASH_RECEIPT_UNDER_REVIEW)
-  const attemptId = mode === 'unpaid' ? (subscription?.currentPaymentAttemptId ?? null) : null
-  const payment = usePaymentQuery(attemptId)
-  const order = usePackagePaymentQuery(attemptId, { enabled: isPackageCashAttempt(payment.data) })
-  const underReview =
-    order.data?.paymentState === 'AWAITING_CASH_CONFIRMATION' && order.data.receiptStatus === 'SUBMITTED'
 
   function close() {
     if (cancel.isPending) return
@@ -57,7 +46,7 @@ export function CancelSubscriptionDialog({
   }
 
   async function confirm() {
-    if (!subscription || cancel.isPending || underReview) return
+    if (!subscription || cancel.isPending) return
     const text = reason.trim()
     setError(null)
     if (!text) {
@@ -89,12 +78,6 @@ export function CancelSubscriptionDialog({
           <>
             <DialogTitle>{copy.title(subscription.packageName)}</DialogTitle>
             <p className="mt-2 text-body text-fg-2">{copy.body}</p>
-            {underReview && (
-              <Notice tone="warn" className="mt-4">
-                Kỹ thuật viên đã gửi phiếu thu tiền mặt của đơn này và đang chờ nhân viên kinh doanh xác nhận nên chưa
-                huỷ được đơn.
-              </Notice>
-            )}
             <Field
               label="Lý do"
               htmlFor="cancel-subscription-reason"
@@ -125,12 +108,7 @@ export function CancelSubscriptionDialog({
               <Button icon="close" variant="secondary" disabled={cancel.isPending} onClick={close}>
                 Giữ gói
               </Button>
-              <Button
-                icon="cancel"
-                variant={copy.variant}
-                disabled={cancel.isPending || underReview}
-                onClick={() => void confirm()}
-              >
+              <Button icon="cancel" variant={copy.variant} disabled={cancel.isPending} onClick={() => void confirm()}>
                 {cancel.isPending ? 'Đang gửi…' : copy.submit}
               </Button>
             </DialogFooter>

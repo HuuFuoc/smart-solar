@@ -17,7 +17,6 @@ import type { OnSiteCompletionRequest, TechnicianQuotationRequest } from '@/type
 import type { ServicePaymentMethodRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
 
 import type { PaymentAttemptView, ServiceEvidenceUrlView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
-import type { AttachedFileUrlView } from '@/types/res/paymentPlanRes'
 import type { ServiceQuotationPaymentView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 import { get, post } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
@@ -117,17 +116,6 @@ export function getQuotationPayment(quotationId: string) {
 
 export function cancelQuotationPayment(quotationId: string) {
   return post<PaymentAttemptView>(api.quotationPaymentCancel(quotationId))
-}
-
-/** Link xem ảnh phiếu đã gửi, sống vài phút: xin lúc bấm, không lưu */
-export function getCashReceiptEvidenceUrl(
-  quotationId: string,
-  receiptId: string,
-  disposition: 'inline' | 'attachment',
-) {
-  return get<AttachedFileUrlView>(api.quotationCashReceiptEvidenceUrl(quotationId, receiptId), {
-    params: { disposition },
-  })
 }
 
 /** Khách kiểm tra kết quả cùng kỹ thuật viên tại công trình: ghi chú bắt buộc, ảnh SERVICE_EVIDENCE đã xác minh không bắt buộc */

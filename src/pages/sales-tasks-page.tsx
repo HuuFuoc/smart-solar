@@ -109,8 +109,6 @@ function TaskRow({
               {shortCode(task.requestId)}
               <Icon name="open_in_new" className="text-[16px]" />
             </Link>
-          ) : task.entitlementId ? (
-            'Lượt bảo trì của gói'
           ) : (
             '—'
           )}

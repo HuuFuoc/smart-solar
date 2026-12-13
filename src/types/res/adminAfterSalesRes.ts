@@ -56,7 +56,6 @@ export type AdminOverviewView = {
   signedScansUploadedByStaff: number
   installationProjectsByStatus: OverviewBucket[]
   installationSchedulesByStatus: OverviewBucket[]
-  openInstallationSlotOffers: number
   serviceRequestsByKindAndStatus: OverviewBucket[]
   serviceQuotationsByStatus: OverviewBucket[]
   serviceQuotationsByIssuer: OverviewBucket[]

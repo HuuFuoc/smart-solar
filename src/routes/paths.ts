@@ -61,13 +61,8 @@ export const ROUTES = {
     /** Một phiên bản hợp đồng lắp đặt, chỉ xem */
     contract: '/ops/contracts/:id',
     contractSigning: '/ops/contracts/:id/signing',
-    /** Bàn thu tiền và phiếu thu tiền mặt: dùng chung trang với quản lý / quản trị; kinh doanh xác nhận, duyệt */
+    /** Bàn thu tiền (chỉ xem với kinh doanh): dùng chung trang với quản lý / quản trị */
     payments: '/ops/payments',
-    cashReceipts: '/ops/cash-receipts',
-    cashReceipt: '/ops/cash-receipts/:id',
-    /** Hồ sơ thu hồi khoản quá hạn của hợp đồng 30/70 */
-    collections: '/ops/collections',
-    collection: '/ops/collections/:id',
     /** Việc báo giá sửa chữa, bảo trì, việc nhắc khách; chi tiết theo mã yêu cầu */
     afterSales: '/ops/after-sales',
     afterSalesRequest: '/ops/after-sales/:id',
@@ -140,10 +135,6 @@ export const ROUTES = {
     /** Bàn thu tiền và sổ tiền chưa áp: quản lý chỉ xem, kinh doanh / quản trị xác nhận tiền mặt */
     payments: '/manage/payments',
     /** Phiếu thu tiền mặt kỹ thuật viên gửi: hàng chờ xác nhận, chi tiết theo mã phiếu (dùng chung trang với quản trị) */
-    cashReceipts: '/manage/cash-receipts',
-    cashReceipt: '/manage/cash-receipts/:id',
-    collections: '/manage/collections',
-    collection: '/manage/collections/:id',
     businessReadiness: '/manage/business-readiness',
     diagnosticFaults: '/manage/diagnostic-faults',
     /** Chính sách bảo hành: quản lý đọc và kích hoạt */
@@ -167,10 +158,6 @@ export const ROUTES = {
     contractSigning: '/admin/contracts/:id/signing',
     installationSchedules: '/admin/installation-schedules',
     payments: '/admin/payments',
-    cashReceipts: '/admin/cash-receipts',
-    cashReceipt: '/admin/cash-receipts/:id',
-    collections: '/admin/collections',
-    collection: '/admin/collections/:id',
     packages: '/admin/packages',
     /** Gói dịch vụ đi kèm hợp đồng lắp đặt (cùng trang với quản lý) */
     bundledPackages: '/admin/bundled-packages',

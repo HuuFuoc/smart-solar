@@ -155,16 +155,15 @@ export function usePaymentQuery(attemptId: string | null) {
   return query
 }
 
-// Đơn gói trả tiền mặt chờ kỹ thuật viên thu / kinh doanh xác nhận phiếu thu: hỏi lại thưa (backend giới hạn số lần xem trạng thái)
+// Đơn gói trả tiền mặt chờ kỹ thuật viên xác nhận đã nhận tiền: hỏi lại thưa (backend giới hạn số lần xem trạng thái)
 const PACKAGE_PAYMENT_POLL_MS = 30_000
 
-/** Lần thanh toán chỉ gồm gói dịch vụ, trả tiền mặt: thu qua phiếu thu của kỹ thuật viên, kinh doanh xác nhận (backend 1cc8805) */
+/** Lần thanh toán chỉ gồm gói dịch vụ, trả tiền mặt: kỹ thuật viên phụ trách xác nhận đã nhận tiền (Business V4) */
 export const isPackageCashAttempt = (attempt: Pick<PaymentAttemptView, 'method' | 'contractId'> | null | undefined) =>
   attempt?.method === 'CASH' && !attempt.contractId
 
 /**
- * Đơn mua gói trả tiền mặt: trạng thái thu tiền và phiếu thu do backend trả. Gửi phiếu thu không phải đã trả: chỉ `paymentState`
- * PAID mới là đã thanh toán. Hỏi lại khi còn chờ, dừng khi đơn đã xong; xong thì tải lại gói đã mua (gói có thể chưa hiệu lực ngay)
+ * Đơn mua gói trả tiền mặt: trạng thái thu tiền do backend trả; chỉ `paymentState` PAID mới là đã thanh toán. Hỏi lại khi còn chờ, dừng khi đơn đã xong; xong thì tải lại gói đã mua (gói có thể chưa hiệu lực ngay)
  */
 export function usePackagePaymentQuery(attemptId: string | null, { enabled = true }: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient()
@@ -176,7 +175,6 @@ export function usePackagePaymentQuery(attemptId: string | null, { enabled = tru
       q.state.data?.paymentState === 'AWAITING_CASH_CONFIRMATION' ? PACKAGE_PAYMENT_POLL_MS : false,
   })
   const state = query.data?.paymentState
-  const receipt = query.data?.receiptStatus
   useEffect(() => {
     if (state === undefined) return
     void queryClient.invalidateQueries({ queryKey: customerAfterSalesKeys.subscriptions() })
@@ -184,6 +182,6 @@ export function usePackagePaymentQuery(attemptId: string | null, { enabled = tru
       void queryClient.invalidateQueries({ queryKey: [...customerAfterSalesKeys.all, 'payment'] })
       void queryClient.invalidateQueries({ queryKey: [...customerAfterSalesKeys.all, 'panel-coverage'] })
     }
-  }, [state, receipt, queryClient])
+  }, [state, queryClient])
   return query
 }

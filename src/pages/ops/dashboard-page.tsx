@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { paymentPlanKeys } from '@/hooks/paymentPlanKeys'
-import { collectionKeys } from '@/hooks/useCollections'
 import { ErrorState, PageSkeleton } from '@/components/common/ui/states'
 import {
   useClaimSurveyRequestMutation,
@@ -64,7 +63,6 @@ export function OpsDashboardPage() {
         refetchEscalated(),
         refetchOpenTasks(),
         refetchMyTasks(),
-        queryClient.invalidateQueries({ queryKey: collectionKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentPlanKeys.all }),
       ])
       toast.success('Đã làm mới dữ liệu thống kê kinh doanh!')

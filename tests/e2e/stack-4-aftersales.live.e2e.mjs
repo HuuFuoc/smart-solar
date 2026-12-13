@@ -26,13 +26,13 @@ const request = (id) => S.must('MANAGER', 'GET', `/manager/after-sales/requests/
 describe('4. Sau bán', { skip }, () => {
   // Hợp đồng của giai đoạn 3 trả 30/70: chỉ thành PAID sau khi khách nghiệm thu và trả 70% (đã bàn giao ở giai đoạn 3), nên gói chỉ
   // mua được sau bàn giao. Sau bán vẫn trả 100% trước, không gộp khoản nào của hợp đồng 30/70 vào link mua gói
-  test('tiền đề (API, ngoài 76): cài đặt, 2 gói đang bán, khách mua gói thiên tai trên hợp đồng 30/70 đã trả đủ, đã bàn giao', async () => {
+  test('tiền đề (API, ngoài 76): cài đặt, gói thiên tai đang bán, khách mua gói thiên tai trên hợp đồng 30/70 đã trả đủ, đã bàn giao', async () => {
     assert.ok(state.contractId && state.projectId, 'cần chạy giai đoạn 3 trước')
     const contract = await S.must('CUSTOMER', 'GET', `/customers/me/contracts/${state.contractId}`)
     assert.equal(contract.status, 'PAID')
     assert.equal(contract.paymentPlan?.fullyPaid, true)
     await F.setAfterSalesSettings()
-    state.maintenancePackageId = await F.createPackage('MAINTENANCE', `Bảo trì 12 tháng ${tag}`, 2_000_000)
+    // Bảo trì định kỳ đã ngừng (backend a82c8bb): không tạo gói MAINTENANCE nữa
     state.disasterPackageId = await F.createPackage('DISASTER_PROTECTION', `Bảo vệ bão ${tag}`, 1_500_000)
     const subs = await F.buyPackages('CUSTOMER', state.contractId, { disasterPackageId: state.disasterPackageId })
     assert.ok(
@@ -41,22 +41,18 @@ describe('4. Sau bán', { skip }, () => {
     )
   })
 
-  test('tiền đề (API, ngoài 76): công trình đã bàn giao ở giai đoạn 3; gói thiên tai bắt đầu kỳ; khách mua gói bảo trì (bắt đầu ngay)', async () => {
+  test('tiền đề (API, ngoài 76): công trình đã bàn giao ở giai đoạn 3; gói thiên tai bắt đầu kỳ', async () => {
     if (!state.inverterAssetId || !state.panelAssetId) {
       const project = await S.must('CUSTOMER', 'GET', `/customers/me/installation-projects/${state.projectId}`)
       assert.equal(project.status, 'COMPLETED')
       state.inverterAssetId = project.assets.find((a) => a.assetType === 'INVERTER').assetId
       state.panelAssetId = project.assets.find((a) => a.assetType === 'PANEL').assetId
     }
-    const subs = await F.buyPackages('CUSTOMER', state.contractId, { maintenancePackageId: state.maintenancePackageId })
-    state.maintenanceSubscriptionId = subs[0].subscriptionId
-    state.maintenancePurchasedAt = new Date().toISOString()
     const active = await F.poll(async () => {
       const all = await S.must('CUSTOMER', 'GET', '/customers/me/after-sales/subscriptions')
-      const m = all.find((s) => s.subscriptionId === state.maintenanceSubscriptionId)
       const d = all.find((s) => s.kind === 'DISASTER_PROTECTION' && s.contractId === state.contractId)
-      return m?.status === 'ACTIVE' && d?.status === 'ACTIVE' && { m, d }
-    }, 'hai gói bắt đầu kỳ sau bàn giao')
+      return d?.status === 'ACTIVE' && { d }
+    }, 'gói thiên tai bắt đầu kỳ sau bàn giao')
     state.coverageStartsAt = active.d.coverageStartsAt
   })
 
@@ -281,88 +277,17 @@ describe('4. Sau bán', { skip }, () => {
     assert.equal(again.error?.code, 'AFTER_SALES_INVALID_STATE')
   })
 
-  test('C06 + C07 + C09 + C10: đặt lượt bảo trì của gói → đổi giờ → làm xong có phát hiện → báo lỗi từ lần bảo trì; thông báo', async () => {
+  // Backend a82c8bb đã bỏ bảo trì định kỳ: không còn lượt của gói để đặt, nên luồng C06 → C07 → C09 → C10 cũ (đổi giờ, báo lỗi từ
+  // lần bảo trì, thông báo dựa trên yêu cầu bảo trì của gói) không còn tiền đề. Chỉ kiểm phần đã bỏ; C07 / C09 với bảo trì một lần chưa
+  // viết vì chưa xác nhận được luồng thanh toán của bảo trì một lần trên backend thật
+  test('C06 (đã bỏ): không còn đặt lượt bảo trì của gói, màn Gói của bạn không có nút Đặt lịch', async () => {
+    const gone = await S.call('CUSTOMER', 'POST', `/customers/me/after-sales/maintenance/${crypto.randomUUID()}/book`, {
+      preferredStartsAt: `${F.vnDate(9)}T09:00:00+07:00`,
+      note: null,
+    })
+    assert.equal(gone.status, 404)
     const page = await as('CUSTOMER', '/customer/packages')
-    await page.getByRole('button', { name: 'Đặt lịch' }).first().click()
-    const book = page.getByRole('dialog', { name: 'Đặt lịch bảo trì' })
-    await book.getByLabel('Ghi chú').fill('Gọi trước 30 phút')
-    let t = mark()
-    await book.getByRole('button', { name: 'Đặt lịch' }).click()
-    await expectCall('C06', t, 201)
-    await page.waitForURL(/\/customer\/after-sales\/[0-9a-f-]{36}$/)
-    const requestId = page.url().split('/').pop()
-    const r = await request(requestId)
-    assert.equal(r.kind, 'MAINTENANCE')
-    const entitlements = (await S.must('CUSTOMER', 'GET', '/customers/me/after-sales/subscriptions')).find(
-      (s) => s.subscriptionId === state.maintenanceSubscriptionId,
-    ).entitlements
-    const entitlementId = entitlements.find((e) => e.status === 'BOOKED').entitlementId
-    // Lượt còn lại (chưa đặt) là lượt backend sẽ mở việc nhắc kinh doanh sau `customerResponseHours` (giai đoạn 6)
-    state.followUpEntitlementId = entitlements.find((e) => e.status === 'AVAILABLE').entitlementId
-    const rebook = await S.call('CUSTOMER', 'POST', `/customers/me/after-sales/maintenance/${entitlementId}/book`, {
-      preferredStartsAt: r.preferredStartsAt,
-      note: null,
-    })
-    assert.ok(rebook.status >= 400, `đặt lại lượt đã đặt: ${rebook.status}`)
-
-    await F.scheduleVisit(
-      requestId,
-      r.preferredStartsAt,
-      new Date(Date.parse(r.preferredStartsAt) + 2 * 3600_000).toISOString(),
-    )
-    await page.reload()
-    await page.getByRole('button', { name: 'Đổi giờ' }).click()
-    const move = page.getByRole('dialog', { name: 'Đổi giờ hẹn' })
-    t = mark()
-    await move.getByRole('button', { name: 'Đổi giờ' }).click()
-    await expectCall('C07', t)
-    await page.getByText('Đã đổi giờ.').waitFor()
-    const moved = await S.must('CUSTOMER', 'GET', `/customers/me/after-sales/requests/${requestId}`)
-    assert.deepEqual(
-      moved.visits.map((v) => v.status),
-      ['CANCELLED'],
-    )
-
-    // Quản lý xếp buổi sớm hơn giờ khách chọn → khách xác nhận → kỹ thuật viên làm, ghi phát hiện
-    const visitId = await F.scheduleVisit(requestId, F.vnAt(30 * 60_000), F.vnAt(3 * 3600_000))
-    await S.must('CUSTOMER', 'POST', `/customers/me/after-sales/requests/${requestId}/confirm-appointment`)
-    await F.startVisit(visitId)
-    await S.must('TECH', 'POST', `/technicians/me/after-sales/visits/${visitId}/work-report`, {
-      report: 'Đã vệ sinh tấm pin, siết đầu nối',
-      results: [],
-      replacements: [],
-      findingNote: 'Dây DC hộp nối bị lỏng',
-    })
-    const late = await S.call('CUSTOMER', 'POST', `/customers/me/after-sales/requests/${requestId}/reschedule`, {
-      preferredStartsAt: `${F.vnDate(12)}T08:00:00+07:00`,
-      note: null,
-    })
-    assert.ok(late.status >= 400, `đổi giờ khi đã làm xong: ${late.status}`)
-
-    await page.reload()
-    await page.getByText('Dây DC hộp nối bị lỏng').first().waitFor()
-    await page.getByRole('button', { name: 'Báo lỗi' }).click()
-    const report = page.getByRole('dialog', { name: 'Báo lỗi phát hiện khi bảo trì' })
-    t = mark()
-    await report.getByRole('button', { name: 'Gửi báo lỗi' }).click()
-    await expectCall('C09', t, 201)
-    await page.waitForURL(
-      (u) => /\/customer\/after-sales\/[0-9a-f-]{36}$/.test(u.pathname) && !u.pathname.endsWith(requestId),
-    )
-    assert.equal(
-      await page.getByRole('link', { name: 'Xem yêu cầu bảo trì' }).getAttribute('href'),
-      `/customer/after-sales/${requestId}`,
-    )
-    const created = await S.must('CUSTOMER', 'GET', `/customers/me/after-sales/requests/${page.url().split('/').pop()}`)
-    assert.deepEqual([created.kind, created.originRequestId], ['FAULT', requestId])
-
-    t = mark()
-    await page.goto(page.url().replace(/\/customer\/.*$/, '/customer/notifications'))
-    await expectCall('C10', t)
-    await page.getByText('Đã có kết quả xét hỗ trợ thiên tai').first().waitFor()
-    await page.getByText('Việc sửa chữa đã dừng').first().waitFor()
-    const other = await S.must('CUSTOMER2', 'GET', '/customers/me/after-sales/notifications')
-    assert.ok(!other.some((n) => n.requestId === requestId), 'khách khác không thấy thông báo của khách này')
+    assert.equal(await page.getByRole('button', { name: 'Đặt lịch' }).count(), 0)
   })
 
   test('M04: bảo trì lẻ chưa làm → không thực hiện được (thiếu lý do bị chặn); yêu cầu báo lỗi thì backend từ chối', async () => {

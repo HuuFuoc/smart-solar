@@ -8,7 +8,6 @@ export type PackageRequest = {
   price?: number
   /** Format: int32 */
   durationMonths?: number
-  visitMonths?: number[] | null
   coveredDisasterTypes?: string[] | null
   /** Format: double */
   coveragePercent?: number | null

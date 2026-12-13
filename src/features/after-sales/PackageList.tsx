@@ -7,6 +7,8 @@ import {
   formatPercent,
   visitMonthsLabel,
   isMaintenance,
+  isWarrantyExtensionKind,
+  WARRANTY_EXTENSION_SCOPE,
   packageKindLabel,
 } from '@/features/after-sales/afterSalesDisplay'
 import { isPerPanelUnit, pricingUnitOf } from '@/features/after-sales/packagePricing'
@@ -25,6 +27,7 @@ const priceFact = (p: PackageView) => ({
 
 function packageFacts(p: PackageView): KV[] {
   const common: KV[] = [priceFact(p), { k: 'Thời hạn', v: formatDurationMonths(p.durationMonths) }]
+  if (isWarrantyExtensionKind(p.kind)) return [...common, { k: 'Phạm vi', v: WARRANTY_EXTENSION_SCOPE }]
   if (isMaintenance(p.kind))
     return [
       ...common,
@@ -83,6 +86,7 @@ const DIVIDED = 'lg:border-l lg:border-line lg:pl-6'
 /** Thẻ một gói đang bán: tên loại gói, tên và mô tả gói, dải số liệu chính */
 function PackageCard({ pkg: p, onBuy }: { pkg: PackageView; onBuy: (pkg: PackageView) => void }) {
   const maintenance = isMaintenance(p.kind)
+  const extension = isWarrantyExtensionKind(p.kind)
   const kindTitle = packageKindLabel(p.kind)
   const subtitle = [p.name !== kindTitle ? p.name : null, p.description].filter(Boolean).join(': ')
   return (
@@ -105,7 +109,11 @@ function PackageCard({ pkg: p, onBuy }: { pkg: PackageView; onBuy: (pkg: Package
         <Metric label="Thời hạn" className={DIVIDED}>
           {formatDurationMonths(p.durationMonths)}
         </Metric>
-        {maintenance ? (
+        {extension ? (
+          <Metric label="Phạm vi" className={cx(DIVIDED, 'lg:col-span-2')}>
+            {WARRANTY_EXTENSION_SCOPE}
+          </Metric>
+        ) : maintenance ? (
           <Metric label="Lịch bảo trì" className={cx(DIVIDED, 'lg:col-span-2')}>
             <span className="tnum">{p.visitMonths.length} lượt</span>, vào {visitMonthsLabel(p.visitMonths)} tính từ khi
             gói bắt đầu
@@ -121,7 +129,7 @@ function PackageCard({ pkg: p, onBuy }: { pkg: PackageView; onBuy: (pkg: Package
           </>
         )}
       </div>
-      {!maintenance && (
+      {!maintenance && !extension && (
         <p className="mt-3 text-meta text-fg-2">Thiên tai được bảo vệ: {disasterTypesLabel(p.coveredDisasterTypes)}</p>
       )}
     </article>

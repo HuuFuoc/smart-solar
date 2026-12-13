@@ -1,5 +1,4 @@
 import { Link } from 'react-router'
-import { ENTITLEMENT_STATUSES } from '@/common/afterSales'
 import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
@@ -167,30 +166,6 @@ export function StaffSubscriptionDialog({
                       </Td>
                       <Td className="tnum text-right">{p.unitCount}</Td>
                       <Td className="tnum">{period(p.originalWarrantyStartsAt, p.originalWarrantyEndsAt)}</Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
-            </section>
-          )}
-
-          {s.entitlements && s.entitlements.length > 0 && (
-            <section className="mt-4" aria-label="Lượt bảo trì">
-              <h3 className="mb-2 text-body font-semibold text-fg">Lượt bảo trì</h3>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Tháng</Th>
-                    <Th>Khoảng thời gian</Th>
-                    <Th>Trạng thái</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.entitlements.map((e) => (
-                    <Tr key={e.entitlementId}>
-                      <Td className="tnum">Tháng {e.planMonth}</Td>
-                      <Td className="tnum">{period(e.periodStartsAt, e.periodEndsAt)}</Td>
-                      <Td>{(ENTITLEMENT_STATUSES[e.status] ?? { label: e.status }).label}</Td>
                     </Tr>
                   ))}
                 </tbody>

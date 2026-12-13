@@ -1,4 +1,3 @@
-import type { EntitlementView } from '@/types/res/customerAfterSalesRes'
 // Viết tay vì swagger của tag ManagerAfterSales chỉ khai "200 OK"
 
 import type { BundledPackageStatus } from '@/types/res/paymentPlanRes'
@@ -126,5 +125,4 @@ export type StaffSubscriptionView = {
   supportConsumed: number
   supportAvailable: number | null
   coveredPanels: StaffCoveredPanelView[]
-  entitlements: EntitlementView[] | null
 }

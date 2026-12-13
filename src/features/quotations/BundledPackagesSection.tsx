@@ -12,7 +12,8 @@ import {
 import { bundledKindLabel } from '@/features/after-sales/servicePackageDisplay'
 import { panelProblemText } from '@/features/quotations/bundledPackageDisplay'
 import {
-  BUNDLED_KINDS,
+  cartPackageKinds,
+  isSelectableBundledKind,
   customerTotal,
   packageEditing,
   packageOfKind,
@@ -72,7 +73,7 @@ export function BundledPackagesSection({
   const money = (amount: number) => formatQuotationMoney(amount, q.currency)
   const panels = validPanelQuantity(q)
   const rows: { kind: string; pkg: QuotationServicePackageView | null }[] = cart
-    ? BUNDLED_KINDS.map((kind) => ({ kind, pkg: packageOfKind(q, kind) }))
+    ? cartPackageKinds(q).map((kind) => ({ kind, pkg: packageOfKind(q, kind) }))
     : packages.map((pkg) => ({ kind: pkg.kind, pkg }))
 
   async function removePackage(p: QuotationServicePackageView) {
@@ -152,6 +153,11 @@ export function BundledPackagesSection({
                           .join(', ')
                       : 'Chưa chọn'}
                   </p>
+                  {cart && pkg && !isSelectableBundledKind(kind) && (
+                    <p className="text-meta text-fg-2">
+                      Bảo trì định kỳ đã ngừng bán: bỏ gói này rồi chốt lại báo giá.
+                    </p>
+                  )}
                   {flagged && (
                     <p className="text-meta text-danger">Gói này không còn bán được: bỏ hoặc đổi gói rồi chốt lại.</p>
                   )}
@@ -175,16 +181,18 @@ export function BundledPackagesSection({
                     <div className="flex flex-wrap gap-2 lg:justify-end">
                       {pkg ? (
                         <>
-                          <Button
-                            icon="swap_horiz"
-                            variant="soft"
-                            size="sm"
-                            disabled={writing || !editing.canSelect}
-                            onClick={() => setPicking(kind as BundledKind)}
-                          >
-                            Đổi gói
-                            <span className="sr-only"> {pkg.packageName}</span>
-                          </Button>
+                          {isSelectableBundledKind(kind) && (
+                            <Button
+                              icon="swap_horiz"
+                              variant="soft"
+                              size="sm"
+                              disabled={writing || !editing.canSelect}
+                              onClick={() => setPicking(kind as BundledKind)}
+                            >
+                              Đổi gói
+                              <span className="sr-only"> {pkg.packageName}</span>
+                            </Button>
+                          )}
                           <IconButton
                             icon="delete"
                             label={`Bỏ ${pkg.packageName}`}

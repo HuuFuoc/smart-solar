@@ -1,7 +1,6 @@
 import type { ContractView } from '@/types/res/customerContractsRes'
 import type { AcceptanceView, InstallationCustomerView } from '@/types/res/customerInstallationsRes'
 import type {
-  CollectionCaseView,
   ContractPaymentPlanView,
   InstallmentPaymentView,
   InstallmentView,
@@ -9,7 +8,7 @@ import type {
 } from '@/types/res/paymentPlanRes'
 
 // Luật của gói thanh toán 30/70, bám backend 7d27054 (PaymentPlanCalculator, InstallmentPaymentHandlers.PayableProblem,
-// PaperSignatureHandlers, InstallationCustomerAcceptance, CollectionHandlers, FinanceOverview). Chỉ để bật / tắt nút và báo trước
+// PaperSignatureHandlers, InstallationCustomerAcceptance, FinanceOverview). Chỉ để bật / tắt nút và báo trước
 // khi gửi; backend vẫn kiểm lại. Số tiền 30% / 70% luôn lấy từ backend, không tính ở đây. Không import giá trị qua "@/" để chạy
 // được bằng node --test
 
@@ -17,9 +16,6 @@ export const SIGNED_PAGES_MAX = 50
 export const SIGNATURE_NOTE_MAX = 500
 export const ACCEPTANCE_REASON_MAX = 2000
 export const ACCEPTANCE_EVIDENCE_MAX = 10
-export const COLLECTION_SUMMARY_MAX = 2000
-export const COLLECTION_REASON_MAX = 1000
-export const COLLECTION_EVIDENCE_MAX = 10
 export const FINANCE_PERIOD_MAX_DAYS = 366
 
 // ---------- Phân nhánh 30/70 và hợp đồng cũ ----------
@@ -80,8 +76,6 @@ export function planPermissions(role: PlanViewerRole, { assigned = true }: { ass
     /** Nghiệm thu chỉ khách */
     canAccept: role === 'customer',
     /** Ghi theo dõi công nợ; xem xét pháp lý / đóng hồ sơ chỉ quản lý, quản trị */
-    canRecordCollection: role === 'sales' || staffWriter,
-    canDecideCollection: staffWriter,
   } as const
 }
 
@@ -269,47 +263,6 @@ export function acceptanceErrors(decision: AcceptanceDecision, reason: string, e
   if (evidenceCount > ACCEPTANCE_EVIDENCE_MAX) errors.evidence = `Tối đa ${ACCEPTANCE_EVIDENCE_MAX} tệp.`
   if (decision === 'ACCEPT' && evidenceCount > 0) errors.evidence = 'Ảnh chỉ gửi kèm khi yêu cầu làm lại.'
   return errors
-}
-
-// ---------- Thu hồi công nợ ----------
-
-export type CollectionRole = 'sales' | 'manager' | 'admin'
-export type CollectionKind = 'CONTACT' | 'NEGOTIATION' | 'AGREEMENT' | 'NOTE'
-
-export const isCollectionOpen = (c: Pick<CollectionCaseView, 'status'>) => c.status !== 'RESOLVED'
-
-/** Chuyển quản lý: kinh doanh, quản lý, quản trị; không khi đã chuyển / đang xem xét pháp lý / đã đóng */
-export const canEscalate = (c: Pick<CollectionCaseView, 'status'>) =>
-  isCollectionOpen(c) && c.status !== 'ESCALATED_TO_MANAGER' && c.status !== 'LEGAL_REVIEW_REQUIRED'
-
-/** Chuyển xem xét pháp lý: chỉ quản lý / quản trị */
-export const canRequestLegalReview = (c: Pick<CollectionCaseView, 'status'>, role: CollectionRole) =>
-  role !== 'sales' && isCollectionOpen(c) && c.status !== 'LEGAL_REVIEW_REQUIRED'
-
-/** Đóng hồ sơ: chỉ quản lý / quản trị. Đóng không có nghĩa khách đã trả */
-export const canResolve = (c: Pick<CollectionCaseView, 'status'>, role: CollectionRole) =>
-  role !== 'sales' && isCollectionOpen(c)
-
-export function collectionActivityErrors(
-  form: { kind: CollectionKind; summary: string; promisedPaymentDate: string; evidenceCount: number },
-  today: string,
-) {
-  const errors: { summary?: string; promisedPaymentDate?: string; evidence?: string } = {}
-  const text = form.summary.trim()
-  if (!text) errors.summary = 'Ghi lại đã trao đổi gì với khách.'
-  else if (text.length > COLLECTION_SUMMARY_MAX) errors.summary = `Tối đa ${COLLECTION_SUMMARY_MAX} ký tự.`
-  if (form.kind === 'AGREEMENT') {
-    if (!form.promisedPaymentDate) errors.promisedPaymentDate = 'Ghi ngày khách hẹn trả.'
-    else if (form.promisedPaymentDate < today) errors.promisedPaymentDate = 'Ngày hẹn không trước hôm nay.'
-  }
-  if (form.evidenceCount > COLLECTION_EVIDENCE_MAX) errors.evidence = `Tối đa ${COLLECTION_EVIDENCE_MAX} tệp.`
-  return errors
-}
-
-export function collectionReasonError(reason: string) {
-  const text = reason.trim()
-  if (!text) return 'Ghi lý do.'
-  return text.length > COLLECTION_REASON_MAX ? `Tối đa ${COLLECTION_REASON_MAX} ký tự.` : null
 }
 
 // ---------- Báo cáo tài chính ----------

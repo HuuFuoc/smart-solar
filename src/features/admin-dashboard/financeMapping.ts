@@ -11,6 +11,10 @@ export type FinanceKpis = {
   outstanding: MoneyBucket
   outstandingDueNow: MoneyBucket
   overdue: MoneyBucket
+  /** Mọi khoản DUE đã qua hạn (backend a82c8bb): số khoản và tổng tiền */
+  overdueInstallments: MoneyBucket
+  /** Số khoản quá hạn khách đã được báo (overdue_notified_at), không suy từ số khoản */
+  overdueNotified: number
   fullyPaid: MoneyBucket
   planContracts: MoneyBucket
   collected: { count: number; amount: number }
@@ -30,6 +34,8 @@ export function financeKpis(v: FinanceOverviewView): FinanceKpis {
     outstanding: v.outstanding,
     outstandingDueNow: v.outstandingDueNow,
     overdue: v.balancesOverdue,
+    overdueInstallments: v.overdueInstallments,
+    overdueNotified: v.overdueCustomersNotified,
     fullyPaid: v.fullyPaid,
     planContracts: v.paymentPlanContracts,
     collected: collectedInPeriod(v),
@@ -122,7 +128,3 @@ export const STAGE_ORDER = [
   'BALANCE_DUE',
   'FULLY_PAID',
 ] as const
-
-/** Hồ sơ công nợ đang mở, xếp theo số tiền giảm dần */
-export const openCasesRanked = (v: FinanceOverviewView) =>
-  [...v.openCollectionCasesByStatus].filter((b) => b.count > 0).sort((a, b) => b.amount - a.amount)

@@ -1,4 +1,3 @@
-import type { CashReceiptView } from '@/types/res/cashReceiptsRes'
 import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
 // Viết tay vì swagger của tag CustomerAfterSales chỉ khai "200 OK". Theo record C# của backend `main` (6025bc1):
@@ -56,6 +55,7 @@ export type PackageView = {
   price: number
   durationMonths: number
   /** Chỉ gói MAINTENANCE: các tháng có lượt bảo trì */
+  /** Bản chụp lịch của gói MAINTENANCE cũ (bảo trì định kỳ đã ngừng, backend a82c8bb); rỗng với gói khác */
   visitMonths: number[]
   /** Chỉ gói DISASTER_PROTECTION */
   coveredDisasterTypes: DisasterType[]
@@ -207,18 +207,6 @@ export type PanelEligibilityView = {
   excludedPanels?: ExcludedPanelView[] | null
 }
 
-/** Một lượt bảo trì của gói MAINTENANCE */
-export type EntitlementView = {
-  entitlementId: string
-  planMonth: number
-  periodStartsAt: string
-  periodEndsAt: string
-  status: string
-  currentRequestId: string | null
-  extendedUntil: string | null
-  consumedAt: string | null
-}
-
 /**
  * GET /api/customers/me/after-sales/subscriptions và kết quả của POST .../subscriptions/{id}/cancel.
  * Giá và quyền lợi là bản chụp lúc mua. `startsAt` / `endsAt` null cho tới khi đã thanh toán VÀ công trình đã bàn giao
@@ -247,15 +235,12 @@ export type SubscriptionView = {
   supportConsumed: number
   /** Hạn mức kỳ còn lại; null khi gói không có hạn mức kỳ */
   supportAvailable: number | null
-  /** Chỉ gói MAINTENANCE */
-  remainingVisits: number | null
   /** Hạn thanh toán của đơn đang chờ */
   checkoutExpiresAt: string | null
   /** Lần thanh toán đang gắn với gói, xem bằng GET .../payments/{attemptId} */
   currentPaymentAttemptId: string | null
   paidAt: string | null
   cancellationRequestedAt: string | null
-  entitlements: EntitlementView[]
   // Backend 763cb0b (luôn có). Máy chủ cũ không trả các trường dưới: coverageScope thiếu nghĩa là INSTALLATION như trước
   /** INSTALLATION: cả công trình (gói theo hệ thống); PANEL: chỉ các tấm được phân bổ */
   coverageScope: CoverageScope
@@ -330,20 +315,16 @@ export type PackagePaymentLineView = {
 export type PackagePaymentState = 'AWAITING_CASH_CONFIRMATION' | 'PAID' | (string & {})
 
 /**
- * GET /api/customers/me/after-sales/package-payments/{attemptId} (backend 1cc8805): đơn mua gói riêng trả tiền mặt. `receiptStatus`
- * là trạng thái phiếu thu mới nhất (SUBMITTED, REJECTED, ACCEPTED) hoặc null khi kỹ thuật viên chưa gửi. Khách không thấy phiếu thu:
- * `currentCashReceipt` và `cashReceipts` luôn null ở đường của khách
+ * GET /api/customers/me/after-sales/package-payments/{attemptId} (backend 1cc8805): đơn mua gói riêng trả tiền mặt. Backend a82c8bb
+ * đã bỏ `receiptStatus`, `currentCashReceipt`, `cashReceipts`: kỹ thuật viên phụ trách xác nhận thẳng đã nhận tiền
  */
 export type PackagePaymentView = {
   paymentAttemptId: string
   contractId: string
   amount: number
   paymentState: PackagePaymentState
-  receiptStatus: string | null
   payment: PaymentAttemptView
   packages: PackagePaymentLineView[]
-  currentCashReceipt: CashReceiptView | null
-  cashReceipts: CashReceiptView[] | null
 }
 
 // Yêu cầu bảo hành, sửa chữa, bảo trì. Khách, kinh doanh và quản lý dùng chung ServiceRequestView; chỉ nhân viên có `history`
@@ -601,7 +582,6 @@ export type ServiceRequestView = {
   warrantySourceRequestId: string | null
   originRequestId: string | null
   duplicateOfRequestId: string | null
-  maintenanceEntitlementId: string | null
   /** NO_FAULT_FOUND | REPAIRED | MAINTENANCE_DONE | CUSTOMER_ABSENT */
   outcome: string | null
   customerDecisionReason: string | null

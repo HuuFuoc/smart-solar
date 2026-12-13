@@ -189,18 +189,20 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     assert.ok(issued.totalAmount > 0, 'giá và tổng do backend tính')
     state.quotationId = issued.quotationId
 
-    // Kinh doanh không còn lệnh ghi báo giá: backend trả 410 ENDPOINT_RETIRED
+    // Kinh doanh không còn lệnh ghi báo giá: backend a82c8bb đã xoá route, trả 404 RESOURCE_NOT_FOUND
     const retired = await S.call('SALES', 'POST', `/survey-requests/${state.surveyRequestId}/quotations/generate`)
-    assert.equal(retired.status, 410)
-    assert.equal(retired.error?.code, 'ENDPOINT_RETIRED')
+    assert.equal(retired.status, 404)
+    assert.equal(retired.error?.code, 'RESOURCE_NOT_FOUND')
 
     // Khách không còn đọc / duyệt báo giá trong ứng dụng
     for (const path of ['/customers/me/quotations', `/customers/me/quotations/${state.quotationId}`]) {
       const gone = await S.call('CUSTOMER', 'GET', path)
-      assert.equal(gone.status, 410, path)
+      assert.equal(gone.status, 404, path)
     }
-    const accept = await S.call('CUSTOMER', 'POST', `/customers/me/quotations/${state.quotationId}/accept`)
-    assert.equal(accept.status, 410)
+    for (const action of ['accept', 'reject', 'revision-request']) {
+      const retiredAction = await S.call('CUSTOMER', 'POST', `/customers/me/quotations/${state.quotationId}/${action}`)
+      assert.equal(retiredAction.status, 404, action)
+    }
   })
 
   test('K04: trình bày, khách đồng ý tại công trình → backend lập đúng một hợp đồng 30/70 bản nháp, giao diện mở trang hợp đồng', async () => {
@@ -234,12 +236,14 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     assert.equal(list.items.length, 1, 'đúng một hợp đồng cho báo giá')
     assert.equal(list.items[0].paymentPlan, 'DEPOSIT_30_BALANCE_70')
 
-    // Thanh toán 100% báo giá đã bỏ
+    // Thanh toán 100% báo giá đã bỏ: POST trả 405 vì cùng đường dẫn vẫn còn GET (xem trạng thái lần thanh toán cũ)
     const retired = await S.call('TECH', 'POST', `/technician/quotations/${state.quotationId}/payment`, {
       method: 'ONLINE',
     })
-    assert.equal(retired.status, 410)
-    assert.equal(retired.error?.code, 'ENDPOINT_RETIRED')
+    assert.equal(retired.status, 405)
+    const stillRead = await S.call('TECH', 'GET', `/technician/quotations/${state.quotationId}/payment`)
+    assert.notEqual(stillRead.status, 404, 'GET thanh toán báo giá vẫn còn')
+    assert.notEqual(stillRead.status, 405, 'GET thanh toán báo giá vẫn còn')
   })
 
   test('Khách đọc bản nháp 30/70 trước khi trả: điều khoản của backend, hai khoản 30% + 70% đúng bằng tổng', async () => {
@@ -458,7 +462,7 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     await page.locator('#installation-schedule').getByRole('link', { name: 'Mở công trình' }).waitFor()
   })
 
-  test('Quyền: kinh doanh chỉ đọc, khách khác không thấy, kỹ thuật viên không xác nhận tiền; endpoint đã bỏ trả 410', async () => {
+  test('Quyền: kinh doanh chỉ đọc, khách khác không thấy, kỹ thuật viên không xác nhận tiền; endpoint đã xoá trả 404', async () => {
     const sales = await as('SALES', `/ops/contracts/${state.contractId}`)
     await sales.getByRole('heading', { name: /^Hợp đồng / }).waitFor()
     await sales.locator('#installments').waitFor()
@@ -496,26 +500,25 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
       fileId: state.contractId,
       officialDocumentSha256: 'x',
     })
-    assert.equal(scan.status, 410)
+    assert.equal(scan.status, 404)
     const internal = await S.call('MANAGER', 'POST', `/installation-projects/${state.projectId}/acceptance`, {
       expectedRevision: 0,
       note: 'Kiểm thử',
       evidenceFileId: null,
     })
-    assert.equal(internal.status, 410)
+    assert.equal(internal.status, 404)
     // Bước của luồng cũ trên hợp đồng 30/70
     const legacy = await S.call('MANAGER', 'POST', `/contracts/${state.contractId}/publish`, { revision: 0 })
     assert.equal(legacy.status >= 400 && legacy.status < 500, true)
   })
 
-  test('Thi công khi backend báo đủ điều kiện (checklist, phân công, giờ); không cần trả đủ 100%', async () => {
+  test('Thi công khi backend báo đủ điều kiện (hợp đồng, khảo sát, phân công, giờ); không cần trả đủ 100%', async () => {
     const tv = await S.must('TECH', 'GET', `/technicians/me/installation-projects/${state.projectId}`)
-    assert.equal(tv.canStart, false, 'chưa tới giờ / chưa xong checklist thì chưa bắt đầu được')
+    assert.equal(tv.canStart, false, 'chưa tới giờ thì chưa bắt đầu được')
     const tooEarly = await S.call('TECH', 'POST', `/technicians/me/installation-projects/${state.projectId}/start`)
     assert.ok(tooEarly.status >= 400 && tooEarly.status < 500, `bắt đầu khi chưa đủ điều kiện: ${tooEarly.status}`)
 
     const startsAt = await F.assignSoon(state.projectId)
-    await F.satisfyChecklist(state.projectId)
     await F.acceptAndWait(state.projectId, startsAt)
     const page = await as('TECH', `/tech/installations/${state.projectId}`)
     const t = mark()
@@ -617,11 +620,11 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
 
   test('Khoản 70% bằng QR trong ứng dụng khách → hợp đồng PAID, đủ điều kiện xem xét chuyển quyền sở hữu', async () => {
     // Sau bán không gộp khoản 70% vào link mua gói
-    const pkg = await F.createPackage('MAINTENANCE', `Bảo trì kiểm thử ${tag}`, 1_000_000)
+    // Bảo trì định kỳ đã ngừng (backend a82c8bb): kiểm bằng gói bảo vệ thiên tai
+    const pkg = await F.createPackage('DISASTER_PROTECTION', `Thiên tai kiểm thử ${tag}`, 1_000_000)
     const bundle = await S.call('CUSTOMER', 'POST', '/customers/me/after-sales/purchases', {
       contractId: state.contractId,
-      maintenancePackageId: pkg,
-      disasterPackageId: null,
+      disasterPackageId: pkg,
       includeContract: true,
     })
     assert.equal(bundle.status >= 400 && bundle.status < 500, true, `gộp khoản 70% vào mua gói: ${bundle.status}`)
@@ -656,57 +659,64 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     assert.equal(again.error?.code, 'CONTRACT_INSTALLMENT_ALREADY_PAID')
   })
 
-  test('Khoản 30% tiền mặt (hợp đồng thứ hai): kỹ thuật viên không xác nhận được; quản lý chỉ xem; kinh doanh xác nhận có phiếu thu → chờ ký giấy', async () => {
-    const second = await F.planContract('CUSTOMER2', `Nhà kho ${tag}`, state.productId, { through: 'agreed' })
-    let page = await as('TECH', `/tech/contracts/${second.contractId}`)
-    await page.locator('#installments').getByRole('button', { name: 'Khách trả tiền mặt' }).click()
-    let t = mark()
-    await page
-      .getByRole('dialog', { name: 'Khách trả tiền mặt?' })
-      .getByRole('button', { name: 'Ghi trả tiền mặt' })
-      .click()
-    await sawPath('POST', /\/technician\/contracts\/\{id\}\/installments\/1\/payment$/, t)
-    await page.getByText(/Chờ kinh doanh xác nhận đã thu/).waitFor()
-    assert.equal(
-      await page.getByRole('button', { name: 'Xác nhận đã thu' }).count(),
-      0,
-      'kỹ thuật viên không xác nhận tiền',
-    )
-    const pending = await S.must('TECH', 'GET', `/technician/contracts/${second.contractId}/installments/1/payment`)
-    assert.equal(pending.paymentState, 'AWAITING_CASH_CONFIRMATION')
-    assert.equal(
-      (await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)).status,
-      'DRAFT',
-      'chọn tiền mặt chưa phải đã trả',
-    )
+  // Lỗi thời từ Business V4 (backend 0b95388) và a82c8bb: cọc chỉ mở sau khi khách và quản lý đã ký, tiền mặt 30/70 do kỹ thuật viên phụ
+  // trách xác nhận trên ứng dụng di động (POST /technician/contracts/{id}/installments/{n}/payment/cash/confirm), không còn kinh doanh
+  // xác nhận phiếu thu. Cần viết lại với bước ký trong ứng dụng; bỏ qua có lý do thay vì xoá
+  test(
+    'Khoản 30% tiền mặt (hợp đồng thứ hai): kỹ thuật viên không xác nhận được; quản lý chỉ xem; kinh doanh xác nhận có phiếu thu → chờ ký giấy',
+    { skip: 'Lỗi thời: Business V4 đổi người xác nhận tiền mặt và thời điểm mở cọc; chờ viết lại' },
+    async () => {
+      const second = await F.planContract('CUSTOMER2', `Nhà kho ${tag}`, state.productId, { through: 'agreed' })
+      let page = await as('TECH', `/tech/contracts/${second.contractId}`)
+      await page.locator('#installments').getByRole('button', { name: 'Khách trả tiền mặt' }).click()
+      let t = mark()
+      await page
+        .getByRole('dialog', { name: 'Khách trả tiền mặt?' })
+        .getByRole('button', { name: 'Ghi trả tiền mặt' })
+        .click()
+      await sawPath('POST', /\/technician\/contracts\/\{id\}\/installments\/1\/payment$/, t)
+      await page.getByText(/Chờ kinh doanh xác nhận đã thu/).waitFor()
+      assert.equal(
+        await page.getByRole('button', { name: 'Xác nhận đã thu' }).count(),
+        0,
+        'kỹ thuật viên không xác nhận tiền',
+      )
+      const pending = await S.must('TECH', 'GET', `/technician/contracts/${second.contractId}/installments/1/payment`)
+      assert.equal(pending.paymentState, 'AWAITING_CASH_CONFIRMATION')
+      assert.equal(
+        (await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)).status,
+        'DRAFT',
+        'chọn tiền mặt chưa phải đã trả',
+      )
 
-    // Từ 29/11/2026 (backend PaymentDeskRoles.CashWrite) tiền mặt do kinh doanh / quản trị xác nhận; quản lý chỉ xem
-    page = await as('MANAGER', `/manage/contracts/${second.contractId}`)
-    await page.locator('#installments').waitFor()
-    assert.equal(
-      await page.locator('#installments').getByRole('button', { name: 'Xác nhận đã thu' }).count(),
-      0,
-      'quản lý không xác nhận tiền mặt',
-    )
-    page = await as('SALES', `/ops/contracts/${second.contractId}`)
-    await page.locator('#installments').getByRole('button', { name: 'Xác nhận đã thu' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền mặt' })
-    await dialog.locator('#cash-receipt').fill(`PT-30-${tag}`)
-    await dialog
-      .locator('input[type=file]')
-      .setInputFiles({ name: 'phieu-thu.png', mimeType: 'image/png', buffer: S.tinyPng() })
-    t = mark()
-    await dialog.getByRole('button', { name: 'Xác nhận đã nhận tiền' }).click()
-    await sawPath('POST', /\/manager\/payments\/\{id\}\/cash\/confirm$/, t)
-    await F.poll(
-      async () => (await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)).status === 'AWAITING_SIGNATURE',
-      'tiền mặt được kinh doanh xác nhận',
-    )
-    const c = await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)
-    assert.equal(c.paymentPlan.depositPaid, true)
-    assert.equal(c.paymentPlan.installments[0].status, 'PAID')
-    state.cashContractId = second.contractId
-  })
+      // Từ 29/11/2026 (backend PaymentDeskRoles.CashWrite) tiền mặt do kinh doanh / quản trị xác nhận; quản lý chỉ xem
+      page = await as('MANAGER', `/manage/contracts/${second.contractId}`)
+      await page.locator('#installments').waitFor()
+      assert.equal(
+        await page.locator('#installments').getByRole('button', { name: 'Xác nhận đã thu' }).count(),
+        0,
+        'quản lý không xác nhận tiền mặt',
+      )
+      page = await as('SALES', `/ops/contracts/${second.contractId}`)
+      await page.locator('#installments').getByRole('button', { name: 'Xác nhận đã thu' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền mặt' })
+      await dialog.locator('#cash-receipt').fill(`PT-30-${tag}`)
+      await dialog
+        .locator('input[type=file]')
+        .setInputFiles({ name: 'phieu-thu.png', mimeType: 'image/png', buffer: S.tinyPng() })
+      t = mark()
+      await dialog.getByRole('button', { name: 'Xác nhận đã nhận tiền' }).click()
+      await sawPath('POST', /\/manager\/payments\/\{id\}\/cash\/confirm$/, t)
+      await F.poll(
+        async () => (await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)).status === 'AWAITING_SIGNATURE',
+        'tiền mặt được kinh doanh xác nhận',
+      )
+      const c = await S.must('MANAGER', 'GET', `/contracts/${second.contractId}`)
+      assert.equal(c.paymentPlan.depositPaid, true)
+      assert.equal(c.paymentPlan.installments[0].status, 'PAID')
+      state.cashContractId = second.contractId
+    },
+  )
 
   test('Không trang nào của giai đoạn này gọi endpoint đã bỏ', () => {
     const retired = evidence.filter(

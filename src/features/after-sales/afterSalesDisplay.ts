@@ -27,17 +27,13 @@ export function paymentStatusMeta(status: string, method?: string | null): { lab
 }
 
 /**
- * Nhãn trạng thái đơn mua gói trả tiền mặt theo `paymentState` + `receiptStatus` của backend (1cc8805). Phiếu thu đã gửi chưa phải
- * đã thanh toán: chỉ PAID mới là đã thanh toán. Trạng thái khác dùng nhãn của lần thanh toán tiền mặt
+ * Nhãn trạng thái đơn mua gói trả tiền mặt theo `paymentState` của backend. Business V4: kỹ thuật viên phụ trách xác nhận đã nhận
+ * tiền trên ứng dụng di động, không còn phiếu thu (backend a82c8bb). Chỉ PAID mới là đã thanh toán
  */
-export function packagePaymentMeta(paymentState: string, receiptStatus: string | null): { label: string; tone: Tone } {
+export function packagePaymentMeta(paymentState: string): { label: string; tone: Tone } {
   if (paymentState === 'PAID') return { label: 'Đã thanh toán', tone: 'ok' }
-  if (paymentState === 'AWAITING_CASH_CONFIRMATION') {
-    if (receiptStatus === 'SUBMITTED')
-      return { label: 'Đã gửi phiếu thu, chờ nhân viên kinh doanh xác nhận', tone: 'info' }
-    if (receiptStatus === 'REJECTED') return { label: 'Phiếu thu cần được kiểm tra lại', tone: 'warn' }
-    return { label: 'Chờ kỹ thuật viên thu tiền và gửi phiếu thu', tone: 'warn' }
-  }
+  if (paymentState === 'AWAITING_CASH_CONFIRMATION')
+    return { label: 'Chờ kỹ thuật viên xác nhận đã nhận tiền mặt', tone: 'warn' }
   return paymentStatusMeta(paymentState, 'CASH')
 }
 
@@ -54,6 +50,11 @@ export function disasterTypesLabel(types: string[]) {
 }
 
 export const isMaintenance = (kind: string) => kind === SERVICE_PACKAGE_KINDS.maintenance
+/** Gia hạn bảo hành: không có quyền lợi thiên tai; mỗi đơn mua cho đúng một tấm pin (backend a82c8bb) */
+export const isWarrantyExtensionKind = (kind: string) => kind === SERVICE_PACKAGE_KINDS.warrantyExtension
+/** Câu phạm vi của gói gia hạn bảo hành, dùng chung cho bảng quản trị và thẻ gói của khách */
+export const WARRANTY_EXTENSION_SCOPE =
+  'Một tấm pin mỗi đơn; bắt đầu khi bảo hành của hãng hết và không trước lúc trả tiền'
 
 export function packageKindLabel(kind: string) {
   return SERVICE_PACKAGE_KIND_LABELS[kind] ?? kind

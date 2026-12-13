@@ -148,7 +148,6 @@ export const ENDPOINTS = {
     evidenceUrl: (requestId: string, evidenceId: string) =>
       `/customers/me/after-sales/requests/${encode(requestId)}/evidence/${encode(evidenceId)}/url`,
     // Lượt bảo trì của gói, đổi giờ, xin xét lại hỗ trợ thiên tai, báo lỗi từ lần bảo trì, thông báo
-    bookMaintenance: (entitlementId: string) => `/customers/me/after-sales/maintenance/${encode(entitlementId)}/book`,
     reschedule: (requestId: string) => `/customers/me/after-sales/requests/${encode(requestId)}/reschedule`,
     reconsideration: (requestId: string) => `/customers/me/after-sales/requests/${encode(requestId)}/reconsideration`,
     reportFault: (requestId: string) => `/customers/me/after-sales/requests/${encode(requestId)}/report-fault`,
@@ -334,9 +333,6 @@ export const ENDPOINTS = {
     quotationPayment: (quotationId: string) => `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment`,
     quotationPaymentCancel: (quotationId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cancel`,
-    // Phiếu thu gửi trước Business V4: chỉ còn đọc ảnh. Từ V4 kỹ thuật viên xác nhận tiền mặt trên ứng dụng di động
-    quotationCashReceiptEvidenceUrl: (quotationId: string, receiptId: string) =>
-      `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash-receipts/${encode(receiptId)}/evidence/url`,
     // Mang thiết bị đi sửa, trả và lắp lại, tách một thiết bị khỏi lô, so serial trên thiết bị với công trình
     pickupReceipts: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-receipts`,
     cancelPickup: (visitId: string, receiptId: string) =>
@@ -416,10 +412,6 @@ export const ENDPOINTS = {
   managerPayments: {
     base: '/manager/payments',
     cashConfirm: (attemptId: string) => `/manager/payments/${encode(attemptId)}/cash/confirm`,
-    // Lịch sử phiếu thu kỹ thuật viên gửi trước Business V4 (?status=&kind=&page=&pageSize=), chỉ đọc
-    cashReceipts: '/manager/payments/cash-receipts',
-    cashReceipt: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}`,
-    cashReceiptEvidenceUrl: (receiptId: string) => `/manager/payments/cash-receipts/${encode(receiptId)}/evidence/url`,
   },
 
   // Điều phối kỹ thuật viên cho công trình chưa có người nhận lịch (quản lý và quản trị)
@@ -544,15 +536,12 @@ export const ENDPOINTS = {
   },
 
   // Tệp tải lên kho S3, mọi vai trò
-  // Gói thanh toán 30/70 (backend 7d27054): khoản trả, trang hợp đồng giấy đã ký, danh sách hợp đồng, thu hồi công nợ, tài chính
+  // Gói thanh toán 30/70 (backend 7d27054): khoản trả, trang hợp đồng giấy đã ký, danh sách hợp đồng, tài chính
   installments: {
     technician: (contractId: string, sequence: number) =>
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment`,
     technicianCancel: (contractId: string, sequence: number) =>
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cancel`,
-    /** Ảnh phiếu thu gửi trước Business V4 (chỉ đọc) */
-    technicianCashReceiptEvidenceUrl: (contractId: string, sequence: number, receiptId: string) =>
-      `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cash-receipts/${encode(receiptId)}/evidence/url`,
     customer: (contractId: string, sequence: number) =>
       `/customers/me/contracts/${encode(contractId)}/installments/${sequence}/payment`,
     customerCancel: (contractId: string, sequence: number) =>
@@ -583,14 +572,6 @@ export const ENDPOINTS = {
   },
   customerAcceptance: {
     decide: (projectId: string) => `/customers/me/installation-projects/${encode(projectId)}/acceptance`,
-  },
-  collections: {
-    base: '/collections',
-    byId: (caseId: string) => `/collections/${encode(caseId)}`,
-    activities: (caseId: string) => `/collections/${encode(caseId)}/activities`,
-    escalate: (caseId: string) => `/collections/${encode(caseId)}/escalate`,
-    legalReview: (caseId: string) => `/collections/${encode(caseId)}/legal-review`,
-    resolve: (caseId: string) => `/collections/${encode(caseId)}/resolve`,
   },
   adminFinance: {
     overview: '/admin/finance/overview',

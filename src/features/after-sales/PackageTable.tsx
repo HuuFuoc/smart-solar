@@ -8,6 +8,8 @@ import {
   packageSaleMeta,
   visitMonthsLabel,
   isMaintenance,
+  isWarrantyExtensionKind,
+  WARRANTY_EXTENSION_SCOPE,
 } from '@/features/after-sales/afterSalesDisplay'
 import { pricingUnitOf } from '@/features/after-sales/packagePricing'
 import { formatUnitPrice, pricingUnitLabel } from '@/features/after-sales/servicePackageDisplay'
@@ -17,6 +19,13 @@ import { formatMoney } from '@/utils/format'
 const vnd = (amount: number | null) => formatMoney(amount, 'VND')
 
 function Benefits({ p }: { p: PackageView }) {
+  if (isWarrantyExtensionKind(p.kind))
+    return (
+      <>
+        Gia hạn bảo hành theo từng tấm pin
+        <p className="text-meta text-fg-3">{WARRANTY_EXTENSION_SCOPE}</p>
+      </>
+    )
   if (isMaintenance(p.kind))
     return (
       <>

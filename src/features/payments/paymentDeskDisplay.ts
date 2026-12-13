@@ -42,5 +42,5 @@ export function cashConfirmerLabel(attempt: {
   evidenceFileId?: string | null
 }) {
   if (attempt.method !== 'CASH' || attempt.status !== 'PAID' || !attempt.confirmedByUserId) return null
-  return attempt.evidenceFileId ? 'Nhân viên xác nhận có ảnh phiếu thu' : 'Kỹ thuật viên xác nhận đã nhận tiền'
+  return attempt.evidenceFileId ? 'nhân viên (kèm ảnh phiếu thu)' : 'kỹ thuật viên phụ trách'
 }

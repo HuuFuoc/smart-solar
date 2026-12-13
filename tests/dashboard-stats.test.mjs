@@ -20,13 +20,8 @@ import {
   weekOf,
 } from '../src/features/dashboard/dashboardStats.ts'
 import { countProjectGroups, projectGroupOf } from '../src/features/dashboard/projectGroups.ts'
-import { financeKpis, installmentsByStatus, openCasesRanked } from '../src/features/admin-dashboard/financeMapping.ts'
-import {
-  collectionStats,
-  contractsByMonth,
-  myLiveContracts,
-  salesFunnel,
-} from '../src/features/sales-dashboard/salesStats.ts'
+import { financeKpis, installmentsByStatus } from '../src/features/admin-dashboard/financeMapping.ts'
+import { contractsByMonth, myLiveContracts, salesFunnel } from '../src/features/sales-dashboard/salesStats.ts'
 
 const bucket = (key, count = 0, amount = 0) => ({ key, count, amount })
 
@@ -51,13 +46,8 @@ function financeView(over = {}) {
     acceptedUnpaid: bucket('ACCEPTED_UNPAID', 1, 70_000_000),
     fullyPaid: bucket('FULLY_PAID'),
     contractsByStage: [],
-    openCollectionCasesByStatus: [
-      bucket('CONTACTED', 1, 10),
-      bucket('SALES_CONTACT_REQUIRED', 2, 90),
-      bucket('X', 0, 0),
-    ],
-    negotiations: bucket('NEGOTIATIONS'),
-    escalations: bucket('ESCALATIONS'),
+    overdueInstallments: bucket('OVERDUE_INSTALLMENTS', 1, 70_000_000),
+    overdueCustomersNotified: 1,
     depositsCollected: bucket('DEPOSITS_COLLECTED', 2, 60_000_000),
     balancesCollected: bucket('BALANCES_COLLECTED', 1, 7_000_000),
     installmentsCollectedByMethod: [bucket('ONLINE', 2, 60_000_000), bucket('CASH', 1, 7_000_000)],
@@ -162,11 +152,14 @@ describe('báo cáo tài chính', () => {
     const unpaid = [deposit, balance].reduce((s, g) => s + g.amount.due + g.amount.overdue + g.amount.pending, 0)
     assert.equal(unpaid, v.outstanding.amount)
   })
-  test('hồ sơ công nợ: bỏ nhóm rỗng, xếp theo số tiền', () => {
-    assert.deepEqual(
-      openCasesRanked(financeView()).map((b) => b.key),
-      ['SALES_CONTACT_REQUIRED', 'CONTACTED'],
-    )
+  test('quá hạn lấy nguyên số backend (backend a82c8bb): không cộng từ danh sách, không suy số đã thông báo từ số khoản', () => {
+    const k = financeKpis({
+      ...financeView(),
+      overdueInstallments: bucket('OVERDUE_INSTALLMENTS', 3, 210_000_000),
+      overdueCustomersNotified: 2,
+    })
+    assert.deepEqual({ ...k.overdueInstallments }, { key: 'OVERDUE_INSTALLMENTS', count: 3, amount: 210_000_000 })
+    assert.equal(k.overdueNotified, 2)
   })
 })
 
@@ -237,59 +230,6 @@ describe('kinh doanh', () => {
     assert.deepEqual(rows, [
       { month: '2026-10', plan: 0, legacy: 0 },
       { month: '2026-11', plan: 1, legacy: 1 },
-    ])
-  })
-  test('công nợ: mở / đóng theo tháng, cần liên hệ, hẹn trả đã quá ngày', () => {
-    const cases = [
-      {
-        caseId: '1',
-        status: 'SALES_CONTACT_REQUIRED',
-        amountDue: 70,
-        openedAt: '2026-11-02T00:00:00Z',
-        resolvedAt: null,
-        promisedPaymentDate: null,
-      },
-      {
-        caseId: '2',
-        status: 'AGREEMENT_RECORDED',
-        amountDue: 50,
-        openedAt: '2026-10-02T00:00:00Z',
-        resolvedAt: null,
-        promisedPaymentDate: '2026-11-10',
-      },
-      {
-        caseId: '3',
-        status: 'AGREEMENT_RECORDED',
-        amountDue: 50,
-        openedAt: '2026-10-05T00:00:00Z',
-        resolvedAt: null,
-        promisedPaymentDate: '2026-11-25',
-      },
-      {
-        caseId: '4',
-        status: 'RESOLVED',
-        amountDue: 20,
-        openedAt: '2026-09-01T00:00:00Z',
-        resolvedAt: '2026-11-01T00:00:00Z',
-        promisedPaymentDate: null,
-      },
-    ]
-    const s = collectionStats(cases, ['2026-10', '2026-11'], '2026-11-19')
-    assert.equal(s.open.length, 3)
-    assert.deepEqual(s.byStatus.get('AGREEMENT_RECORDED'), { count: 2, amount: 100 })
-    assert.deepEqual(
-      s.contactRequired.map((c) => c.caseId),
-      ['1'],
-    )
-    assert.deepEqual(
-      s.brokenPromises.map((c) => c.caseId),
-      ['2'],
-    )
-    assert.equal(s.resolved, 1)
-    assert.equal(s.resolvedLast30Days, 1)
-    assert.deepEqual(s.trend, [
-      { month: '2026-10', opened: 2, resolved: 0 },
-      { month: '2026-11', opened: 1, resolved: 1 },
     ])
   })
 })

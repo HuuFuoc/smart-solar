@@ -1,5 +1,4 @@
 import type {
-  EntitlementView,
   InstalledAssetView,
   ServiceRequestView,
   ServiceVisitView,
@@ -46,22 +45,10 @@ const vnMidnight = (day: string) => Date.parse(`${day}T00:00:00+07:00`)
 export const shiftDay = (day: string, days: number) => vnDay(vnMidnight(day) + days * DAY_MS)
 const moment = (ms: number) => momentFormat.format(ms)
 
-// ---------- Lượt bảo trì của gói ----------
-
-export const BOOKABLE_STATUSES: readonly string[] = ['AVAILABLE', 'NOT_COMPLETED']
-
-/** Lượt đặt lịch được: còn lượt (chưa đặt / lần trước chưa thực hiện) và gói đang hiệu lực */
-export const isBookable = (e: Pick<EntitlementView, 'status'>, s: Pick<SubscriptionView, 'status' | 'projectId'>) =>
-  BOOKABLE_STATUSES.includes(e.status) && s.status === 'ACTIVE' && s.projectId !== null
-
-/** Hạn đặt của một lượt: tới khi gói hết hạn, hoặc tới hạn được kéo dài khi Smart Solar làm chậm */
-export const entitlementDeadline = (e: Pick<EntitlementView, 'extendedUntil'>, s: Pick<SubscriptionView, 'endsAt'>) =>
-  e.extendedUntil ?? s.endsAt
-
 export type BookingLimits = {
   now: number
   leadDays: number
-  /** Đầu kỳ của lượt; null khi không theo lượt của gói (bảo trì lẻ) */
+  /** Đầu kỳ được đặt; null khi không có (bảo trì định kỳ đã ngừng, backend a82c8bb) */
   periodStartsAt: string | null
   /** Giờ hẹn phải trước mốc này; null khi không có hạn */
   latestAt: string | null
@@ -93,19 +80,6 @@ export function preferredStartProblem(startsAt: string, { now, leadDays, periodS
     return `Lượt bảo trì này đặt được từ ${moment(Date.parse(periodStartsAt))}.`
   if (latestAt && start >= Date.parse(latestAt))
     return `Chọn giờ trước ${moment(Date.parse(latestAt))}, hạn của lượt này.`
-  return null
-}
-
-/** Lượt của gói gắn với một yêu cầu bảo trì, để đổi giờ theo đúng kỳ và hạn của lượt */
-export function entitlementOf(
-  r: Pick<ServiceRequestView, 'maintenanceEntitlementId'>,
-  subscriptions: SubscriptionView[],
-) {
-  if (!r.maintenanceEntitlementId) return null
-  for (const subscription of subscriptions) {
-    const entitlement = subscription.entitlements.find((e) => e.entitlementId === r.maintenanceEntitlementId)
-    if (entitlement) return { entitlement, subscription }
-  }
   return null
 }
 

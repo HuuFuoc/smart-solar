@@ -211,10 +211,6 @@ export function AdminOverview({ view }: { view: AdminOverviewView }) {
                   k: 'Lịch khảo sát chưa làm',
                   v: <span className="tnum">{number.format(view.outstandingSurveyAppointments)}</span>,
                 },
-                {
-                  k: 'Khung thi công chờ khách chọn',
-                  v: <span className="tnum">{number.format(view.openInstallationSlotOffers)}</span>,
-                },
               ]}
             />
           </PanelBody>

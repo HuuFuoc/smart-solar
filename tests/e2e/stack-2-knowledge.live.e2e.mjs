@@ -78,14 +78,15 @@ describe('2. Kho tri thức, RAG, trợ lý', { skip }, () => {
   })
 
   test('G02/G01/G03: khách hỏi trợ lý, câu trả lời có nguồn, mở lại đúng phiên sau tải lại; người khác không mở được', async () => {
-    // Tài liệu đã duyệt chia sẻ thì mọi vai trò hỏi được; đổi người đọc đã bỏ (410)
+    // Tài liệu đã duyệt chia sẻ thì mọi vai trò hỏi được; đổi người đọc đã bỏ (backend a82c8bb xoá route: 404)
     const doc = await S.must('ADMIN', 'GET', `/admin/knowledge-documents/${state.kbDocId}`)
     const retired = await S.call('ADMIN', 'PUT', `/admin/knowledge-documents/${state.kbDocId}/audience`, {
       revision: doc.revision,
       audience: 'CUSTOMER',
       reason: 'kiểm thử',
     })
-    assert.equal(retired.status, 410)
+    assert.equal(retired.status, 404)
+    assert.equal(retired.error?.code, 'RESOURCE_NOT_FOUND')
     const page = await as('CUSTOMER', '/customer/dashboard')
     const t = mark()
     await page.getByRole('button', { name: 'Trợ lý', exact: true }).click()

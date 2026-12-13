@@ -79,18 +79,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
         items: [
           { label: 'Hợp đồng', to: ROUTES.ops.contracts, icon: 'history_edu', alsoActiveOn: [ROUTES.ops.contract] },
           { label: 'Thu tiền', to: ROUTES.ops.payments, icon: 'payments' },
-          {
-            label: 'Phiếu thu tiền mặt',
-            to: ROUTES.ops.cashReceipts,
-            icon: 'receipt_long',
-            alsoActiveOn: [ROUTES.ops.cashReceipt],
-          },
-          {
-            label: 'Thu hồi công nợ',
-            to: ROUTES.ops.collections,
-            icon: 'request_quote',
-            alsoActiveOn: [ROUTES.ops.collection],
-          },
         ],
       },
       {
@@ -120,18 +108,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
           },
           { label: 'Ký xác nhận hợp đồng', to: ROUTES.manage.contractReviews, icon: 'fact_check' },
           { label: 'Thu tiền', to: ROUTES.manage.payments, icon: 'payments' },
-          {
-            label: 'Phiếu thu tiền mặt',
-            to: ROUTES.manage.cashReceipts,
-            icon: 'receipt_long',
-            alsoActiveOn: [ROUTES.manage.cashReceipt],
-          },
-          {
-            label: 'Thu hồi công nợ',
-            to: ROUTES.manage.collections,
-            icon: 'request_quote',
-            alsoActiveOn: [ROUTES.manage.collection],
-          },
           { label: 'Lịch thi công', to: ROUTES.manage.installationSchedules, icon: 'event_note' },
           { label: 'Thi công', to: ROUTES.manage.installations, icon: 'construction' },
           { label: 'Bảo hành, sửa chữa', to: ROUTES.manage.afterSales, icon: 'build' },
@@ -172,18 +148,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
           { label: 'Điều phối', to: ROUTES.admin.dispatch, icon: 'support_agent' },
           { label: 'Hợp đồng', to: ROUTES.admin.contracts, icon: 'history_edu', alsoActiveOn: [ROUTES.admin.contract] },
           { label: 'Thu tiền', to: ROUTES.admin.payments, icon: 'payments' },
-          {
-            label: 'Phiếu thu tiền mặt',
-            to: ROUTES.admin.cashReceipts,
-            icon: 'receipt_long',
-            alsoActiveOn: [ROUTES.admin.cashReceipt],
-          },
-          {
-            label: 'Thu hồi công nợ',
-            to: ROUTES.admin.collections,
-            icon: 'request_quote',
-            alsoActiveOn: [ROUTES.admin.collection],
-          },
           { label: 'Lịch thi công', to: ROUTES.admin.installationSchedules, icon: 'event_note' },
           { label: 'Thi công', to: ROUTES.admin.installations, icon: 'construction' },
           { label: 'Bảo hành, sửa chữa', to: ROUTES.admin.afterSales, icon: 'build' },

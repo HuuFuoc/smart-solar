@@ -1,6 +1,5 @@
 /* Sinh tự động từ docs/api/swagger.json bằng `npm run gen:api`, KHÔNG sửa tay. */
 import type { PaymentAttemptView } from '@/types/res/customerPaymentsRes'
-import type { CashReceiptView } from '@/types/res/contractDirectoryRes'
 
 export type ServiceQuotationPaymentView = {
   /** Format: uuid */
@@ -12,6 +11,4 @@ export type ServiceQuotationPaymentView = {
   customerAmount?: number
   nothingToPay?: boolean
   current?: PaymentAttemptView
-  currentCashReceipt?: CashReceiptView
-  cashReceipts?: CashReceiptView[] | null
 }

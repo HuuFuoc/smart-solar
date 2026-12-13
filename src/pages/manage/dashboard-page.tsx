@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { BarList, type BarListItem } from '@/components/common/charts/BarList'
 import { ChartPanel } from '@/components/common/charts/ChartPanel'
-import { SERIES, STATUS_COLOR, formatCount, formatVndCompact } from '@/components/common/charts/chartTheme'
+import { SERIES, STATUS_COLOR, formatCount } from '@/components/common/charts/chartTheme'
 import { KpiLabel } from '@/components/common/charts/KpiLabel'
 import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
@@ -16,7 +16,6 @@ import { isOpenProject } from '@/features/dashboard/projectGroups'
 import { ProjectStatusChart } from '@/features/dashboard/ProjectStatusChart'
 import { ScheduleTimeline, type TimelineItem } from '@/features/dashboard/ScheduleTimeline'
 import { addDays, formatDateVn, todayVn } from '@/features/scheduling/schedulingDisplay'
-import { useCollectionsQuery } from '@/hooks/useCollections'
 import { useDispatchQueueQuery } from '@/hooks/useDispatch'
 import { useStaffInstallationSchedulesQuery } from '@/hooks/useInstallationSchedules'
 import { useServiceRequestsQuery } from '@/hooks/useManagerAfterSales'
@@ -53,8 +52,6 @@ export function ManageDashboardPage() {
   const pendingCashQuery = usePendingCashCount()
   const rescheduleQuery = useStaffInstallationSchedulesQuery('RESCHEDULE_REQUIRED')
   const schedulesQuery = useStaffInstallationSchedulesQuery(null)
-  const escalatedQuery = useCollectionsQuery({ status: 'ESCALATED_TO_MANAGER', openOnly: true, page: 1, pageSize: 5 })
-  const legalQuery = useCollectionsQuery({ status: 'LEGAL_REVIEW_REQUIRED', openOnly: true, page: 1, pageSize: 5 })
 
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data])
   const open = projects.filter((p) => isOpenProject(p.status))
@@ -68,18 +65,9 @@ export function ManageDashboardPage() {
   const serviceTodo = (requestsQuery.data ?? []).filter((r) => isTodo(r.status, 'manager')).length
   const pendingCash = pendingCashQuery.data ?? 0
   const reschedule = rescheduleQuery.data ?? []
-  const escalated = [...(escalatedQuery.data?.items ?? []), ...(legalQuery.data?.items ?? [])]
-  const escalatedTotal = (escalatedQuery.data?.totalItems ?? 0) + (legalQuery.data?.totalItems ?? 0)
 
-  const managerTodo =
-    pendingCash +
-    rework.length +
-    escalatedTotal +
-    reschedule.length +
-    ready +
-    pendingAssignment +
-    openDispatch +
-    serviceTodo
+  // Tiền mặt chờ thu không tính là việc của quản lý: kỹ thuật viên phụ trách xác nhận trên ứng dụng (Business V4)
+  const managerTodo = rework.length + reschedule.length + ready + pendingAssignment + openDispatch + serviceTodo
 
   const loadingCore = projectsQuery.isPending
 
@@ -142,11 +130,10 @@ export function ManageDashboardPage() {
   const actions: ActionItem[] = [
     {
       key: 'cash',
-      label: 'Tiền mặt chờ xác nhận',
-      hint: 'Khách đã chọn trả tiền mặt; xác nhận khi đã nhận tiền',
+      label: 'Tiền mặt chờ kỹ thuật viên xác nhận',
+      hint: 'Kỹ thuật viên phụ trách xác nhận trên ứng dụng khi nhận tiền; theo dõi ở bàn thu tiền',
       count: pendingCash,
       href: ROUTES.manage.payments,
-      urgent: true,
     },
     {
       key: 'rework',
@@ -159,20 +146,6 @@ export function ManageDashboardPage() {
         key: p.projectId,
         label: p.responsibleTechnicianName ? `Kỹ thuật viên ${p.responsibleTechnicianName}` : 'Chưa có kỹ thuật viên',
         href: withId(ROUTES.manage.installation, p.projectId),
-      })),
-    },
-    {
-      key: 'escalated',
-      label: 'Công nợ chuyển lên quản lý',
-      hint: 'Kinh doanh đã chuyển hoặc đang chờ xem xét pháp lý',
-      count: escalatedTotal,
-      href: `${ROUTES.manage.collections}?trang-thai=ESCALATED_TO_MANAGER`,
-      urgent: true,
-      items: escalated.slice(0, 3).map((c) => ({
-        key: c.caseId,
-        label: `${c.customerName}, ${c.contractNumber}`,
-        meta: `${formatVndCompact(c.amountDue)}, ${c.daysOverdue} ngày`,
-        href: withId(ROUTES.manage.collection, c.caseId),
       })),
     },
     {
@@ -224,10 +197,8 @@ export function ManageDashboardPage() {
       pendingCashQuery.refetch(),
       rescheduleQuery.refetch(),
       schedulesQuery.refetch(),
-      escalatedQuery.refetch(),
-      legalQuery.refetch(),
     ])
-  const refreshing = [projectsQuery, schedulesQuery, escalatedQuery].some((q) => q.isFetching && !q.isPending)
+  const refreshing = [projectsQuery, schedulesQuery].some((q) => q.isFetching && !q.isPending)
 
   return (
     <div className="space-y-6">

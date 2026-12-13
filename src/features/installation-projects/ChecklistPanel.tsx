@@ -4,16 +4,10 @@ import { Badge } from '@/components/common/ui/badge'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { SurveyDetailDialog } from '@/features/installation-projects/SurveyDetailDialog'
 import { SurveyFeasibility } from '@/features/installation-projects/SurveyFeasibility'
-import {
-  checklistItemLabel,
-  checklistItemText,
-  checklistStatusLabel,
-} from '@/features/installation-projects/projectDisplay'
-import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import type { InstallationStaffView } from '@/types/res/managerInstallationsRes'
 
 // Điều kiện bắt đầu thi công (quản lý / quản trị xem): hợp đồng đủ hai chữ ký + đã nhận cọc, khảo sát kết luận lắp được.
-// Backend tự xét, không còn bước duyệt điều kiện hay sửa checklist. Checklist của dự án cũ chỉ còn để xem lại
+// Backend tự xét, không còn bước duyệt điều kiện hay checklist (backend a82c8bb đã bỏ hẳn trường checklist khỏi dữ liệu dự án)
 
 function StartConditions({ project }: { project: InstallationStaffView }) {
   const c = project.startConditions
@@ -49,33 +43,6 @@ export function ChecklistPanel({ project }: { project: InstallationStaffView }) 
       <PanelBody>
         <StartConditions project={project} />
         <SurveyFeasibility surveyRequestId={project.surveyRequestId} onView={() => setViewingSurvey(true)} />
-        {project.checklist.length > 0 && (
-          <>
-            <h3 className="mb-2 text-body font-semibold text-fg">Checklist cũ (chỉ xem)</h3>
-            <ul className="divide-y divide-line">
-              {project.checklist.map((item) => {
-                const text = checklistItemText(item)
-                const meta = [
-                  item.isRequired ? null : 'Không bắt buộc',
-                  item.verifiedAt ? `Xác nhận lúc ${formatMoment(item.verifiedAt)}` : null,
-                ].filter(Boolean)
-                return (
-                  <li key={item.itemId} className="py-4 first:pt-0 last:pb-0">
-                    <p className="font-medium text-fg">{checklistItemLabel(item)}</p>
-                    <p className="mt-1">
-                      <Badge tone={item.status === 'SATISFIED' ? 'ok' : 'neutral'}>
-                        {checklistStatusLabel(item.status)}
-                      </Badge>
-                    </p>
-                    {text && <p className="mt-1 text-body text-fg-2">{text}</p>}
-                    {item.note && <p className="mt-1 text-body text-fg-2">{item.note}</p>}
-                    {meta.length > 0 && <p className="tnum mt-1 text-meta text-fg-3">{meta.join('. ')}</p>}
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        )}
       </PanelBody>
       {viewingSurvey && (
         <SurveyDetailDialog surveyRequestId={project.surveyRequestId} onClose={() => setViewingSurvey(false)} />

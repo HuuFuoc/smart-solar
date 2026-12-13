@@ -1,7 +1,6 @@
 // Tên nhóm (routing.ts) -> khoá React Query thật, chỉ lấy từ key factory có sẵn. Thiếu nhóm nào thì TypeScript báo lỗi
 // Cố ý không gồm: năng lượng (energy), ảnh / link tải (evidence), giờ trống (slots, availability), danh mục tĩnh
 
-import { cashReceiptKeys } from '@/hooks/cashReceiptKeys'
 import { paymentPlanKeys } from '@/hooks/paymentPlanKeys'
 import { bookingKeys } from '@/hooks/useBooking'
 import { contractKeys } from '@/hooks/useContracts'
@@ -52,12 +51,8 @@ export const FAMILY_KEYS: Record<Family, readonly Key[]> = {
     [...dispatchKeys.all, 'queue'],
     [...dispatchKeys.all, 'detail'],
   ],
-  // Chỉ danh sách lần thanh toán, không gồm sổ tiền chưa áp (kinh doanh 403); danh sách và chi tiết phiếu thu (chỉ đọc)
-  'staff.payments': [
-    [...paymentDeskKeys.all, 'list'],
-    [...cashReceiptKeys.all, 'queue'],
-    [...cashReceiptKeys.all, 'detail'],
-  ],
+  // Chỉ danh sách lần thanh toán, không gồm sổ tiền chưa áp (kinh doanh 403)
+  'staff.payments': [[...paymentDeskKeys.all, 'list']],
   // Danh sách và chi tiết dự án thi công (điều kiện bắt đầu, lần kiểm tra an toàn); bỏ link tải ảnh, sản lượng
   'staff.installations': [
     [...managerInstallationKeys.all, 'projects'],

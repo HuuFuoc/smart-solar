@@ -63,7 +63,7 @@
   ["M06", "Quản lý", "POST", "/api/manager/after-sales/subscriptions/{subscriptionId}/cancellation-decision"],
   ["M07", "Quản lý", "GET", "/api/manager/after-sales/tasks"],
   ["M08", "Quản lý", "POST", "/api/manager/after-sales/tasks/{taskId}/assign"],
-  ["M09", "Quản lý", "GET", "/api/manager/after-sales/refunds"],
+  ["M09", "Quản lý", "GET", "/api/manager/after-sales/unapplied-money"],
   ["M10", "Quản lý", "POST", "/api/manager/after-sales/refunds/{refundId}/decision"],
   ["T01", "Kỹ thuật viên", "GET", "/api/technicians/me/open-appointments/{appointmentId}"],
   ["T02", "Kỹ thuật viên", "POST", "/api/technicians/me/appointments/{appointmentId}/onsite-survey/amendments"],

@@ -25,9 +25,9 @@ export type FinanceOverviewView = {
   acceptedUnpaid?: MoneyBucket
   fullyPaid?: MoneyBucket
   contractsByStage?: MoneyBucket[] | null
-  openCollectionCasesByStatus?: MoneyBucket[] | null
-  negotiations?: MoneyBucket
-  escalations?: MoneyBucket
+  overdueInstallments?: MoneyBucket
+  /** Format: int32 */
+  overdueCustomersNotified?: number
   depositsCollected?: MoneyBucket
   balancesCollected?: MoneyBucket
   installmentsCollectedByMethod?: MoneyBucket[] | null

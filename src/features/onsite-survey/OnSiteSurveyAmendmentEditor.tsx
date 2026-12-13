@@ -147,7 +147,12 @@ export function OnSiteSurveyAmendmentEditor({
         setErrors(serverOnSiteSurveyErrors(e.fieldErrors, form))
         focusFirstError()
       }
-      setActionError(rateLimitedMessage(e))
+      // Backend a82c8bb: bản bổ sung không đổi gì (kể cả nhập lại đúng giá trị cũ) trả 400 VALIDATION_FAILED, không tạo phiên bản rỗng
+      setActionError(
+        isApiError(e) && e.code === 'VALIDATION_FAILED' && /changes nothing/i.test(e.serverMessage ?? '')
+          ? 'Bản bổ sung không thay đổi gì so với biên bản hiện tại. Sửa ít nhất một ô hoặc thêm tệp rồi gửi lại.'
+          : rateLimitedMessage(e),
+      )
     }
   }
 

@@ -51,8 +51,6 @@ export type PurchaseRequest = {
   /** Format: uuid */
   contractId?: string
   /** Format: uuid */
-  maintenancePackageId?: string | null
-  /** Format: uuid */
   disasterPackageId?: string | null
   includeContract?: boolean
   paymentMethod?: string | null

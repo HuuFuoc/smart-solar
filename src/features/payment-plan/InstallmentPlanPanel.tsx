@@ -201,11 +201,6 @@ export function InstallmentPlanPanel({
             Nội dung hiển thị đúng như hợp đồng đã lập; Smart Solar có thể cập nhật điều khoản sau khi duyệt.
           </Notice>
         )}
-        {actor === 'staff' && plan.legalReviewRequired && (
-          <Notice tone="warn" title="Có hồ sơ công nợ đang chờ xem xét pháp lý">
-            Xem ở mục Thu hồi công nợ.
-          </Notice>
-        )}
         {card ? (
           <PlanTiles plan={plan} now={now} />
         ) : (

@@ -9,6 +9,19 @@ import type { QuotationServicePackageView, QuotationView } from '@/types/res/quo
 export const BUNDLED_KINDS = ['MAINTENANCE', 'DISASTER_PROTECTION'] as const
 export type BundledKind = (typeof BUNDLED_KINDS)[number]
 
+/**
+ * Loại còn chọn mới được trên giỏ (backend a82c8bb: PUT …/service-packages/MAINTENANCE trả 400). Lựa chọn bảo trì cũ trên giỏ nháp vẫn
+ * hiện và bỏ được (DELETE vẫn nhận), không đổi sang gói bảo trì khác
+ */
+export const SELECTABLE_BUNDLED_KINDS: readonly BundledKind[] = ['DISASTER_PROTECTION']
+export const isSelectableBundledKind = (kind: string) => (SELECTABLE_BUNDLED_KINDS as readonly string[]).includes(kind)
+
+/** Dòng của giỏ nháp: các loại còn chọn được, thêm loại cũ đang có gói (để bỏ) */
+export function cartPackageKinds(q: Packages): string[] {
+  const existing = quotationPackages(q).map((p) => p.kind)
+  return BUNDLED_KINDS.filter((kind) => isSelectableBundledKind(kind) || existing.includes(kind))
+}
+
 type Packages = Pick<QuotationView, 'servicePackages'>
 
 /** Máy chủ đã chạy bản có gói đi kèm: QuotationView có mảng `servicePackages` (máy chủ cũ không trả trường này) */

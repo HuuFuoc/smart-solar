@@ -9,7 +9,10 @@ import * as F from './stack-flows.mjs'
 
 const { skip, state, evidence, as, mark, expectCall } = await setupStack('6-followup')
 
-describe('6. Việc nhắc khách của kinh doanh', { skip }, () => {
+// Backend a82c8bb đã bỏ bảo trì định kỳ cùng việc MAINTENANCE_FOLLOW_UP (không còn lượt để nhắc, sales task không còn entitlementId):
+// giai đoạn này không còn tiền đề nên bỏ qua có lý do, không xoá để giữ lịch sử kịch bản
+const retired = 'Việc nhắc đặt lịch bảo trì định kỳ đã bỏ (backend a82c8bb)'
+describe('6. Việc nhắc khách của kinh doanh', { skip: skip || retired }, () => {
   test('M08 + S12 + S13: quản lý giao việc nhắc → kinh doanh bắt đầu → ghi liên hệ (giờ chưa tới bị chặn) → hẹn sau giữ việc mở → không liên lạc được đóng việc', async () => {
     assert.ok(state.followUpEntitlementId && state.maintenancePurchasedAt, 'cần chạy giai đoạn 4 trước')
     const due = Date.parse(state.maintenancePurchasedAt) + 3600_000

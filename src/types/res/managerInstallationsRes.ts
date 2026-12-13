@@ -17,9 +17,6 @@ export type InstallationStatus =
 /** AssignmentStatuses */
 export type InstallationAssignmentStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'REPLACED' | 'COMPLETED' | 'CANCELLED'
 
-/** ChecklistStatuses */
-export type ChecklistStatus = 'PENDING' | 'SATISFIED' | 'NOT_APPLICABLE'
-
 /** AcceptanceDecisions */
 export type AcceptanceDecision = 'PENDING' | 'ACCEPTED' | 'REWORK_REQUESTED'
 
@@ -130,17 +127,6 @@ export type AcceptanceView = {
   decidedBy: AcceptanceDecider | null
 }
 
-export type ChecklistItemView = {
-  itemId: string
-  code: string
-  title: string
-  isRequired: boolean
-  status: ChecklistStatus
-  evidenceFileId: string | null
-  note: string | null
-  verifiedAt: string | null
-}
-
 export type InstallationEventView = {
   eventType: string
   actorUserId: string
@@ -178,8 +164,6 @@ export type InstallationStaffView = {
   evidence: EvidenceView[]
   assets: AssetView[]
   acceptances: AcceptanceView[]
-  /** Checklist cũ, chỉ xem: không còn chặn bắt đầu thi công hay nghiệm thu */
-  checklist: ChecklistItemView[]
   events: InstallationEventView[]
   /** Thiết bị đã lắp so với hợp đồng; null với dự án cũ */
   equipment: EquipmentComparisonView | null

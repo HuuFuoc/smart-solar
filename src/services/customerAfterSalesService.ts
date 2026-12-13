@@ -172,14 +172,6 @@ export function cancelQuotationCash(quotationId: string) {
   return post<PaymentAttemptView>(api.cancelCashQuotation(quotationId))
 }
 
-/**
- * Đặt một lượt bảo trì của gói (201): giờ muốn hẹn cách lúc gửi ít nhất số ngày backend cấu hình (mặc định 7), không trước
- * kỳ của lượt và trước khi gói hết hạn. Tạo một yêu cầu MAINTENANCE gắn với lượt đó
- */
-export function bookMaintenance(entitlementId: string, body: PreferredTimeRequest) {
-  return post<ServiceRequestView>(api.bookMaintenance(entitlementId), body)
-}
-
 /** Đổi giờ muốn hẹn của yêu cầu bảo trì. Backend bỏ qua `note`; buổi đã hẹn chỉ đổi được tới trước giờ hẹn 24 giờ (mặc định) */
 export function rescheduleRequest(requestId: string, body: PreferredTimeRequest) {
   return post<ServiceRequestView>(api.reschedule(requestId), body)

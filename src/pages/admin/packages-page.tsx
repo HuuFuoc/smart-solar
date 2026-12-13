@@ -17,13 +17,14 @@ import { useAdminPackagesQuery, useUpdatePackageMutation } from '@/hooks/useAdmi
 import { errorMessage } from '@/services/api/errors'
 import type { PackageView } from '@/types/res/customerAfterSalesRes'
 
-// Gói dịch vụ sau lắp đặt (chỉ quản trị): bảo vệ thiên tai và bảo trì định kỳ. Loại gói nằm trên địa chỉ (?loai=bao-tri)
-// để Back quay lại đúng tab. Không có API xoá: ngừng bán là ghi lại cả gói với isActive = false
+// Gói dịch vụ sau lắp đặt (chỉ quản trị): bảo vệ thiên tai và gia hạn bảo hành (backend a82c8bb: bảo trì định kỳ đã ngừng, không tạo
+// hay sửa được). Loại gói nằm trên địa chỉ (?loai=gia-han-bao-hanh) để Back quay lại đúng tab. Không có API xoá: ngừng bán là ghi lại
+// cả gói với isActive = false
 
-const { disasterProtection: DISASTER, maintenance: MAINTENANCE } = SERVICE_PACKAGE_KINDS
-type Kind = typeof DISASTER | typeof MAINTENANCE
+const { disasterProtection: DISASTER, warrantyExtension: EXTENSION } = SERVICE_PACKAGE_KINDS
+type Kind = typeof DISASTER | typeof EXTENSION
 
-const KIND_OPTIONS = [DISASTER, MAINTENANCE].map((value) => ({ value, label: packageKindLabel(value) }))
+const KIND_OPTIONS = [DISASTER, EXTENSION].map((value) => ({ value, label: packageKindLabel(value) }))
 
 // Gói đang bán lên trước, rồi theo tên
 const bySale = (a: PackageView, b: PackageView) =>
@@ -31,7 +32,7 @@ const bySale = (a: PackageView, b: PackageView) =>
 
 export function AdminPackagesPage() {
   const [params, setParams] = useSearchParams()
-  const kind: Kind = params.get('loai') === 'bao-tri' ? MAINTENANCE : DISASTER
+  const kind: Kind = params.get('loai') === 'gia-han-bao-hanh' ? EXTENSION : DISASTER
   const query = useAdminPackagesQuery()
   const update = useUpdatePackageMutation()
   const [form, setForm] = useState<{ open: boolean; pkg: PackageView | null }>({ open: false, pkg: null })
@@ -48,7 +49,7 @@ export function AdminPackagesPage() {
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev)
-        if (next === MAINTENANCE) p.set('loai', 'bao-tri')
+        if (next === EXTENSION) p.set('loai', 'gia-han-bao-hanh')
         else p.delete('loai')
         return p
       },

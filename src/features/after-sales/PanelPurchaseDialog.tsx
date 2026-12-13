@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PURCHASE_METHODS } from '@/common/afterSales'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { Checkbox, Field, Select } from '@/components/common/ui/field'
+import { Checkbox, Field, Radio, Select } from '@/components/common/ui/field'
 import { KeyValueList, Notice } from '@/components/common/ui/lists'
 import { Segmented } from '@/components/common/ui/segmented'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
@@ -14,13 +14,18 @@ import {
   defaultPurchaseBody,
   defaultUnits,
   hasSelectionErrors,
+  isSinglePanelKind,
   kindCapacity,
   panelAvailable,
   panelHeld,
   panelPurchaseBody,
+  pickSinglePanel,
   purchaseBlock,
   selectionErrors,
   selectionUnits,
+  singlePanelError,
+  singlePanelOf,
+  singlePanelRejection,
   type PanelSelection,
 } from '@/features/after-sales/panelCoverageRules'
 import {
@@ -42,7 +47,9 @@ import { formatMoney } from '@/utils/format'
 // 100% trước bằng một link riêng, không gộp với hợp đồng; gói chỉ được ghi nhận khi backend báo đã nhận tiền. Backend 45e0452: mua
 // theo số tấm mặc định (`defaultQuantity`, không gửi quantity / targetAssets) hoặc chọn từng tấm; `selectionRequired` thì bắt buộc
 // chọn. Lô không serial mua nguyên lô. Số tiền thật là của lần thanh toán backend tạo. Backend eaea35b: tấm đang mang đi sửa vẫn mua được
-// nhưng khách phải đọc bản công bố và tự tick đồng ý; đổi lựa chọn hay tình trạng tấm đổi thì phải đồng ý lại
+// nhưng khách phải đọc bản công bố và tự tick đồng ý; đổi lựa chọn hay tình trạng tấm đổi thì phải đồng ý lại. Backend a82c8bb: gói
+// gia hạn bảo hành mua cho đúng một tấm mỗi đơn (chọn một tấm, không có "tất cả tấm"); thời hạn do backend tính từ lúc bảo hành của
+// hãng hết, không trước lúc trả tiền
 
 type Method = (typeof PURCHASE_METHODS)[number]['value']
 type Mode = 'DEFAULT' | 'PICK'
@@ -56,6 +63,7 @@ function PanelRow({
   units,
   error,
   disabled,
+  single = false,
   onChange,
 }: {
   panel: PanelAssetView
@@ -63,6 +71,8 @@ function PanelRow({
   units: number
   error: string | undefined
   disabled: boolean
+  /** Gói một tấm mỗi đơn: chọn bằng radio, chọn tấm khác là bỏ tấm cũ */
+  single?: boolean
   onChange: (units: number) => void
 }) {
   const available = panelAvailable(panel, kind)
@@ -75,20 +85,32 @@ function PanelRow({
       : panel.isLot
         ? `Còn ${available}/${panel.quantity} tấm mua được${held > 0 ? `, ${held} tấm đã có gói` : ''}`
         : 'Chưa có gói loại này'
+  const description = [
+    panel.isLot && available > 0 ? `${status}. Lô không serial chỉ mua nguyên lô.` : status,
+    panel.offSite && `Đang mang đi sửa: ${offSiteSummary(panel.offSite).toLocaleLowerCase('vi')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <li className="py-3">
-      <Checkbox
-        checked={units > 0}
-        disabled={disabled || available === 0}
-        onChange={(e) => onChange(e.target.checked ? (panel.isLot ? panel.quantity : 1) : 0)}
-        label={panelLabel(panel)}
-        description={[
-          panel.isLot && available > 0 ? `${status}. Lô không serial chỉ mua nguyên lô.` : status,
-          panel.offSite && `Đang mang đi sửa: ${offSiteSummary(panel.offSite).toLocaleLowerCase('vi')}.`,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      />
+      {single ? (
+        <Radio
+          name="panel-purchase-single"
+          checked={units > 0}
+          disabled={disabled || available === 0}
+          onChange={(e) => e.target.checked && onChange(1)}
+          label={panelLabel(panel)}
+          description={description}
+        />
+      ) : (
+        <Checkbox
+          checked={units > 0}
+          disabled={disabled || available === 0}
+          onChange={(e) => onChange(e.target.checked ? (panel.isLot ? panel.quantity : 1) : 0)}
+          label={panelLabel(panel)}
+          description={description}
+        />
+      )}
       {error && (
         <p className="mt-1 text-meta text-danger" role="alert">
           {error}
@@ -124,9 +146,16 @@ export function PanelPurchaseDialog({
   const kind = pkg?.kind ?? ''
   const block = view ? purchaseBlock(view, kind) : null
   const fallback = view ? defaultUnits(view, kind) : 0
-  // Không có số mặc định (backend yêu cầu chọn tấm) thì chỉ còn cách chọn tấm
-  const mode: Mode = fallback > 0 ? pickedMode : 'PICK'
-  const errors = view ? selectionErrors(view, kind, selection) : { rows: {}, total: null }
+  // Gói một tấm (gia hạn bảo hành) luôn chọn tấm; không có số mặc định (backend yêu cầu chọn tấm) thì cũng chỉ còn cách chọn tấm
+  const single = isSinglePanelKind(kind)
+  const mode: Mode = !single && fallback > 0 ? pickedMode : 'PICK'
+  const errors = !view
+    ? { rows: {}, total: null }
+    : single
+      ? { rows: {}, total: singlePanelError(selection) }
+      : selectionErrors(view, kind, selection)
+  const singleAsset = single ? singlePanelOf(selection) : null
+  const singlePanel = singleAsset ? view?.panels.find((p) => p.assetId === singleAsset) : undefined
   const units = mode === 'DEFAULT' ? fallback : selectionUnits(selection)
   const offSiteIds = view && !block ? offSiteSelection(view.panels, kind, mode, selection) : []
   const gate = useDisclosureGate(contractId, offSiteIds, pkg !== null)
@@ -171,7 +200,11 @@ export function PanelPurchaseDialog({
       onPurchased(result.checkout)
     } catch (e) {
       // Tấm pin, gói và hợp đồng được tải lại sau mọi lần mua (usePurchaseMutation); không tự thử lại với số lượng khác
-      setError(panelPurchaseErrorMessage(e))
+      setError(
+        single && isApiError(e) && e.code === 'SERVICE_PANEL_SELECTION_VALIDATION_FAILED'
+          ? singlePanelRejection(e.details)
+          : panelPurchaseErrorMessage(e),
+      )
       if (gate.take(e)) return
       if (isApiError(e) && e.code && RESELECT_ON.has(e.code)) {
         setSelection({})
@@ -263,13 +296,21 @@ export function PanelPurchaseDialog({
                       { k: 'Đã có gói loại này', v: <span className="tnum">{capacity?.heldUnits ?? 0}</span> },
                       { k: 'Còn mua được', v: <span className="tnum">{capacity?.availableUnits ?? 0}</span> },
                       { k: 'Đã chọn', v: <span className="tnum font-semibold">{units}</span> },
+                      ...(single
+                        ? [{ k: 'Tấm được gia hạn', v: singlePanel ? panelLabel(singlePanel) : 'Chưa chọn' }]
+                        : []),
                       {
                         k: 'Chi phí dự kiến',
                         v: <span className="tnum font-semibold">{formatMoney(pkg.price * units, 'VND')}</span>,
                       },
                     ]}
                   />
-                  {fallback > 0 ? (
+                  {single ? (
+                    <Notice tone="info">
+                      Mỗi đơn gia hạn bảo hành cho đúng một tấm pin. Muốn gia hạn nhiều tấm thì tạo từng đơn cho mỗi
+                      tấm. Thời hạn bắt đầu khi bảo hành của hãng cho tấm đó hết và không trước lúc bạn trả tiền.
+                    </Notice>
+                  ) : fallback > 0 ? (
                     <Field label="Tấm pin cần bảo vệ">
                       <Segmented
                         label="Tấm pin cần bảo vệ"
@@ -295,7 +336,9 @@ export function PanelPurchaseDialog({
                   )}
                   {mode === 'PICK' && (
                     <fieldset>
-                      <legend className="text-body font-medium text-fg">Chọn tấm pin</legend>
+                      <legend className="text-body font-medium text-fg">
+                        {single ? 'Chọn một tấm pin' : 'Chọn tấm pin'}
+                      </legend>
                       <ul className="mt-2 divide-y divide-line border-y border-line">
                         {view.panels.map((panel) => (
                           <PanelRow
@@ -305,8 +348,11 @@ export function PanelPurchaseDialog({
                             units={selection[panel.assetId] ?? 0}
                             error={checked ? errors.rows[panel.assetId] : undefined}
                             disabled={busy}
+                            single={single}
                             onChange={(next) => {
-                              setSelection((s) => ({ ...s, [panel.assetId]: next }))
+                              setSelection((s) =>
+                                single ? pickSinglePanel(panel.assetId) : { ...s, [panel.assetId]: next },
+                              )
                               resetDisclosure()
                             }}
                           />
@@ -371,7 +417,7 @@ export function PanelPurchaseDialog({
             <Button
               icon="payments"
               variant="primary"
-              disabled={!view || Boolean(block) || busy || gate.blocking}
+              disabled={!view || Boolean(block) || busy || gate.blocking || (single && !singleAsset)}
               onClick={() => void confirm()}
             >
               {gate.acknowledging

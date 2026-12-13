@@ -1,7 +1,7 @@
 // Realtime SignalR (backend feat/realtime-signalr-notifications 452ca4a): kiểm gói tin v1, địa chỉ hub, gói tin -> nhóm query theo
 // vai trò, gộp / bỏ lặp, vòng đời kết nối với hub giả, và cách React Query tải lại khi có gói tin. Chạy: npm test
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, test } from 'node:test'
 import { QueryClient, QueryObserver } from '@tanstack/query-core'
@@ -32,7 +32,7 @@ const B = { ...A, eventType: 'NotificationRead', occurredAt: '2026-11-28T06:46:0
 const C = {
   ...A,
   eventId: '22222222-2222-4222-8222-222222222222',
-  notificationType: 'MAINTENANCE_DUE',
+  notificationType: 'PACKAGE_EXPIRING',
   resourceType: 'ServiceSubscription',
   resourceId: '33333333-3333-4333-8333-333333333333',
   occurredAt: '2026-11-28T06:45:01Z',
@@ -201,7 +201,7 @@ describe('FE-RT-06/09/10/11 gói tin -> nhóm query theo vai trò', () => {
     assert.deepEqual(familiesFor('customer', parseEnvelope(B)), ['customer.notifications'])
   })
 
-  test('khách: C nhắc bảo trì -> gói dịch vụ, không đụng hợp đồng', () => {
+  test('khách: C gói sắp hết hạn -> gói dịch vụ, không đụng hợp đồng', () => {
     assert.deepEqual(familiesFor('customer', parseEnvelope(C)), ['customer.notifications', 'customer.subscriptions'])
   })
 
@@ -816,6 +816,8 @@ describe('FE-RT-01/19 gắn kết và phạm vi thay đổi', () => {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l && !l.startsWith('#') && !l.startsWith('owner:'))
-    for (const f of locked) if (f.startsWith('src/')) assert.ok(!read(f).includes('realtime'), f)
+    // File khoá đã bị chủ sở hữu xoá cùng chức năng (vd. trang thu hồi công nợ, backend a82c8bb) thì bỏ qua
+    for (const f of locked)
+      if (f.startsWith('src/') && existsSync(new URL(f, root))) assert.ok(!read(f).includes('realtime'), f)
   })
 })

@@ -271,28 +271,15 @@ export const DASHBOARD_METRICS: Record<string, { label: string; money?: boolean 
   active_installation_warranties: { label: 'Công trình còn bảo hành (cuối kỳ)' },
   fault_requests: { label: 'Yêu cầu báo lỗi' },
   completed_repairs: { label: 'Sửa chữa khách đã nghiệm thu' },
-  completed_maintenance_visits: { label: 'Lượt bảo trì khách đã nghiệm thu' },
-  active_maintenance_subscriptions: { label: 'Gói bảo trì còn hiệu lực (cuối kỳ)' },
+  // Backend a82c8bb: gồm bảo trì một lần và các lượt bảo trì định kỳ cũ; không phải số gói bảo trì đang hiệu lực
+  completed_maintenance_visits: { label: 'Lượt bảo trì đã hoàn thành' },
   active_disaster_subscriptions: { label: 'Gói thiên tai còn hiệu lực (cuối kỳ)' },
   package_purchases: { label: 'Gói đã thanh toán' },
   active_technicians: { label: 'Kỹ thuật viên có lịch làm' },
   technician_service_visits: { label: 'Buổi sau bán đã báo cáo' },
 }
 
-// Phía khách: lượt bảo trì của gói, hỗ trợ thiên tai, thông báo trong ứng dụng
-
-/** EntitlementStatuses: một lượt bảo trì của gói. AVAILABLE và NOT_COMPLETED đặt lịch được khi gói còn hiệu lực */
-export const ENTITLEMENT_STATUSES: Record<string, { label: string; tone: Tone }> = {
-  AVAILABLE: { label: 'Chưa đặt lịch', tone: 'info' },
-  NOT_COMPLETED: { label: 'Chưa thực hiện, đặt lại được', tone: 'info' },
-  BOOKED: { label: 'Đã đặt lịch', tone: 'ok' },
-  CONSUMED: { label: 'Đã bảo trì', tone: 'neutral' },
-  EXPIRED: { label: 'Hết hạn, chưa dùng', tone: 'neutral' },
-  EXPIRED_UNFULFILLED: { label: 'Hết hạn, Smart Solar chưa làm kịp', tone: 'neutral' },
-}
-
-/** Lượt đặt lịch được (BookMaintenanceAsync) */
-export const BOOKABLE_ENTITLEMENT_STATUSES: readonly string[] = ['AVAILABLE', 'NOT_COMPLETED']
+// Phía khách: hỗ trợ thiên tai, thông báo trong ứng dụng
 
 /** ClaimStatuses theo lời của khách */
 export const CUSTOMER_CLAIM_STATUSES: Record<string, { label: string; tone: Tone }> = {
@@ -330,7 +317,8 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   PACKAGE_PAID: 'Đã nhận tiền gói dịch vụ',
   PACKAGE_ACTIVE: 'Gói dịch vụ bắt đầu hiệu lực',
   PACKAGE_EXPIRING: 'Gói dịch vụ sắp hết hạn',
-  MAINTENANCE_DUE: 'Tới tháng bảo trì, mời bạn đặt lịch',
+  // Thông báo cũ của bảo trì định kỳ (đã ngừng, backend a82c8bb không còn gửi); chỉ để đọc lại thông báo đã có
+  MAINTENANCE_DUE: 'Nhắc lượt bảo trì định kỳ (gói đã ngừng)',
   // Thiết bị mang đi sửa (backend 0ff75df)
   EQUIPMENT_PICKUP_ACKNOWLEDGEMENT_REQUESTED: 'Kỹ thuật viên mang thiết bị đi sửa, mời bạn xác nhận phiếu nhận',
   EQUIPMENT_RETURNED_TO_COMPANY: 'Thiết bị đã sửa xong, Smart Solar sẽ hẹn lắp lại',

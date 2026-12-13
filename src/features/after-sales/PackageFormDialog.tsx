@@ -8,7 +8,7 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { Checkbox, Field, Input, Textarea, WithUnit } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { Segmented } from '@/components/common/ui/segmented'
-import { formatDurationMonths, isMaintenance, packageKindLabel } from '@/features/after-sales/afterSalesDisplay'
+import { formatDurationMonths, packageKindLabel } from '@/features/after-sales/afterSalesDisplay'
 import {
   PER_INSTALLATION_LEGACY,
   PER_PANEL,
@@ -19,7 +19,9 @@ import {
 import { priceLabel, pricingUnitLabel } from '@/features/after-sales/servicePackageDisplay'
 import {
   PACKAGE_LIMITS,
+  WARRANTY_EXTENSION_MONTHS,
   emptyPackage,
+  isWarrantyExtension,
   hasErrors,
   parseVnd,
   toPackageRequest,
@@ -43,10 +45,13 @@ import { formatMoney } from '@/utils/format'
 
 const IMAGE_PURPOSE = 'PACKAGE_IMAGE'
 
-const KIND_OPTIONS = [SERVICE_PACKAGE_KINDS.disasterProtection, SERVICE_PACKAGE_KINDS.maintenance].map((value) => ({
-  value,
-  label: packageKindLabel(value),
-}))
+// Backend a82c8bb chỉ nhận hai loại gói bán được; bảo trì định kỳ đã ngừng (400 với MAINTENANCE)
+const KIND_OPTIONS = [SERVICE_PACKAGE_KINDS.disasterProtection, SERVICE_PACKAGE_KINDS.warrantyExtension].map(
+  (value) => ({
+    value,
+    label: packageKindLabel(value),
+  }),
+)
 
 const UNIT_OPTIONS = [PER_PANEL, PER_INSTALLATION_LEGACY].map((value) => ({ value, label: pricingUnitLabel(value) }))
 
@@ -55,7 +60,6 @@ const FIELD_ORDER: PackageField[] = [
   'name',
   'price',
   'durationMonths',
-  'visitMonths',
   'coveredDisasterTypes',
   'coveragePercent',
   'perIncidentLimit',
@@ -77,7 +81,8 @@ function moneyHint(text: string, fallback: string) {
   return value !== null && value > 0 ? `= ${formatMoney(value, 'VND')}` : fallback
 }
 
-function durationHint(text: string) {
+function durationHint(text: string, kind: string) {
+  if (isWarrantyExtension(kind)) return `Chọn ${WARRANTY_EXTENSION_MONTHS.join(', ')} tháng.`
   const months = Number(text.trim())
   return Number.isInteger(months) && months >= 12 && months % 12 === 0
     ? `= ${formatDurationMonths(months)}`
@@ -125,7 +130,7 @@ function PackageForm({
   const image = { url: values.imageUrl, file: imageFile }
   const errors: PackageErrors = checked ? validatePackage(values) : {}
   const imageError = checked ? imageSourceError(image, IMAGE_PURPOSE, false) : undefined
-  const maintenance = isMaintenance(values.kind)
+  const extension = isWarrantyExtension(values.kind)
   const busy = saving || upload.uploading
   const percent = upload.progress === null ? null : Math.round(upload.progress * 100)
 
@@ -209,13 +214,16 @@ function PackageForm({
               label="Loại gói"
               options={KIND_OPTIONS}
               value={values.kind}
-              onChange={(value) => set('kind', value)}
+              onChange={(value) => {
+                set('kind', value)
+                if (isWarrantyExtension(value)) set('pricingUnit', PER_PANEL)
+              }}
               className="sm:w-fit"
             />
             <p className="text-meta text-fg-3">Không đổi được sau khi tạo.</p>
           </div>
         )}
-        {!pkg && (
+        {!pkg && !extension && (
           <div className="flex flex-col gap-2 sm:col-span-2">
             <span className="text-body font-medium text-fg">Đơn vị tính giá</span>
             <Segmented
@@ -228,10 +236,15 @@ function PackageForm({
             <p className="text-meta text-fg-3">
               Không đổi được sau khi tạo.{' '}
               {isPerPanelUnit(values.pricingUnit)
-                ? 'Gói theo tấm pin bán kèm báo giá lắp đặt và mua riêng cho từng tấm sau bàn giao; lượt bảo trì và hạn mức vẫn tính theo kỳ, không nhân theo số tấm.'
+                ? 'Gói theo tấm pin bán kèm báo giá lắp đặt và mua riêng cho từng tấm sau bàn giao; hạn mức vẫn tính theo kỳ, không nhân theo số tấm.'
                 : 'Một giá cho cả công trình, như các gói hiện có. Không bán kèm báo giá lắp đặt.'}
             </p>
           </div>
+        )}
+        {!pkg && extension && (
+          <p className="text-body text-fg-2 sm:col-span-2">
+            Gói gia hạn bảo hành luôn tính theo tấm pin; mỗi đơn mua cho đúng một tấm.
+          </p>
         )}
         {pkg && (
           <p className="text-body text-fg-2 sm:col-span-2">
@@ -302,7 +315,7 @@ function PackageForm({
           required
           htmlFor={f('durationMonths')}
           error={errors.durationMonths}
-          hint={durationHint(values.durationMonths)}
+          hint={durationHint(values.durationMonths, values.kind)}
         >
           <WithUnit unit="tháng">
             <Input
@@ -318,27 +331,7 @@ function PackageForm({
         </Field>
       </div>
 
-      {maintenance ? (
-        <Section title="Lượt bảo trì">
-          <Field
-            label="Tháng có lượt bảo trì"
-            required
-            htmlFor={f('visitMonths')}
-            error={errors.visitMonths}
-            hint="Tính từ khi gói bắt đầu, cách nhau bằng dấu phẩy. Ví dụ 6, 12 là hai lượt, ở tháng thứ 6 và 12."
-            className="sm:col-span-3"
-          >
-            <Input
-              id={f('visitMonths')}
-              className="tnum sm:w-64"
-              value={values.visitMonths}
-              aria-required
-              aria-invalid={invalid('visitMonths')}
-              onChange={(e) => set('visitMonths', e.target.value)}
-            />
-          </Field>
-        </Section>
-      ) : (
+      {!extension && (
         <Section title="Quyền lợi">
           <fieldset className="flex flex-col gap-2 sm:col-span-3">
             <legend className="mb-2 text-body font-medium text-fg">

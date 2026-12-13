@@ -124,7 +124,7 @@ function PackageCashOrder({
   const subscriptions = useSubscriptionsQuery()
   const contractNumber = contracts.data?.find((c) => c.contractId === order.contractId)?.contractNumber
   const statusOf = new Map((subscriptions.data ?? []).map((s) => [s.subscriptionId, s.status]))
-  const meta = packagePaymentMeta(order.paymentState, order.receiptStatus)
+  const meta = packagePaymentMeta(order.paymentState)
   const awaiting = order.paymentState === 'AWAITING_CASH_CONFIRMATION'
   return (
     <>
@@ -169,21 +169,10 @@ function PackageCashOrder({
       <div className="mt-4 space-y-4">
         {awaiting ? (
           <>
-            {order.receiptStatus === 'REJECTED' ? (
-              <Notice tone="warn">
-                Phiếu thu cần được kiểm tra lại. Bạn không phải trả tiền thêm lần nào; kỹ thuật viên sẽ gửi lại phiếu
-                thu cho khoản đã thu.
-              </Notice>
-            ) : order.receiptStatus === 'SUBMITTED' ? (
-              <p className="text-body text-fg-2">
-                Kỹ thuật viên đã gửi phiếu thu. Đơn chỉ được tính là đã thanh toán khi nhân viên kinh doanh xác nhận.
-              </p>
-            ) : (
-              <p className="text-body text-fg-2">
-                Trả tiền mặt cho kỹ thuật viên Smart Solar và giữ phiếu thu giấy. Đơn chỉ được tính là đã thanh toán khi
-                nhân viên kinh doanh xác nhận phiếu thu.
-              </p>
-            )}
+            <p className="text-body text-fg-2">
+              Trả tiền mặt cho kỹ thuật viên Smart Solar phụ trách. Đơn được tính là đã thanh toán khi kỹ thuật viên xác
+              nhận đã nhận tiền trên ứng dụng.
+            </p>
             <Button variant="secondary" icon="refresh" disabled={checking} onClick={onCheck}>
               {checking ? 'Đang kiểm tra…' : 'Kiểm tra lại'}
             </Button>

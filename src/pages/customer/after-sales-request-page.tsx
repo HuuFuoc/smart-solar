@@ -21,8 +21,6 @@ import {
   canReportFaultFromMaintenance,
   canRequestReconsideration,
   canReschedule,
-  entitlementDeadline,
-  entitlementOf,
   maintenanceFinding,
   rescheduleDeadline,
   rescheduleTooLate,
@@ -51,7 +49,6 @@ import {
 import { formatDateOnly } from '@/features/installations/installationDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatAppointment, formatMoment, vnDate } from '@/features/scheduling/schedulingDisplay'
-import { useSubscriptionsQuery } from '@/hooks/useCustomerAfterSales'
 import {
   useCancelRequestMutation,
   useCompletionMutation,
@@ -402,8 +399,6 @@ export function CustomerAfterSalesRequestPage() {
   const cancel = useCancelRequestMutation()
   const completion = useCompletionMutation()
   const reschedule = useRescheduleRequestMutation()
-  // Chỉ để biết kỳ và hạn của lượt bảo trì khi đổi giờ; chưa tải được thì chỉ kiểm thời gian đặt trước
-  const subscriptions = useSubscriptionsQuery()
   const [dialog, setDialog] = useState<'cancel' | 'reject-work' | 'reschedule' | 'reconsider' | 'fault' | null>(null)
   const getUrl = useCallback((evidenceId: string) => getEvidenceUrl(id ?? '', evidenceId), [id])
   usePageCrumb(query.data ? query.data.requestNumber : null)
@@ -415,7 +410,6 @@ export function CustomerAfterSalesRequestPage() {
         const next = nextStep(r)
         const quotation = openQuotation(r)
         const pastQuotations = r.quotations.filter((q) => q !== quotation)
-        const visit = entitlementOf(r, subscriptions.data ?? [])
         return (
           <>
             <PageHeader
@@ -505,11 +499,7 @@ export function CustomerAfterSalesRequestPage() {
               title="Đổi giờ hẹn"
               icon="edit_calendar"
               submitLabel="Đổi giờ"
-              limits={{
-                leadDays: BOOKING_LEAD_DAYS,
-                periodStartsAt: visit?.entitlement.periodStartsAt ?? null,
-                latestAt: visit ? entitlementDeadline(visit.entitlement, visit.subscription) : null,
-              }}
+              limits={{ leadDays: BOOKING_LEAD_DAYS, periodStartsAt: null, latestAt: null }}
               onClose={() => setDialog(null)}
               onSubmit={async (preferredStartsAt) => {
                 await reschedule.mutateAsync({ requestId: r.requestId, preferredStartsAt })

@@ -1,5 +1,5 @@
 // Luật gói thanh toán 30/70: phân nhánh hợp đồng cũ, hạn 72 giờ và quá hạn, trạng thái thanh toán một khoản, hợp đồng giấy nhiều
-// trang, khách nghiệm thu, thu hồi công nợ, khoảng ngày của báo cáo tài chính. Bám backend `main` 7d27054. Chạy: npm test
+// trang, khách nghiệm thu, khoảng ngày của báo cáo tài chính. Bám backend `main` 7d27054. Chạy: npm test
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
@@ -11,15 +11,10 @@ import {
   assignToPages,
   canCancelInstallment,
   canCustomerDecide,
-  canEscalate,
   canFinalizeSignature,
   canOpenInstallment,
   canReplacePage,
-  canRequestLegalReview,
-  canResolve,
   canStartSignature,
-  collectionActivityErrors,
-  collectionReasonError,
   currentPages,
   financePeriodError,
   installmentWaitReason,
@@ -254,43 +249,7 @@ describe('Khách nghiệm thu', () => {
   })
 })
 
-describe('Thu hồi công nợ', () => {
-  test('thoả thuận phải có ngày hẹn; ngày hẹn không đổi hạn', () => {
-    const base = { kind: 'AGREEMENT', summary: 'Khách hẹn chuyển khoản', promisedPaymentDate: '', evidenceCount: 0 }
-    assert.ok(collectionActivityErrors(base, '2026-11-25').promisedPaymentDate)
-    assert.deepEqual(collectionActivityErrors({ ...base, promisedPaymentDate: '2026-11-28' }, '2026-11-25'), {})
-    assert.ok(
-      collectionActivityErrors({ ...base, promisedPaymentDate: '2026-11-20' }, '2026-11-25').promisedPaymentDate,
-    )
-  })
-
-  test('nội dung bắt buộc, tối đa 10 tệp', () => {
-    assert.ok(
-      collectionActivityErrors(
-        { kind: 'CONTACT', summary: '', promisedPaymentDate: '', evidenceCount: 0 },
-        '2026-11-25',
-      ).summary,
-    )
-    assert.ok(
-      collectionActivityErrors({ kind: 'NOTE', summary: 'x', promisedPaymentDate: '', evidenceCount: 11 }, '2026-11-25')
-        .evidence,
-    )
-    assert.equal(collectionReasonError(''), 'Ghi lý do.')
-    assert.equal(collectionReasonError('Khách không nghe máy 3 lần'), null)
-  })
-
-  test('kinh doanh chuyển quản lý được; xem xét pháp lý / đóng hồ sơ chỉ quản lý, quản trị', () => {
-    const open = { status: 'CONTACTED' }
-    assert.equal(canEscalate(open), true)
-    assert.equal(canEscalate({ status: 'ESCALATED_TO_MANAGER' }), false)
-    assert.equal(canRequestLegalReview(open, 'sales'), false)
-    assert.equal(canRequestLegalReview(open, 'manager'), true)
-    assert.equal(canResolve(open, 'sales'), false)
-    assert.equal(canResolve(open, 'admin'), true)
-    assert.equal(canResolve({ status: 'RESOLVED' }, 'admin'), false)
-  })
-})
-
+// Backend a82c8bb: hồ sơ thu hồi công nợ đã bỏ hẳn (GET/POST /api/collections… trả 404); quá hạn chỉ còn là khoản DUE đã qua hạn
 describe('Báo cáo tài chính', () => {
   test('mặc định tháng này, tối đa 366 ngày', () => {
     assert.deepEqual(monthOf('2026-11-19'), { from: '2026-11-01', to: '2026-11-30' })
@@ -313,7 +272,7 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(t.canAccept, false)
   })
 
-  test('kinh doanh chỉ đọc khoản trả (Business V4: kỹ thuật viên xác nhận tiền mặt), ghi công nợ được nhưng không quyết định pháp lý / đóng hồ sơ', () => {
+  test('kinh doanh chỉ đọc khoản trả (Business V4: kỹ thuật viên xác nhận tiền mặt), không còn thu hồi công nợ', () => {
     const s = planPermissions('sales')
     assert.equal(s.installmentActor, 'staff')
     assert.equal(s.canOpenPayment, false)
@@ -322,11 +281,10 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
     assert.equal(s.canPlanSchedule, false)
     assert.equal(s.canManageSchedule, false)
     assert.equal(s.canAccept, false)
-    assert.equal(s.canRecordCollection, true)
-    assert.equal(s.canDecideCollection, false)
+    assert.equal('canRecordCollection' in s, false, 'thu hồi công nợ đã bỏ (backend a82c8bb)')
   })
 
-  test('quản lý, quản trị hỗ trợ trang ký, xem lịch (chỉ quản trị ghi lịch), công nợ, không tự nghiệm thu thay khách; không xác nhận tiền mặt khoản 30/70', () => {
+  test('quản lý, quản trị hỗ trợ trang ký, xem lịch (chỉ quản trị ghi lịch), không tự nghiệm thu thay khách; không xác nhận tiền mặt khoản 30/70', () => {
     for (const role of ['manager', 'admin']) {
       const m = planPermissions(role)
       assert.equal('canConfirmCash' in m, false, role)
@@ -337,8 +295,7 @@ describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
       assert.equal(m.canManageSchedule, role === 'admin', role)
       assert.equal(m.canOpenPayment, false, role)
       assert.equal(m.canAccept, false, role)
-      assert.equal(m.canRecordCollection, true, role)
-      assert.equal(m.canDecideCollection, true, role)
+      assert.equal('canDecideCollection' in m, false, role)
     }
   })
 

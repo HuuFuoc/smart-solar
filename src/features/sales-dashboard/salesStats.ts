@@ -1,11 +1,9 @@
 import type { MySurveyRequestItem } from '@/types/res/surveyRequestsRes'
-import type { CollectionCaseView, ContractDirectoryItem } from '@/types/res/paymentPlanRes'
-import { addDays as addDaysIso, bucketBy, isLiveContract, vnDayOf, vnMonthOf } from '../dashboard/dashboardStats.ts'
+import type { ContractDirectoryItem } from '@/types/res/paymentPlanRes'
+import { bucketBy, isLiveContract, vnMonthOf } from '../dashboard/dashboardStats.ts'
 
-// Thống kê của trang Tổng quan kinh doanh. Hai phạm vi khác nhau, ghi rõ trên từng khối:
-// - "Khách của tôi": yêu cầu khảo sát kinh doanh đang đăng nhập đã nhận (GET /api/survey-requests/mine) và hợp đồng sinh ra từ
-//   các yêu cầu đó (GET /api/contracts, lọc theo surveyRequestId).
-// - "Toàn hệ thống": hồ sơ thu hồi công nợ (GET /api/collections), vì backend không gắn hồ sơ với một kinh doanh
+// Thống kê của trang Tổng quan kinh doanh: yêu cầu khảo sát kinh doanh đang đăng nhập đã nhận (GET /api/survey-requests/mine) và hợp
+// đồng sinh ra từ các yêu cầu đó (GET /api/contracts, lọc theo surveyRequestId). Hồ sơ thu hồi công nợ đã bỏ (backend a82c8bb)
 
 /** Hợp đồng đang tính của các yêu cầu do kinh doanh này nhận */
 export function myLiveContracts(
@@ -70,44 +68,4 @@ export const contractGroupKey = (c: Pick<ContractDirectoryItem, 'paymentPlan' | 
 
 export function contractsByGroup(contracts: readonly ContractDirectoryItem[]) {
   return bucketBy(contracts, contractGroupKey, (c) => c.totalAmount)
-}
-
-export type CollectionStats = {
-  open: CollectionCaseView[]
-  byStatus: Map<string, { count: number; amount: number }>
-  contactRequired: CollectionCaseView[]
-  /** Khách đã hẹn ngày trả, ngày hẹn đã qua mà hồ sơ còn mở */
-  brokenPromises: CollectionCaseView[]
-  resolved: number
-  resolvedLast30Days: number
-  trend: { month: string; opened: number; resolved: number }[]
-}
-
-export function collectionStats(
-  cases: readonly CollectionCaseView[],
-  months: readonly string[],
-  today: string,
-): CollectionStats {
-  const open = cases.filter((c) => c.status !== 'RESOLVED')
-  const resolvedCases = cases.filter((c) => c.status === 'RESOLVED')
-  const since = addDaysIso(today, -29)
-  return {
-    open,
-    byStatus: bucketBy(
-      open,
-      (c) => c.status,
-      (c) => c.amountDue,
-    ),
-    contactRequired: open.filter((c) => c.status === 'SALES_CONTACT_REQUIRED'),
-    brokenPromises: open.filter(
-      (c) => c.status === 'AGREEMENT_RECORDED' && c.promisedPaymentDate !== null && c.promisedPaymentDate < today,
-    ),
-    resolved: resolvedCases.length,
-    resolvedLast30Days: resolvedCases.filter((c) => vnDayOf(c.resolvedAt) >= since).length,
-    trend: months.map((month) => ({
-      month,
-      opened: cases.filter((c) => vnMonthOf(c.openedAt) === month).length,
-      resolved: resolvedCases.filter((c) => vnMonthOf(c.resolvedAt) === month).length,
-    })),
-  }
 }

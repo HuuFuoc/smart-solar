@@ -1,11 +1,12 @@
-import { isMaintenance } from '@/features/after-sales/afterSalesDisplay'
+import { SERVICE_PACKAGE_KINDS } from '@/common/afterSales'
 import { PER_PANEL, isPerPanelUnit, pricingUnitOf, withPricingUnit } from '@/features/after-sales/packagePricing'
 import type { PackageRequest } from '@/types/req/adminAfterSalesReq'
 import type { PackageView, ServicePackageKind } from '@/types/res/customerAfterSalesRes'
 
-// Form thêm / sửa gói dịch vụ. Luật bám ValidatePackage của backend (ServicePackageHandlers); backend vẫn kiểm tra lại.
-// Gói bảo trì chỉ dùng các tháng có lượt bảo trì; gói thiên tai dùng loại thiên tai, tỷ lệ hỗ trợ và hai hạn mức. Đơn vị tính giá
-// (theo tấm pin / theo hệ thống) chọn lúc tạo, không đổi được sau đó; lượt bảo trì và hạn mức luôn tính theo kỳ
+// Form thêm / sửa gói dịch vụ. Luật bám ValidatePackage của backend a82c8bb (ServicePackageHandlers); backend vẫn kiểm tra lại.
+// Chỉ còn hai loại bán được: bảo vệ thiên tai (loại thiên tai, tỷ lệ hỗ trợ, hai hạn mức) và gia hạn bảo hành (luôn theo tấm pin,
+// 6, 12 hoặc 24 tháng). Bảo trì định kỳ đã ngừng: backend từ chối loại MAINTENANCE và bỏ `visitMonths`. Đơn vị tính giá chọn lúc
+// tạo, không đổi được sau đó
 
 export const PACKAGE_LIMITS = {
   /** Backend cắt tên quá 150 ký tự, mô tả quá 2000 ký tự */
@@ -21,8 +22,6 @@ export type PackageFormValues = {
   description: string
   price: string
   durationMonths: string
-  /** "6, 12": tháng có lượt bảo trì, tính từ khi gói bắt đầu */
-  visitMonths: string
   coveredDisasterTypes: string[]
   coveragePercent: string
   perIncidentLimit: string
@@ -44,7 +43,6 @@ export function emptyPackage(kind: ServicePackageKind): PackageFormValues {
     description: '',
     price: '',
     durationMonths: '12',
-    visitMonths: '',
     coveredDisasterTypes: [],
     coveragePercent: '',
     perIncidentLimit: '',
@@ -68,7 +66,6 @@ export function valuesFromPackage(p: PackageView): PackageFormValues {
     description: p.description ?? '',
     price: money(p.price),
     durationMonths: String(p.durationMonths),
-    visitMonths: [...p.visitMonths].sort((a, b) => a - b).join(', '),
     coveredDisasterTypes: [...p.coveredDisasterTypes],
     coveragePercent: p.coveragePercent == null ? '' : decimalText.format(p.coveragePercent),
     perIncidentLimit: money(p.perIncidentLimit),
@@ -92,12 +89,6 @@ function parsePercent(text: string) {
   return /^\d+(\.\d{1,2})?$/.test(value) ? Number(value) : null
 }
 
-/** "6, 12" / "6 12" / "6;12" thành [6, 12]; có phần không phải số nguyên dương thì null */
-function parseMonths(text: string) {
-  const parts = text.split(/[\s,;]+/).filter(Boolean)
-  return parts.every((p) => /^\d+$/.test(p)) ? parts.map(Number) : null
-}
-
 function wholeMonths(text: string) {
   const value = text.trim()
   return /^\d+$/.test(value) ? Number(value) : null
@@ -117,13 +108,9 @@ export function validatePackage(v: PackageFormValues): PackageErrors {
   if (!monthsOk)
     errors.durationMonths = `Thời hạn là số tháng nguyên, từ ${PACKAGE_LIMITS.minMonths} đến ${PACKAGE_LIMITS.maxMonths}.`
 
-  if (isMaintenance(v.kind)) {
-    const visits = parseMonths(v.visitMonths)
-    if (!v.visitMonths.trim()) errors.visitMonths = 'Nhập ít nhất một tháng có lượt bảo trì.'
-    else if (visits === null) errors.visitMonths = 'Ghi số tháng, cách nhau bằng dấu phẩy, ví dụ 6, 12.'
-    else if (new Set(visits).size !== visits.length) errors.visitMonths = 'Mỗi tháng chỉ ghi một lần.'
-    else if (monthsOk && months !== null && visits.some((m) => m < 1 || m > months))
-      errors.visitMonths = `Tháng có lượt bảo trì phải từ 1 đến ${months} (thời hạn của gói).`
+  if (isWarrantyExtension(v.kind)) {
+    if (monthsOk && months !== null && !WARRANTY_EXTENSION_MONTHS.includes(months))
+      errors.durationMonths = 'Gói gia hạn bảo hành có thời hạn 6, 12 hoặc 24 tháng.'
     return errors
   }
 
@@ -146,41 +133,45 @@ export function validatePackage(v: PackageFormValues): PackageErrors {
 
 export const hasErrors = (errors: PackageErrors) => Object.keys(errors).length > 0
 
+/** Gói gia hạn bảo hành: backend bắt theo tấm pin và thời hạn 6, 12 hoặc 24 tháng */
+export const WARRANTY_EXTENSION_MONTHS: readonly number[] = [6, 12, 24]
+export const isWarrantyExtension = (kind: string) => kind === SERVICE_PACKAGE_KINDS.warrantyExtension
+const isDisaster = (kind: string) => kind === SERVICE_PACKAGE_KINDS.disasterProtection
+
 /**
  * Body của POST / PUT từ form đã qua validatePackage. Trường của loại gói kia gửi null. `pricingUnit` chỉ gửi khi tạo (sửa gói thì
  * backend giữ đơn vị đang có)
  */
 export function toPackageRequest(v: PackageFormValues, revision: number, mode: 'create' | 'update'): PackageRequest {
-  const maintenance = isMaintenance(v.kind)
+  const disaster = isDisaster(v.kind)
   const body: PackageRequest = {
     kind: v.kind,
     name: v.name.trim(),
     description: v.description.trim() || null,
     price: parseVnd(v.price)!,
     durationMonths: wholeMonths(v.durationMonths)!,
-    visitMonths: maintenance ? parseMonths(v.visitMonths)!.sort((a, b) => a - b) : null,
-    coveredDisasterTypes: maintenance ? null : v.coveredDisasterTypes,
-    coveragePercent: maintenance ? null : parsePercent(v.coveragePercent),
-    perIncidentLimit: maintenance ? null : parseVnd(v.perIncidentLimit),
-    termLimit: maintenance ? null : parseVnd(v.termLimit),
+    coveredDisasterTypes: disaster ? v.coveredDisasterTypes : null,
+    coveragePercent: disaster ? parsePercent(v.coveragePercent) : null,
+    perIncidentLimit: disaster ? parseVnd(v.perIncidentLimit) : null,
+    termLimit: disaster ? parseVnd(v.termLimit) : null,
     imageUrl: v.imageUrl.trim() || null,
     isActive: v.isActive,
     revision,
   }
-  return withPricingUnit(body, v.pricingUnit, mode)
+  // Gia hạn bảo hành luôn theo tấm pin
+  return withPricingUnit(body, isWarrantyExtension(v.kind) ? PER_PANEL : v.pricingUnit, mode)
 }
 
 /** Body ghi lại nguyên gói, chỉ đổi những trường trong `change` (ngừng bán / mở bán lại) */
 export function requestFromPackage(p: PackageView, change: Partial<PackageRequest>): PackageRequest {
-  const maintenance = isMaintenance(p.kind)
+  const disaster = isDisaster(p.kind)
   return {
     kind: p.kind,
     name: p.name,
     description: p.description,
     price: p.price,
     durationMonths: p.durationMonths,
-    visitMonths: maintenance ? p.visitMonths : null,
-    coveredDisasterTypes: maintenance ? null : p.coveredDisasterTypes,
+    coveredDisasterTypes: disaster ? p.coveredDisasterTypes : null,
     coveragePercent: p.coveragePercent,
     perIncidentLimit: p.perIncidentLimit,
     termLimit: p.termLimit,
