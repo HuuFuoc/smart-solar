@@ -166,8 +166,8 @@ export async function acceptAndWait(projectId, startsAt) {
 }
 
 /**
- * Kỹ thuật viên chụp ảnh lượt hiện tại, (lần đầu) ghi tấm pin + inverter ngoài báo giá và quản lý duyệt thiết bị khác hợp đồng, rồi
- * gửi báo cáo hoàn thành. Trả dự án phía quản lý sau khi báo cáo
+ * Kỹ thuật viên chụp ảnh lượt hiện tại, (lần đầu) ghi tấm pin + inverter rồi gửi báo cáo hoàn thành. Từ 9b9a1c5 không còn duyệt thay
+ * thiết bị: inverter phải có trong báo giá đã ký, không thì backend trả INSTALLATION_EQUIPMENT_NOT_CONTRACTED. Trả dự án phía quản lý
  */
 export async function reportCompletion(projectId, panelProductId, { registerAssets = true, report } = {}) {
   const photo = await S.uploadFile('TECH', 'INSTALLATION_EVIDENCE', 'lap-dat.png', 'image/png', S.tinyPng())
@@ -198,12 +198,6 @@ export async function reportCompletion(projectId, panelProductId, { registerAsse
           warrantyMonths: null,
         },
       ],
-    })
-    const p = await S.must('MANAGER', 'GET', `/installation-projects/${projectId}`)
-    // Không lệch thiết bị thì backend từ chối lệnh duyệt (không sao); lệch mà chưa duyệt thì khách không nghiệm thu được
-    await S.call('MANAGER', 'POST', `/installation-projects/${projectId}/equipment-substitution/approve`, {
-      reason: 'Kiểm thử: lắp thêm inverter ngoài báo giá',
-      expectedRevision: p.revision,
     })
   }
   const tv = await S.must('TECH', 'GET', `/technicians/me/installation-projects/${projectId}`)
@@ -332,9 +326,6 @@ export async function decideCoverage(requestId, coverage) {
  */
 export async function planContract(customer, label, productId, { through = 'signed' } = {}) {
   await S.call(customer, 'POST', '/customers/me', {
-    customerType: 'INDIVIDUAL',
-    companyName: null,
-    taxCode: null,
     note: null,
   })
   const communes = await S.must(null, 'GET', '/administrative-units/communes?provinceCode=79')

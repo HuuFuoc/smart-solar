@@ -1,4 +1,4 @@
-import { CUSTOMER_TYPES, DIRECTIONS, SURFACE_TYPES, SURVEY_REQUEST_STATUSES } from '@/common/preSurvey'
+import { DIRECTIONS, SURFACE_TYPES, SURVEY_REQUEST_STATUSES } from '@/common/preSurvey'
 import type { Tone } from '@/components/common/ui/badge'
 import type { SurveyRequestStatus } from '@/types/res/surveyRequestsRes'
 
@@ -19,11 +19,6 @@ function unknownTypeLabel(value: number | string | null | undefined) {
 function byValueOrName<T extends { value: number; name: string }>(list: readonly T[], value: number | string) {
   if (typeof value === 'number') return list.find((item) => item.value === value)
   return list.find((item) => item.name === value.toUpperCase())
-}
-
-export function customerTypeLabel(value: number | string | null | undefined) {
-  const known = value == null ? undefined : byValueOrName(CUSTOMER_TYPES, value)
-  return known ? known.label : unknownTypeLabel(value)
 }
 
 export function surfaceTypeLabel(value: number | string | null | undefined) {

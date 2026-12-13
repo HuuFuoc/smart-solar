@@ -103,6 +103,7 @@ export function AssetEntryRow({
   errors,
   products,
   differences,
+  onlyContracted = false,
   diffByProduct,
   catalogPending,
   onChangeRow,
@@ -115,12 +116,14 @@ export function AssetEntryRow({
   errors: AssetRowErrors
   products: readonly ProductResponse[]
   differences: readonly EquipmentDifference[]
+  /** Chỉ sản phẩm của hợp đồng đã ký (9b9a1c5) */
+  onlyContracted?: boolean
   diffByProduct: ReadonlyMap<string, EquipmentDifference>
   catalogPending: boolean
   onChangeRow: (transform: (row: AssetRow) => AssetRow) => void
   onRemove: () => void
 }) {
-  const options = filterProductsForAssetType(products, row.assetType, differences)
+  const options = filterProductsForAssetType(products, row.assetType, differences, onlyContracted)
   // Sản phẩm danh mục thiếu hãng / model thì kỹ thuật viên ghi bổ sung
   const needsBrand = Boolean(row.productId) && !row.manufacturer.trim()
   const needsModel = Boolean(row.productId) && !row.model.trim()

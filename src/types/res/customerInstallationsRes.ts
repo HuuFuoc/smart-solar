@@ -75,7 +75,9 @@ export type EquipmentComparisonView = {
   status:
     | 'MATCHES'
     | 'NOT_COMPARABLE'
-    | 'SUBSTITUTION_APPROVAL_REQUIRED'
+    /** 9b9a1c5: công trình đang mở mà thiết bị khác hợp đồng; không duyệt thay được */
+    | 'CONTRACT_MISMATCH'
+    /** Chỉ công trình đã bàn giao theo lần duyệt trước 14/12 */
     | 'SUBSTITUTION_APPROVED'
     | 'NOT_CHECKED_AT_HANDOVER'
     | (string & {})
@@ -108,7 +110,7 @@ export type ContractedEquipmentItemView = {
   registrable: boolean
   /** PRODUCT_NOT_IN_CATALOG, FRACTIONAL_QUANTITY hoặc RECORDED_AS_MATERIAL; null khi ghi được thành thiết bị */
   registrationLimitation: string | null
-  /** Chỉ tấm pin, inverter: lệch thì cần quản lý duyệt trước báo cáo hoàn thành */
+  /** Tên giữ để tương thích; từ 9b9a1c5 là "lệch hợp đồng thì chặn báo cáo hoàn thành" (tấm pin, inverter, pin lưu trữ, đồng hồ) */
   approvalRelevant: boolean
   trackingKind: TrackingKind
   /** Vật tư: 0 là đã ghi không dùng, null là chưa ghi */

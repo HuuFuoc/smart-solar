@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/common/ui/page-header'
 import { Pagination } from '@/components/common/ui/pagination'
 import { EmptyState, ErrorState, Skeleton } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
-import { packageKindLabel, subscriptionStatusMeta } from '@/features/after-sales/afterSalesDisplay'
+import { packageKindLabel, packageStateMeta } from '@/features/after-sales/afterSalesDisplay'
 import { StaffSubscriptionDialog } from '@/features/after-sales/StaffSubscriptionDialog'
 import { subscriptionPaymentSummary, subscriptionScopeText } from '@/features/after-sales/staffSubscriptionDisplay'
 import { formatVnd } from '@/features/payment-plan/paymentPlanDisplay'
@@ -106,7 +106,7 @@ function SubscriptionsPage({ contractPattern }: { contractPattern: string }) {
               </thead>
               <tbody>
                 {data.items.map((s) => {
-                  const st = subscriptionStatusMeta(s.status)
+                  const st = packageStateMeta(s, formatDateVn)
                   const pay = subscriptionPaymentSummary(s)
                   return (
                     <Tr key={s.subscriptionId}>

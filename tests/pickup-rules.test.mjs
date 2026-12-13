@@ -346,10 +346,32 @@ describe('quản lý theo dõi, ghi kết quả, duyệt thiết bị thay thế
     assert.deepEqual(replacementErrors(ok, original), {})
     assert.equal(replacementBody(ok, 'f9').evidenceFileId, 'f9')
     assert.match(replacementErrors({ ...ok, serialNumber: 'sn-1' }, original).serialNumber, /Trùng serial/)
+    // Lý do không bắt buộc (9b9a1c5)
     assert.deepEqual(
       Object.keys(replacementErrors({ ...ok, model: '', reason: '', evidence: null }, original)).sort(),
-      ['evidence', 'model', 'reason'],
+      ['evidence', 'model'],
     )
+  })
+
+  test('đổi mới miễn phí (9b9a1c5): không gõ hãng / model, không gửi sản phẩm, backend lấy sản phẩm gốc', () => {
+    const free = {
+      free: true,
+      manufacturer: '',
+      model: '',
+      serialNumber: 'NEW-2',
+      specifications: '5 kW',
+      reason: '',
+      evidence: PHOTO,
+      productId: 'p9',
+    }
+    const original = { manufacturer: 'Sungrow', originalSerialNumber: 'SN-1' }
+    assert.deepEqual(replacementErrors(free, original), {})
+    const body = replacementBody(free, 'f1')
+    assert.equal(body.manufacturer, null)
+    assert.equal(body.model, null)
+    assert.equal(body.reason, null)
+    assert.equal('productId' in body, false)
+    assert.match(replacementErrors({ ...free, serialNumber: 'sn-1' }, original).serialNumber, /Trùng serial/)
   })
 
   test('việc cần làm trước: thay thế bị chặn, rồi ghi kết quả, rồi chờ khách', () => {

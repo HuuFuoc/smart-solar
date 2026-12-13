@@ -21,7 +21,8 @@ import type { InstallationTechnicianView } from '@/types/res/technicianInstallat
 import { cx } from '@/utils/cx'
 
 // Hợp đồng đã ký so với thực tế: thiết bị đã lắp (tấm pin, inverter, pin lưu trữ, đồng hồ) và vật tư đã dùng (cáp, đầu nối...).
-// Hợp đồng giá cố định: chênh lệch chỉ để theo dõi, không đổi tiền. Chỉ tấm pin / inverter lệch mới cần quản lý duyệt.
+// Hợp đồng giá cố định: chênh lệch không đổi tiền. Thiết bị đã ký không đổi được (9b9a1c5): tấm pin, inverter, pin lưu trữ, đồng
+// hồ lệch số hoặc ngoài hợp đồng thì chưa báo hoàn thành, nghiệm thu được cho tới khi sửa đúng.
 // Kỹ thuật viên phụ trách ghi, sửa, xoá vật tư khi backend cho (canModifyAssets); từng thiết bị sửa / xoá / đổi sang serial ở
 // bảng "Thiết bị đã lắp". Quản lý, quản trị chỉ xem
 
@@ -126,7 +127,7 @@ function EquipmentTable({
                 <Difference
                   value={u.installedQuantity}
                   unit=""
-                  flagged={u.assetType === 'PANEL' || u.assetType === 'INVERTER'}
+                  flagged={['PANEL', 'INVERTER', 'BATTERY', 'METER'].includes(u.assetType)}
                 />
               </Td>
             </Tr>

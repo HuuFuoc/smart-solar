@@ -147,7 +147,7 @@ export function recordPickupOutcome(pickupItemId: string, body: OffSiteOutcomeRe
   return post<PickupReceiptView>(api.pickupOutcome(pickupItemId), body)
 }
 
-/** Duyệt thiết bị thay thế (chỉ hạng mục bảo hành), kèm tài liệu của hãng */
+/** Đăng ký thiết bị thay thế (chỉ ghi thiết bị, không duyệt; 9b9a1c5), kèm tài liệu của hãng */
 export function approvePickupReplacement(pickupItemId: string, body: ReplacementApprovalRequest) {
   return post<PickupReceiptView>(api.pickupReplacement(pickupItemId), body)
 }

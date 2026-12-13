@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
+  assetMatchesProductType,
   assetCount,
   changeAssetType,
   filterProductsForAssetType,
@@ -100,10 +101,31 @@ describe('lọc sản phẩm theo loại thiết bị đã lắp', () => {
       filterProductsForAssetType(catalog, 'INVERTER').map((p) => p.id),
       [inverter.id],
     )
+    // 9b9a1c5: thiết bị khác không được là thiết bị theo dõi (tấm pin, inverter, pin lưu trữ, đồng hồ)
     assert.deepEqual(
       filterProductsForAssetType(catalog, 'OTHER').map((p) => p.id),
-      [inverter.id, panelB.id, panelA.id],
+      [],
     )
+  })
+
+  test('hợp đồng có thiết bị danh mục: chỉ sản phẩm đã ký cùng loại (9b9a1c5)', () => {
+    const lines = [
+      {
+        productId: panelB.id,
+        productType: 'SOLAR_PANEL',
+        name: panelB.name,
+        contractedQuantity: 8,
+        installedQuantity: 2,
+      },
+    ]
+    assert.deepEqual(
+      filterProductsForAssetType(catalog, 'PANEL', lines, true).map((p) => p.id),
+      [panelB.id],
+    )
+    assert.deepEqual(filterProductsForAssetType(catalog, 'INVERTER', lines, true), [])
+    assert.equal(assetMatchesProductType('BATTERY', 'SOLAR_PANEL'), false)
+    assert.equal(assetMatchesProductType('BATTERY', 'battery'), true)
+    assert.equal(assetMatchesProductType('METER', 'METER'), true)
   })
 })
 

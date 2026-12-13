@@ -51,8 +51,8 @@ const TEXT: Record<AcceptanceDecision, { title: string; submit: string; icon: st
 /** Câu riêng cho khách: mã lỗi chung viết cho nhân viên */
 function acceptanceError(e: unknown) {
   if (isApiError(e)) {
-    if (e.code === 'INSTALLATION_SUBSTITUTION_APPROVAL_REQUIRED')
-      return 'Thiết bị đã lắp khác hợp đồng và Smart Solar chưa duyệt xong. Thử lại sau khi được duyệt.'
+    if (e.code === 'INSTALLATION_CONTRACTED_EQUIPMENT_MISMATCH')
+      return 'Thiết bị đã lắp chưa đúng thiết bị trong hợp đồng. Smart Solar sẽ lắp lại đúng thiết bị rồi mời bạn nghiệm thu.'
     if (e.code === 'INSTALLATION_STALE_REVISION' || e.code === 'INSTALLATION_INVALID_STATE')
       return 'Công trình vừa thay đổi. Đã tải lại, xem báo cáo mới nhất rồi quyết định lại.'
   }
@@ -241,7 +241,7 @@ export function CustomerAcceptancePanel({
   children?: ReactNode
 }) {
   const [deciding, setDeciding] = useState<AcceptanceDecision | null>(null)
-  const substitutionPending = p.equipment?.status === 'SUBSTITUTION_APPROVAL_REQUIRED'
+  const mismatch = p.equipment?.status === 'CONTRACT_MISMATCH'
   return (
     <Panel>
       <PanelHeader
@@ -255,12 +255,7 @@ export function CustomerAcceptancePanel({
           Xem ảnh thi công và thiết bị đã lắp bên dưới, kiểm tra tại công trình rồi quyết định.
         </p>
         <div className="flex flex-wrap gap-3">
-          <Button
-            icon="verified"
-            variant="primary"
-            disabled={substitutionPending}
-            onClick={() => setDeciding('ACCEPT')}
-          >
+          <Button icon="verified" variant="primary" disabled={mismatch} onClick={() => setDeciding('ACCEPT')}>
             Nghiệm thu
           </Button>
           <Button icon="replay" variant="warn" onClick={() => setDeciding('REQUEST_REWORK')}>
@@ -270,8 +265,10 @@ export function CustomerAcceptancePanel({
             Không nghiệm thu
           </Button>
         </div>
-        {substitutionPending && (
-          <p className="text-meta text-fg-2">Nghiệm thu được sau khi Smart Solar duyệt thiết bị lắp khác hợp đồng.</p>
+        {mismatch && (
+          <p className="text-meta text-fg-2">
+            Nghiệm thu được sau khi Smart Solar lắp đúng thiết bị đã ký trong hợp đồng.
+          </p>
         )}
       </PanelBody>
       {deciding && <DecisionDialog project={p} decision={deciding} onClose={() => setDeciding(null)} />}

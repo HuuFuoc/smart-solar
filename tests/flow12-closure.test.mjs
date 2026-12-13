@@ -12,7 +12,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 describe('hồ sơ khách và địa điểm (CreateCustomerProfileCommandValidator, CreatePropertySiteCommandValidator)', () => {
   test('giới hạn đúng như backend', () => {
-    assert.deepEqual({ ...PROFILE_LIMITS }, { companyName: 255, taxCode: 50, note: 1000 })
+    assert.deepEqual({ ...PROFILE_LIMITS }, { note: 1000 })
     assert.deepEqual({ ...SITE_LIMITS }, { name: 150, ward: 100, streetLine: 255, surfaceMaterial: 100, note: 1000 })
   })
 
@@ -24,12 +24,11 @@ describe('hồ sơ khách và địa điểm (CreateCustomerProfileCommandValida
 
   test('form kiểm trước khi gửi và ô nhập chặn gõ quá giới hạn', () => {
     const form = read('src/features/pre-surveys/assessmentForm.ts')
-    assert.match(form, /tooLong\(form\.companyName, PROFILE_LIMITS\.companyName\)/)
-    assert.match(form, /tooLong\(form\.taxCode, PROFILE_LIMITS\.taxCode\)/)
+    // Khách hàng cá nhân (9b9a1c5): không còn tên doanh nghiệp, mã số thuế
+    assert.doesNotMatch(form, /companyName|taxCode|customerType/)
     assert.match(form, /\['name', 'ward', 'streetLine', 'surfaceMaterial', 'note'\] as const/)
     const profile = read('src/features/pre-surveys/ProfileFields.tsx')
-    for (const key of ['companyName', 'taxCode', 'note'])
-      assert.ok(profile.includes(`maxLength={PROFILE_LIMITS.${key}}`), key)
+    for (const key of ['note']) assert.ok(profile.includes(`maxLength={PROFILE_LIMITS.${key}}`), key)
     const site = read('src/features/pre-surveys/SiteFields.tsx')
     for (const key of ['name', 'streetLine', 'surfaceMaterial', 'note'])
       assert.ok(site.includes(`maxLength={SITE_LIMITS.${key}}`), key)

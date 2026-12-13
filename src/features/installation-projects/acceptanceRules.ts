@@ -10,12 +10,14 @@ export const awaitsCustomerAcceptance = (p: Pick<InstallationStaffView, 'status'
   p.status === 'PENDING_CUSTOMER_ACCEPTANCE' && p.acceptances.some((a) => a.decision === 'PENDING')
 
 /**
- * Vì sao khách chưa nghiệm thu được (rỗng là được): duy nhất thiết bị đã lắp khác hợp đồng mà quản lý chưa duyệt
- * (INSTALLATION_SUBSTITUTION_APPROVAL_REQUIRED). Đây là việc của quản lý
+ * Vì sao khách chưa nghiệm thu được (rỗng là được): duy nhất thiết bị đã lắp khác hợp đồng đã ký (CONTRACT_MISMATCH, backend
+ * 9b9a1c5 trả INSTALLATION_CONTRACTED_EQUIPMENT_MISMATCH). Không ai duyệt thay được; kỹ thuật viên sửa lại thiết bị
  */
 export function customerAcceptanceBlockers(p: Pick<InstallationStaffView, 'equipment'>): string[] {
   const reasons: string[] = []
-  if (p.equipment?.status === 'SUBSTITUTION_APPROVAL_REQUIRED')
-    reasons.push('Thiết bị đã lắp khác hợp đồng chưa được duyệt nên khách chưa nghiệm thu được.')
+  if (p.equipment?.status === 'CONTRACT_MISMATCH')
+    reasons.push(
+      'Thiết bị đã lắp khác hợp đồng đã ký nên khách chưa nghiệm thu được; kỹ thuật viên cần lắp đúng thiết bị.',
+    )
   return reasons
 }

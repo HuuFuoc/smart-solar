@@ -186,13 +186,6 @@ export function useCancelProjectMutation(id: string) {
   })
 }
 
-export function useApproveSubstitutionMutation(id: string) {
-  return useMutation<InstallationStaffView, ApiError, { reason: string; expectedRevision: number }>({
-    mutationFn: (body) => installationService.approveSubstitution(id, body),
-    ...useAfterWrite(id),
-  })
-}
-
 export function useReturnToReworkMutation(id: string) {
   return useMutation<InstallationStaffView, ApiError, { reason: string; expectedRevision: number }>({
     mutationFn: (body) => installationService.returnToRework(id, body),

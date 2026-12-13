@@ -18,6 +18,7 @@ import { keyForAttempt } from '@/features/installations/materialRules'
 import {
   SERIAL_LIMITS,
   alreadyRegistered,
+  assetFieldErrorsFrom,
   batchErrorField,
   checkSerialInput,
   duplicateSerialFrom,
@@ -64,6 +65,7 @@ export function SerialEntry({
   products,
   catalogPending,
   differences,
+  onlyContracted = false,
   coverage,
   coveragePending,
   assets,
@@ -74,6 +76,8 @@ export function SerialEntry({
   products: readonly ProductResponse[]
   catalogPending: boolean
   differences: readonly EquipmentDifference[]
+  /** Chỉ sản phẩm của hợp đồng đã ký (9b9a1c5) */
+  onlyContracted?: boolean
   coverage: readonly TypeCoverage[]
   coveragePending: boolean
   /** Thiết bị đã ghi (để nhận ra lần lưu trước đã thành công dù mất phản hồi) */
@@ -95,13 +99,17 @@ export function SerialEntry({
   const attempt = useRef<{ key: string; body: string } | null>(null)
 
   const options = useMemo(
-    () => filterProductsForAssetType(products, product.assetType, differences),
-    [products, product.assetType, differences],
+    () => filterProductsForAssetType(products, product.assetType, differences, onlyContracted),
+    [products, product.assetType, differences, onlyContracted],
   )
   const diffByProduct = useMemo(() => new Map(differences.map((d) => [d.productId, d])), [differences])
   const result = checkSerialInput(mode, { single: singleText, list: listText, range })
   const label = assetTypeLabel(product.assetType)
-  const remaining = remainingFor(product.assetType, coverage)
+  // Hợp đồng có thiết bị danh mục: số còn lại theo đúng sản phẩm đã chọn (backend đếm theo sản phẩm từ 9b9a1c5)
+  const line = onlyContracted && product.productId ? diffByProduct.get(product.productId) : undefined
+  const remaining = line
+    ? Math.max(line.contractedQuantity - line.installedQuantity, 0)
+    : remainingFor(product.assetType, coverage)
   const limitText = result.count > 0 ? quantityLimitText(result.count, remaining, label) : null
 
   const localErrors: Errors = {
@@ -160,6 +168,20 @@ export function SerialEntry({
     } catch (e) {
       if (!isApiError(e)) return setError(errorMessage(e))
       if (e.code === 'INSTALLATION_IDEMPOTENCY_KEY_REUSED') attempt.current = null
+      if (
+        e.code === 'INSTALLATION_EQUIPMENT_NOT_CONTRACTED' ||
+        e.code === 'INSTALLATION_ASSET_PRODUCT_VALIDATION_FAILED'
+      ) {
+        const byField: Errors = {}
+        for (const field of assetFieldErrorsFrom(e.details))
+          byField[field] =
+            field === 'productId'
+              ? 'Chọn đúng sản phẩm của hợp đồng đã ký, cùng loại thiết bị.'
+              : field === 'manufacturer'
+                ? 'Hãng phải đúng hãng của sản phẩm trong danh mục.'
+                : 'Model phải đúng model của sản phẩm trong danh mục.'
+        setServer(byField)
+      }
       if (e.code === 'INSTALLATION_SERIAL_BATCH_VALIDATION_FAILED') {
         const byField: Errors = {}
         for (const key of Object.keys(e.fieldErrors)) {

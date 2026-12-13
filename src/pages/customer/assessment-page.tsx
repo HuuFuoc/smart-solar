@@ -59,7 +59,7 @@ import {
   type SiteForm,
 } from '@/features/pre-surveys/assessmentForm'
 import { STEP, STEP_HINTS, STEP_LABELS, STEP_SLUGS } from '@/features/pre-surveys/assessmentSteps'
-import { customerTypeLabel, hasCoordinates, isInHcm } from '@/features/pre-surveys/preSurveyDisplay'
+import { hasCoordinates, isInHcm } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatOne, formatTwo } from '@/features/pre-surveys/simulationDisplay'
 import { EMPTY_SIMULATION_FORM, type SimulationForm } from '@/features/pre-surveys/simulationForm'
 import {
@@ -131,8 +131,7 @@ function getStepSummaries(
   const summaries: (string | undefined)[] = []
 
   if (draft.profile) {
-    const parts = [customerTypeLabel(draft.profile.customerType), draft.profile.companyName]
-    summaries[STEP.PROFILE] = parts.filter(Boolean).join(', ')
+    summaries[STEP.PROFILE] = 'Khách hàng cá nhân'
   } else {
     summaries[STEP.PROFILE] = 'Đã có hồ sơ'
   }

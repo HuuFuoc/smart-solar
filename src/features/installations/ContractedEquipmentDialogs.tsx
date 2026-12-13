@@ -5,6 +5,7 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { Field, Input, Select, Textarea, WithUnit } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
+import { quantityExceededText } from '@/features/installations/serialRules'
 import {
   assetCorrectionBody,
   formatQuantity,
@@ -416,7 +417,11 @@ export function AssetCorrectionDialog({
         toast.info('Thông tin không đổi.')
         return onClose()
       }
-      setError(errorMessage(e))
+      setError(
+        isApiError(e) && e.code === 'INSTALLATION_ASSET_QUANTITY_EXCEEDED'
+          ? (quantityExceededText(e.details, assetTypeLabel) ?? errorMessage(e))
+          : errorMessage(e),
+      )
     }
   }
 

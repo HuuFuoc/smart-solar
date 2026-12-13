@@ -7,13 +7,14 @@ import { Field, Textarea } from '@/components/common/ui/field'
 import { missingAssetsText, missingAssetTypes, missingFromDetails } from '@/features/installations/assetForm'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
 import {
+  contractDifferencesText,
   quantityExceededText,
   unidentifiedAssets,
   unidentifiedFromDetails,
   unidentifiedText,
   type TypeCoverage,
 } from '@/features/installations/serialRules'
-import { awaitsSubstitutionApproval, roundEvidenceCount } from '@/features/installations/technicianInstallationDisplay'
+import { equipmentMismatch, roundEvidenceCount } from '@/features/installations/technicianInstallationDisplay'
 import { useReportCompletionMutation } from '@/hooks/useTechnicianInstallations'
 import { errorMessage, isApiError } from '@/services/api/errors'
 import type { InstallationTechnicianView } from '@/types/res/technicianInstallationsRes'
@@ -53,7 +54,7 @@ export function CompletionReportForm({
   const [error, setError] = useState<string | null>(null)
   const photos = roundEvidenceCount(view)
   const missing = missingAssetTypes(view)
-  const blocked = awaitsSubstitutionApproval(view)
+  const blocked = equipmentMismatch(view)
   const unidentified = unidentifiedText(unidentifiedAssets(view.assets), assetTypeLabel)
   const overCount = overCountText(coverage)
   const length = text.trim().length
@@ -85,6 +86,8 @@ export function CompletionReportForm({
       }
       if (isApiError(e) && e.code === 'INSTALLATION_ASSET_QUANTITY_EXCEEDED')
         return setError(quantityExceededText(e.details, assetTypeLabel) ?? errorMessage(e))
+      if (isApiError(e) && e.code === 'INSTALLATION_CONTRACTED_EQUIPMENT_MISMATCH')
+        return setError(contractDifferencesText(e.details, assetTypeLabel) ?? errorMessage(e))
       const lacking = isApiError(e) && e.code === 'INSTALLATION_ASSETS_REQUIRED' ? missingFromDetails(e.details) : []
       setError(missingAssetsText(lacking) ?? errorMessage(e))
     }
@@ -116,8 +119,8 @@ export function CompletionReportForm({
         {overCount && <li className="font-medium text-warn">{overCount}</li>}
         {blocked && (
           <li>
-            Thiết bị đã ghi chưa khớp hợp đồng. Ghi đủ theo hợp đồng; nếu thực tế lắp khác thì chờ quản lý duyệt rồi mới
-            gửi được báo cáo.
+            Thiết bị đã ghi chưa khớp hợp đồng đã ký. Thiết bị đã ký không đổi được: sửa hoặc xoá dòng khác hợp đồng,
+            ghi đúng sản phẩm và số lượng rồi gửi báo cáo.
           </li>
         )}
       </ul>

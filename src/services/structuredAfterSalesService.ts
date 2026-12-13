@@ -4,6 +4,7 @@ import type { PolicyFactRequest } from '@/types/req/managerTechnicalReq'
 import type { DiagnosisCorrectionRequest, WarrantyEvaluationRequest } from '@/types/req/technicianWarrantyReq'
 import type { PagedResult } from '@/types/res/paymentPlanRes'
 import type {
+  ItemEntitlementOutcome,
   RepairWarrantyView,
   ServiceItemDiagnosisView,
   VisitWarrantyContextView,
@@ -34,8 +35,20 @@ export const getDiagnosis = (requestId: string) => get<ServiceItemDiagnosisView[
 export const getRepairWarranties = (viewer: 'staff' | 'customer', requestId: string) =>
   get<RepairWarrantyView[]>((viewer === 'staff' ? api.staffRepairWarranties : api.customerRepairWarranties)(requestId))
 
+/** Kỹ thuật viên ghi một thông tin kiểm tra của hạng mục; backend xét lại và trả bối cảnh bảo hành mới của buổi */
+export const recordTechnicianFact = (visitId: string, itemId: string, body: PolicyFactRequest) =>
+  post<VisitWarrantyContextView>(api.techFacts(visitId, itemId), body)
+
+/** Kỹ thuật viên chạy lại việc xét các hạng mục chưa chốt của yêu cầu */
+export const reevaluateVisitEntitlement = (visitId: string) =>
+  post<ItemEntitlementOutcome[]>(api.techEntitlementEvaluation(visitId))
+
 export const recordPolicyFact = (requestId: string, itemId: string, body: PolicyFactRequest) =>
   post<ServiceItemDiagnosisView[]>(api.policyFacts(requestId, itemId), body)
+
+/** Xét lại các hạng mục chưa chốt theo thông tin đã ghi; không quyết gì ngoài luật của backend */
+export const reevaluateEntitlement = (requestId: string) =>
+  post<ItemEntitlementOutcome[]>(api.entitlementEvaluation(requestId))
 
 export const demandDiagnosisCorrection = (requestId: string, itemId: string, reason: string) =>
   post<unknown>(api.diagnosisCorrection(requestId, itemId), { reason })

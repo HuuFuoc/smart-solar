@@ -2,12 +2,7 @@ import { Button } from '@/components/common/ui/button'
 import { KeyValueList, Notice, type KV } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import type { AssessmentDraft } from '@/features/pre-surveys/assessmentDraft'
-import {
-  customerTypeLabel,
-  directionLabel,
-  formatAddress,
-  surfaceTypeLabel,
-} from '@/features/pre-surveys/preSurveyDisplay'
+import { directionLabel, formatAddress, surfaceTypeLabel } from '@/features/pre-surveys/preSurveyDisplay'
 import {
   ESTIMATE_ONLY_NOTE,
   formatKwh,
@@ -69,9 +64,8 @@ function ProfileReview({ profile }: { profile: CreateCustomerProfileRequest | un
     )
   }
 
-  const items: KV[] = [{ k: 'Loại khách hàng', v: customerTypeLabel(profile.customerType) }]
-  if (profile.companyName) items.push({ k: 'Doanh nghiệp', v: profile.companyName })
-  if (profile.taxCode) items.push({ k: 'Mã số thuế', v: profile.taxCode })
+  const items: KV[] = [{ k: 'Khách hàng', v: 'Cá nhân' }]
+  if (profile.note?.trim()) items.push({ k: 'Ghi chú', v: profile.note.trim() })
 
   return (
     <Panel>

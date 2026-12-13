@@ -391,23 +391,31 @@ export function lotConversionPlan(
 
 // ---- Lỗi của backend ----
 
-export type QuantityProblem = { assetType: string; numbers: number[] }
+/** `assetType` khi backend báo theo loại (trước 9b9a1c5), `name` khi báo theo sản phẩm của hợp đồng */
+export type QuantityProblem = { assetType?: string; name?: string; numbers: number[] }
 
 /**
- * `details` của INSTALLATION_ASSET_QUANTITY_EXCEEDED: `{ "type:PANEL": ["Authorized 100, already registered 98, requested 5."] }`
- * (ghi thêm) hoặc `["Authorized 12, registered 12, after the correction 13."]` (sửa). Trả về các số theo thứ tự câu
+ * `details` của INSTALLATION_ASSET_QUANTITY_EXCEEDED. Từ 9b9a1c5 theo từng sản phẩm của hợp đồng:
+ * `{ "product:{id}": ["Tấm pin A: contracted 10, already registered 9, requested 2."] }` (ghi thêm) hoặc
+ * `["Tấm pin A: contracted 10, registered 10, after the correction 11."]` (sửa). Bản cũ theo loại: `{ "type:PANEL": [...] }`.
+ * Trả về các số theo thứ tự câu (bỏ số nằm trong tên sản phẩm)
  */
 export function quantityExceededFrom(details: unknown): QuantityProblem[] {
   if (typeof details !== 'object' || details === null) return []
-  return Object.entries(details as Record<string, unknown>).flatMap(([key, value]) => {
-    const match = /^type:(.+)$/.exec(key)
+  return Object.entries(details as Record<string, unknown>).flatMap(([key, value]): QuantityProblem[] => {
+    const match = /^(type|product):(.+)$/.exec(key)
     const text = Array.isArray(value)
       ? value.find((v) => typeof v === 'string')
       : typeof value === 'string'
         ? value
         : null
     if (!match || typeof text !== 'string') return []
-    return [{ assetType: match[1]!, numbers: [...text.matchAll(/\d+/g)].map((m) => Number(m[0])) }]
+    if (match[1] === 'type')
+      return [{ assetType: match[2]!, numbers: [...text.matchAll(/\d+/g)].map((m) => Number(m[0])) }]
+    const cut = text.lastIndexOf(': contracted')
+    const rest = cut > 0 ? text.slice(cut) : text
+    const numbers = [...rest.matchAll(/\d+/g)].map((m) => Number(m[0]))
+    return [cut > 0 ? { name: text.slice(0, cut).trim(), numbers } : { numbers }]
   })
 }
 
@@ -415,14 +423,71 @@ export function quantityExceededFrom(details: unknown): QuantityProblem[] {
 export function quantityExceededText(details: unknown, labelOf: (type: string) => string) {
   const problems = quantityExceededFrom(details)
   if (problems.length === 0) return null
-  const parts = problems.map(({ assetType, numbers }) => {
-    const label = labelOf(assetType).toLowerCase()
+  const parts = problems.map(({ assetType, name, numbers }) => {
+    const label = name ?? (assetType ? labelOf(assetType).toLowerCase() : 'thiết bị')
     const [authorized, registered, requested] = numbers
     if (authorized === undefined || registered === undefined) return `${label} vượt số hợp đồng`
-    if (requested === undefined) return `${label}: hợp đồng cho phép ${authorized}, đã ghi ${registered}`
-    return `${label}: hợp đồng cho phép ${authorized}, đã ghi ${registered}, lần này ${requested}`
+    if (requested === undefined) return `${label}: hợp đồng ${authorized}, đã ghi ${registered}`
+    return `${label}: hợp đồng ${authorized}, đã ghi ${registered}, lần này ${requested}`
   })
-  return `Vượt số thiết bị của hợp đồng (${parts.join('; ')}). Sửa hoặc xoá dòng ghi nhầm trước; lắp sản phẩm khác thì ghi thay vào số của hợp đồng.`
+  return `Vượt số lượng đã ký trong hợp đồng (${parts.join('; ')}). Sửa hoặc xoá dòng ghi nhầm trước; không ghi thêm được quá số đã ký.`
+}
+
+export type ContractDifference = {
+  productId: string | null
+  productType: string | null
+  name: string | null
+  contractedQuantity: number
+  installedQuantity: number
+}
+
+/** `details.differences` của INSTALLATION_CONTRACTED_EQUIPMENT_MISMATCH (báo cáo hoàn thành, nghiệm thu; backend 9b9a1c5) */
+export function contractDifferencesFrom(details: unknown): ContractDifference[] {
+  const list = (details as { differences?: unknown } | null)?.differences
+  if (!Array.isArray(list)) return []
+  return list.flatMap((d) => {
+    if (typeof d !== 'object' || d === null) return []
+    const r = d as Record<string, unknown>
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null)
+    return [
+      {
+        productId: str(r.productId),
+        productType: str(r.productType),
+        name: str(r.name),
+        contractedQuantity: num(r.contractedQuantity),
+        installedQuantity: num(r.installedQuantity),
+      },
+    ]
+  })
+}
+
+/** "Thiết bị đã lắp khác hợp đồng: Tấm pin A hợp đồng 10, đã ghi 9; ..."; null khi backend không kèm chi tiết */
+export function contractDifferencesText(details: unknown, labelOf: (type: string) => string) {
+  const diffs = contractDifferencesFrom(details)
+  if (diffs.length === 0) return null
+  const parts = diffs.map((d) => {
+    const label = d.name ?? (d.productType ? labelOf(d.productType) : 'Thiết bị')
+    return d.contractedQuantity === 0
+      ? `${label} không có trong hợp đồng, đã ghi ${d.installedQuantity}`
+      : `${label} hợp đồng ${d.contractedQuantity}, đã ghi ${d.installedQuantity}`
+  })
+  return `Thiết bị đã lắp khác hợp đồng đã ký (${parts.join('; ')}). Lắp và ghi đúng sản phẩm, số lượng của hợp đồng rồi gửi lại.`
+}
+
+/**
+ * `details` của INSTALLATION_EQUIPMENT_NOT_CONTRACTED (`assets[i].productId` hoặc `productId`) và
+ * INSTALLATION_ASSET_PRODUCT_VALIDATION_FAILED (`productId`, `manufacturer`, `model`, có thể kèm `assets[i].`): tên ô bị lỗi,
+ * không kèm chỉ số dòng
+ */
+export function assetFieldErrorsFrom(details: unknown): Set<'productId' | 'manufacturer' | 'model'> {
+  const out = new Set<'productId' | 'manufacturer' | 'model'>()
+  if (typeof details !== 'object' || details === null) return out
+  for (const key of Object.keys(details as Record<string, unknown>)) {
+    const field = key.replace(/^assets\[\d+\]\./, '')
+    if (field === 'productId' || field === 'manufacturer' || field === 'model') out.add(field)
+  }
+  return out
 }
 
 /**

@@ -46,8 +46,9 @@ import { errorMessage } from '@/services/api/errors'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 
-// Thiết bị mang đi sửa. Quản trị ghi số theo dõi của hãng; quản lý ghi đã sửa xong, không sửa được, duyệt thiết bị thay thế. Sửa không
-// được không tự thành đổi mới: chỉ đổi miễn phí khi backend đánh giá được đổi (ELIGIBLE), không thì cho trả lại nguyên trạng. Đề xuất thay
+// Thiết bị mang đi sửa. Quản trị ghi số theo dõi của hãng; quản lý ghi đã sửa xong, không sửa được và đăng ký thiết bị thay thế (chỉ
+// quản lý thiết bị, không duyệt: backend 9b9a1c5 tự chốt quyền đổi mới miễn phí theo ngày báo lỗi khi ghi không sửa được). Được đổi thì
+// thiết bị thay là đúng sản phẩm của thiết bị gốc; không được đổi thì cho trả lại nguyên trạng. Đề xuất thay
 // có tính tiền đã bỏ (backend eaea35b, 410): khách muốn mua thiết bị mới thì kỹ thuật viên lập hợp đồng mua ở buổi trả, web chỉ theo dõi
 // (khối Thông tin mua thiết bị thay thế). Đề xuất cũ đã trả tiền vẫn ghi được thiết bị thay. Thiết bị về công ty thì khách hẹn ngày trả,
 // quản trị xếp buổi hẹn, kỹ thuật viên trả / lắp
@@ -215,7 +216,7 @@ function FailedDialog({ item, onClose }: { item: PickupItemView; onClose: () => 
     void run(
       () => save.mutateAsync({ pickupItemId: item.pickupItemId, draft }),
       // Không sửa được không tự thành đổi mới: đổi miễn phí khi được bảo hành, không thì trả nguyên trạng
-      'Đã ghi không sửa được. Duyệt đổi mới miễn phí nếu được bảo hành, không thì cho trả lại nguyên trạng.',
+      'Đã ghi không sửa được. Hệ thống tự xét đổi mới miễn phí theo thông tin lúc báo lỗi.',
     )
   }
   return (
@@ -271,6 +272,7 @@ function ReplacementDialog({
   const save = useApproveReplacementMutation()
   const { error, run } = useRun(onClose)
   const [draft, setDraft] = useState<ReplacementDraft>({
+    free: !purchased,
     manufacturer: item.manufacturer,
     model: item.model,
     serialNumber: '',
@@ -288,8 +290,8 @@ function ReplacementDialog({
     void run(
       () => save.mutateAsync({ pickupItemId: item.pickupItemId, draft }),
       draft.readyForReturn
-        ? 'Đã duyệt thiết bị thay thế. Khách được báo để hẹn ngày lắp.'
-        : 'Đã duyệt thiết bị thay thế. Thiết bị về công ty thì bấm "Đã về, sẵn sàng trả".',
+        ? 'Đã đăng ký thiết bị thay thế. Khách được báo để hẹn ngày lắp.'
+        : 'Đã đăng ký thiết bị thay thế. Thiết bị về công ty thì bấm "Đã về, sẵn sàng trả".',
     )
   }
   const text = (key: 'manufacturer' | 'model' | 'serialNumber', label: string, max: number) => (
@@ -304,10 +306,10 @@ function ReplacementDialog({
   )
   return (
     <FormDialog
-      title={`Thiết bị thay cho ${item.originalSerialNumber}`}
+      title={`Đăng ký thiết bị thay thế cho ${item.originalSerialNumber}`}
       pending={save.isPending}
       error={error}
-      submitLabel="Duyệt thiết bị thay thế"
+      submitLabel="Đăng ký thiết bị thay thế"
       icon="published_with_changes"
       onSubmit={submit}
       onClose={onClose}
@@ -342,8 +344,21 @@ function ReplacementDialog({
           </Select>
         </Field>
       )}
-      {text('manufacturer', 'Hãng', REPLACEMENT_NAME_MAX)}
-      {text('model', 'Model', REPLACEMENT_NAME_MAX)}
+      {purchased ? (
+        <>
+          {text('manufacturer', 'Hãng', REPLACEMENT_NAME_MAX)}
+          {text('model', 'Model', REPLACEMENT_NAME_MAX)}
+        </>
+      ) : (
+        <Field label="Sản phẩm thay thế" className="sm:col-span-2">
+          <p className="text-body text-fg">
+            {item.manufacturer} {item.model}
+          </p>
+          <p className="text-meta text-fg-2">
+            Đổi mới miễn phí là đúng sản phẩm danh mục của thiết bị gốc; hãng và model lấy theo danh mục.
+          </p>
+        </Field>
+      )}
       {text('serialNumber', 'Serial', SERIAL_MAX)}
       <Field label="Thông số" htmlFor="replacement-spec" required error={errors.specifications}>
         <Input
@@ -354,7 +369,7 @@ function ReplacementDialog({
           onChange={(e) => set({ specifications: e.target.value })}
         />
       </Field>
-      <Field label="Lý do" htmlFor="replacement-reason" required error={errors.reason} className="sm:col-span-2">
+      <Field label="Lý do" htmlFor="replacement-reason" optional error={errors.reason} className="sm:col-span-2">
         <Input
           id="replacement-reason"
           maxLength={REPLACEMENT_REASON_MAX}
@@ -397,14 +412,17 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
       ...history,
       returnAuthorized: Boolean(item.unrepairedReturnAuthorizedAt) || history.returnAuthorized,
     }
-    // Máy chủ 45e0452 tự đánh giá quyền đổi mới miễn phí; máy chủ cũ không có ô này thì đoán theo phạm vi miễn phí như trước
+    // Backend tự chốt quyền đổi mới miễn phí (9b9a1c5: replacementFunding WARRANTY khi được đổi); máy chủ cũ không có ô này thì
+    // đoán theo phạm vi miễn phí như trước
     const entitled =
-      'replacementEligibilityResult' in item
-        ? item.replacementEligibilityResult === 'ELIGIBLE'
-        : replacementEntitled(
-            item.coverage,
-            diagnosis.data?.find((d) => d.itemId === item.serviceItemId),
-          )
+      item.replacementFunding === 'WARRANTY' || item.replacementBlocker === 'AWAITING_REPLACEMENT_DEVICE'
+        ? true
+        : 'replacementEligibilityResult' in item
+          ? item.replacementEligibilityResult === 'ELIGIBLE'
+          : replacementEntitled(
+              item.coverage,
+              diagnosis.data?.find((d) => d.itemId === item.serviceItemId),
+            )
     return { resolution, entitled, actions: failedPickupActions(r, item, resolution, entitled, request.items) }
   }
   const markReady = async (item: PickupItemView) => {
@@ -440,7 +458,8 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
           }
           itemActions={(r, item) => {
             const { resolution, entitled, actions } = factsOf(r, item)
-            const covered = entitled && canApproveReplacement(r, item)
+            // Chỉ đăng ký được sau khi đã ghi không sửa được (backend chốt quyền đổi lúc đó)
+            const covered = entitled && canApproveReplacement(r, item) && item.repairOutcome === 'NOT_REPAIRED'
             const returnState = returnStateText(item)
             const canReady = canMarkReadyForReturn(r, item)
             return (
@@ -495,7 +514,7 @@ export function ManagerPickupPanel({ request, role }: { request: ServiceRequestV
                           variant="info"
                           onClick={() => setDialog({ kind: covered ? 'replacement' : 'purchased', receipt: r, item })}
                         >
-                          {covered ? 'Duyệt đổi mới miễn phí' : 'Duyệt thiết bị thay (khách đã trả)'}
+                          {covered ? 'Đăng ký thiết bị thay thế' : 'Đăng ký thiết bị thay (khách đã trả)'}
                         </Button>
                       )}
                       {actions.returnUnrepaired && (

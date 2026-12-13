@@ -5,7 +5,7 @@ import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/d
 import { KeyValueList } from '@/components/common/ui/lists'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
-import { disasterTypesLabel, packageKindLabel, subscriptionStatusMeta } from '@/features/after-sales/afterSalesDisplay'
+import { disasterTypesLabel, packageKindLabel, packageStateMeta } from '@/features/after-sales/afterSalesDisplay'
 import { panelMissing, subscriptionPaymentSummary } from '@/features/after-sales/staffSubscriptionDisplay'
 import { formatVnd } from '@/features/payment-plan/paymentPlanDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
@@ -32,7 +32,7 @@ export function StaffSubscriptionDialog({
 }) {
   const query = useStaffSubscriptionQuery(item?.subscriptionId)
   const s = query.data && item && query.data.subscriptionId === item.subscriptionId ? query.data : item
-  const status = s ? subscriptionStatusMeta(s.status) : null
+  const status = s ? packageStateMeta(s, formatDateVn) : null
   const pay = s ? subscriptionPaymentSummary(s) : null
   const extension = s?.kind === 'WARRANTY_EXTENSION'
   const disaster = s?.kind === 'DISASTER_PROTECTION'

@@ -6,7 +6,7 @@ import {
   disasterTypesLabel,
   formatDurationMonths,
   formatPercent,
-  subscriptionStatusMeta,
+  packageStateMeta,
   visitMonthsLabel,
   isMaintenance,
   isWarrantyExtensionKind,
@@ -14,7 +14,7 @@ import {
 import { mayRenew } from '@/features/after-sales/panelCoverageRules'
 import { coveredPanelLabel, formatUnitPrice } from '@/features/after-sales/servicePackageDisplay'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatMoment } from '@/features/scheduling/schedulingDisplay'
+import { formatDateVn, formatMoment } from '@/features/scheduling/schedulingDisplay'
 import type { SubscriptionView } from '@/types/res/customerAfterSalesRes'
 import { formatMoney } from '@/utils/format'
 
@@ -116,7 +116,7 @@ export function SubscriptionList({
   return (
     <ul className="divide-y divide-line border-y border-line">
       {[...items].sort(bySubscriptionRank).map((s) => {
-        const status = subscriptionStatusMeta(s.status)
+        const status = packageStateMeta(s, formatDateVn)
         const mode = cancelMode(s.status)
         const term = termText(s)
         const payAttempt = s.status === 'AWAITING_PAYMENT' ? s.currentPaymentAttemptId : null

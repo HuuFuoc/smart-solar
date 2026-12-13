@@ -74,6 +74,20 @@ export type ServiceItemDiagnosisView = {
   /** ELIGIBLE | NOT_ELIGIBLE | REQUIRES_REVIEW | null (backend 45e0452) */
   replacementEligibilityResult?: string | null
   replacementEvaluation?: ReplacementEvaluationView | null
+  /** Kết quả xét quyền tự động (9b9a1c5): DECIDED | INSUFFICIENT_INFORMATION | DIAGNOSIS_UNRESOLVED | AWAITING_CLAIM_DECISION | LEGACY_DECISION_REQUIRED */
+  entitlementOutcome?: string | null
+  /** Thông tin còn thiếu, câu của backend ("MANUFACTURER: EVIDENCE: Ảnh thiết bị…") */
+  missingInformation?: string[] | null
+}
+
+/** POST /api/manager/after-sales/requests/{id}/entitlement-evaluation: kết quả xét lại của từng hạng mục chưa chốt */
+export type ItemEntitlementOutcome = {
+  itemId: string
+  outcome: string
+  coverage: string | null
+  explanation: string | null
+  reasons: string[]
+  missingInformation: string[]
 }
 
 /**
@@ -145,6 +159,8 @@ export type VisitWarrantyContextView = {
   assets: AssetWarrantyContextView[]
   disasterClaim: { claimId: string; status: string; disasterType: string } | null
   items: ServiceItemDiagnosisView[]
+  /** Bản của yêu cầu, gửi lại làm expectedRevision khi kỹ thuật viên ghi thông tin kiểm tra (9b9a1c5) */
+  requestRevision?: number
 }
 
 export type RepairWarrantyView = {

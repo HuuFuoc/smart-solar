@@ -15,10 +15,10 @@ import {
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
 describe('nghiệm thu của khách (InstallationCustomerAcceptance.cs: "No paperwork gate")', () => {
-  test('checklist giấy tờ cũ chưa xong không chặn; chỉ thiết bị khác hợp đồng chưa duyệt mới chặn', () => {
+  test('checklist giấy tờ cũ chưa xong không chặn; chỉ thiết bị khác hợp đồng đã ký (CONTRACT_MISMATCH) mới chặn', () => {
     const open = [{ isRequired: true, status: 'PENDING' }]
     assert.deepEqual(customerAcceptanceBlockers({ checklist: open, equipment: { status: 'MATCHES' } }), [])
-    assert.equal(customerAcceptanceBlockers({ equipment: { status: 'SUBSTITUTION_APPROVAL_REQUIRED' } }).length, 1)
+    assert.equal(customerAcceptanceBlockers({ equipment: { status: 'CONTRACT_MISMATCH' } }).length, 1)
   })
 
   test('không còn câu báo hồ sơ điện lực / PCCC / kết cấu chặn nghiệm thu, không còn mã lỗi checklist đã bỏ', () => {
@@ -62,11 +62,12 @@ describe('báo giá chỉ khi khảo sát FEASIBLE (QuotationTechnicianCart.Assi
 describe('quyền theo vai trò của backend', () => {
   const page = read('src/pages/installation-project-page.tsx')
 
-  test('phân công, đổi lịch, huỷ dự án: chỉ quản trị; trả về làm lại và duyệt thiết bị: chỉ quản lý', () => {
+  test('phân công, đổi lịch, huỷ dự án: chỉ quản trị; trả về làm lại: chỉ quản lý; không còn duyệt thay thiết bị (9b9a1c5)', () => {
     assert.match(page, /<AssignmentPanel project=\{p\} canAssign=\{isAdmin\} \/>/)
     assert.match(page, /isAdmin && canCancel\(p\.status\)/)
     assert.match(page, /<CompletionPanel project=\{p\} canReturn=\{isManager\} \/>/)
-    assert.match(page, /<EquipmentPanel project=\{p\} canApprove=\{isManager\} \/>/)
+    assert.match(page, /<EquipmentPanel project=\{p\} \/>/)
+    assert.doesNotMatch(read('src/services/api/endpoints.ts'), /equipment-substitution/)
   })
 
   test('lịch thi công: quản lý chỉ xem, quản trị ghi / xác nhận lại / huỷ', () => {

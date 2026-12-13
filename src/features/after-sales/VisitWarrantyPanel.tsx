@@ -10,6 +10,14 @@ import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { FaultFields } from '@/features/after-sales/FaultFields'
 import { assetName } from '@/features/after-sales/serviceDisplay'
 import {
+  entitlementOutcomeMeta,
+  FACTS,
+  missingInformationText,
+  technicianFacts,
+  type PendingFact,
+} from '@/features/after-sales/structuredRules'
+import { TechFactDialog } from '@/features/after-sales/TechFactDialog'
+import {
   correctionBody,
   faultErrors,
   ITEM_DIAGNOSIS_MAX,
@@ -19,14 +27,19 @@ import { WarrantyEvaluation } from '@/features/after-sales/WarrantyEvaluation'
 import { WarrantySchedule } from '@/features/contract-review/WarrantySchedule'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { FormError } from '@/features/warranty/FormError'
-import { diagnosisStateMeta, repairMethodLabel } from '@/features/warranty/warrantyDisplay'
-import { useCorrectDiagnosisMutation, useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
+import { diagnosisStateMeta, repairMethodLabel, warrantyTypeLabel } from '@/features/warranty/warrantyDisplay'
+import {
+  useCorrectDiagnosisMutation,
+  useReevaluateVisitEntitlementMutation,
+  useWarrantyContextQuery,
+} from '@/hooks/useStructuredAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import type { ServiceItemDiagnosisView, VisitWarrantyContextView } from '@/types/res/structuredAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Bảo hành theo hợp đồng của công trình để kỹ thuật viên chẩn đoán, và chẩn đoán có mã lỗi đã gửi. Hạng mục chưa có mã hoặc quản lý trả
-// lại thì sửa tại đây, miễn là quản lý chưa quyết chi phí
+// lại thì sửa tại đây, miễn là hạng mục chưa có kết quả xét bảo hành. Từ 9b9a1c5 kỹ thuật viên ghi luôn các thông tin kiểm tra theo
+// điều khoản (điều kiện, loại trừ, bằng chứng; đổi mới miễn phí) để hệ thống tự xét, không còn quản lý duyệt
 
 function CorrectionDialog({
   visit,
@@ -55,7 +68,7 @@ function CorrectionDialog({
     if (correct.isPending || !diagnosis.trim() || Object.keys(faultErrors(draft)).length > 0) return
     try {
       await correct.mutateAsync({ itemId: item.itemId, body: correctionBody(draft, diagnosis) })
-      toast.success('Đã gửi lại chẩn đoán cho quản lý.')
+      toast.success('Đã gửi lại chẩn đoán. Hệ thống đã xét lại bảo hành.')
       onClose()
     } catch {
       // Lỗi hiện trong hộp thoại
@@ -118,6 +131,8 @@ function contractTerms(c: VisitWarrantyContextView) {
 export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
   const query = useWarrantyContextQuery(visit.visitId)
   const [correcting, setCorrecting] = useState<ServiceItemDiagnosisView | null>(null)
+  const [recording, setRecording] = useState<{ item: ServiceItemDiagnosisView; fact: PendingFact } | null>(null)
+  const reevaluate = useReevaluateVisitEntitlementMutation(visit.visitId)
   if (query.isError)
     return (
       <Panel>
@@ -134,6 +149,21 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
   if (!c) return null
   const structured = c.items.filter((i) => i.diagnosisState !== null)
   const extended = c.assets.filter((a) => a.warrantyExtensions.length > 0)
+  const undecided = structured.some((i) => i.status === 'OPEN' && i.coverage === 'PENDING')
+
+  async function runReevaluation() {
+    try {
+      const outcomes = await reevaluate.mutateAsync(undefined)
+      const decided = outcomes.filter((o) => o.outcome === 'DECIDED').length
+      toast.success(
+        decided > 0
+          ? `Đã xét lại: ${decided}/${outcomes.length} hạng mục đã có kết quả.`
+          : 'Đã xét lại: các hạng mục vẫn còn thiếu thông tin.',
+      )
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
   return (
     <Panel id="visit-warranty" className="scroll-mt-6">
       <PanelHeader
@@ -143,12 +173,28 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
             ? `Bảo hành thi công ${c.withinInstallationWarranty ? 'còn hạn' : 'hết hạn'} (tới ${formatDateVn(c.installationWarrantyEndsAt)})`
             : 'Không ghi hạn bảo hành thi công'
         }
+        action={
+          undecided && (
+            <Button
+              icon="refresh"
+              size="sm"
+              variant="soft"
+              disabled={reevaluate.isPending}
+              onClick={() => void runReevaluation()}
+            >
+              {reevaluate.isPending ? 'Đang xét lại…' : 'Xét lại'}
+            </Button>
+          )
+        }
       />
       <PanelBody className="space-y-4">
         {structured.length > 0 && (
           <ul className="divide-y divide-line">
             {structured.map((i) => {
               const state = diagnosisStateMeta(i.diagnosisState)
+              const pending = i.status === 'OPEN' && i.coverage === 'PENDING'
+              const outcome = pending ? entitlementOutcomeMeta(i.entitlementOutcome) : null
+              const facts = technicianFacts(i)
               return (
                 <li key={i.itemId} className="space-y-2 py-3 first:pt-0 last:pb-0">
                   <p className="flex flex-wrap items-center gap-2">
@@ -158,14 +204,42 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
                   <p className="text-body text-fg-2">
                     {i.evaluation ? `${i.evaluation.faultCode}: ${i.evaluation.faultName}. ` : ''}
                     Cách sửa: {repairMethodLabel(i.repairMethod).toLowerCase()}
-                    {i.repairMethodApproved && ' (quản lý đã chốt)'}
+                    {i.repairMethodApproved && ' (đã chốt)'}
                   </p>
                   {i.diagnosisReviewNote && <Notice tone="warn">Quản lý yêu cầu: {i.diagnosisReviewNote}</Notice>}
                   {i.evaluation && <WarrantyEvaluation evaluation={i.evaluation} />}
-                  {i.status === 'OPEN' && i.coverage === 'PENDING' && (
-                    <Button size="sm" variant="soft" icon="edit" onClick={() => setCorrecting(i)}>
-                      Sửa chẩn đoán
-                    </Button>
+                  {outcome && (
+                    <Notice tone={i.entitlementOutcome === 'DECIDED' ? 'ok' : 'info'} title={outcome.label}>
+                      {(i.missingInformation?.length ?? 0) > 0 ? (
+                        <ul className="list-disc space-y-1 pl-5">
+                          {i.missingInformation!.map((m) => (
+                            <li key={m}>{missingInformationText(m)}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        outcome.who
+                      )}
+                    </Notice>
+                  )}
+                  {(facts.length > 0 || pending) && (
+                    <div className="flex flex-wrap gap-2">
+                      {facts.map((f) => (
+                        <Button
+                          key={`${f.warrantyType}-${f.fact}`}
+                          size="sm"
+                          variant="info"
+                          icon="fact_check"
+                          onClick={() => setRecording({ item: i, fact: f })}
+                        >
+                          Ghi {FACTS[f.fact].title.toLowerCase()} ({warrantyTypeLabel(f.warrantyType).toLowerCase()})
+                        </Button>
+                      ))}
+                      {pending && (
+                        <Button size="sm" variant="soft" icon="edit" onClick={() => setCorrecting(i)}>
+                          Sửa chẩn đoán
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </li>
               )
@@ -189,6 +263,17 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
         </details>
       </PanelBody>
       {correcting && <CorrectionDialog visit={visit} item={correcting} onClose={() => setCorrecting(null)} />}
+      {recording && (
+        <TechFactDialog
+          visitId={visit.visitId}
+          itemId={recording.item.itemId}
+          itemName={recording.item.description}
+          revision={c.requestRevision ?? 0}
+          evidence={visit.evidence}
+          fact={recording.fact}
+          onClose={() => setRecording(null)}
+        />
+      )}
     </Panel>
   )
 }

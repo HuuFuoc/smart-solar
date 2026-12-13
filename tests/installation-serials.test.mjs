@@ -14,6 +14,9 @@ import {
   lotConversionPlan,
   normalizeSerial,
   outcomeUnknown,
+  assetFieldErrorsFrom,
+  contractDifferencesFrom,
+  contractDifferencesText,
   quantityExceededFrom,
   quantityExceededText,
   quantityLimitText,
@@ -339,12 +342,45 @@ describe('lỗi của backend', () => {
   test('INSTALLATION_ASSET_QUANTITY_EXCEEDED khi ghi thêm', () => {
     const details = { 'type:PANEL': ['Authorized 100, already registered 98, requested 5.'] }
     assert.deepEqual(quantityExceededFrom(details), [{ assetType: 'PANEL', numbers: [100, 98, 5] }])
-    assert.match(quantityExceededText(details, labelOf), /tấm pin: hợp đồng cho phép 100, đã ghi 98, lần này 5/)
+    assert.match(quantityExceededText(details, labelOf), /tấm pin: hợp đồng 100, đã ghi 98, lần này 5/)
   })
 
   test('INSTALLATION_ASSET_QUANTITY_EXCEEDED khi sửa (ba số: cho phép, đang ghi, sau khi sửa)', () => {
     const details = { 'type:INVERTER': ['Authorized 1, registered 1, after the correction 2.'] }
-    assert.match(quantityExceededText(details, labelOf), /inverter: hợp đồng cho phép 1, đã ghi 1, lần này 2/)
+    assert.match(quantityExceededText(details, labelOf), /inverter: hợp đồng 1, đã ghi 1, lần này 2/)
+  })
+
+  test('INSTALLATION_ASSET_QUANTITY_EXCEEDED theo sản phẩm của hợp đồng (9b9a1c5), bỏ số trong tên', () => {
+    const details = { 'product:p1': ['Tấm pin 450W: contracted 10, already registered 9, requested 2.'] }
+    assert.deepEqual(quantityExceededFrom(details), [{ name: 'Tấm pin 450W', numbers: [10, 9, 2] }])
+    assert.match(quantityExceededText(details, labelOf), /Tấm pin 450W: hợp đồng 10, đã ghi 9, lần này 2/)
+  })
+
+  test('INSTALLATION_CONTRACTED_EQUIPMENT_MISMATCH liệt kê chênh lệch', () => {
+    const details = {
+      differences: [
+        {
+          productId: 'p1',
+          productType: 'SOLAR_PANEL',
+          name: 'Tấm pin A',
+          contractedQuantity: 10,
+          installedQuantity: 9,
+        },
+        { productId: 'p2', productType: 'INVERTER', name: null, contractedQuantity: 0, installedQuantity: 1 },
+      ],
+    }
+    assert.equal(contractDifferencesFrom(details).length, 2)
+    const text = contractDifferencesText(details, () => 'Inverter')
+    assert.match(text, /Tấm pin A hợp đồng 10, đã ghi 9/)
+    assert.match(text, /Inverter không có trong hợp đồng, đã ghi 1/)
+    assert.equal(contractDifferencesText({}, labelOf), null)
+  })
+
+  test('ô lỗi của thiết bị không khớp hợp đồng / danh mục', () => {
+    assert.deepEqual([...assetFieldErrorsFrom({ 'assets[0].productId': ['x'], manufacturer: ['y'] })].sort(), [
+      'manufacturer',
+      'productId',
+    ])
   })
 
   test('không có chi tiết thì trả null để dùng câu chung', () => {

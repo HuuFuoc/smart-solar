@@ -24,9 +24,6 @@ export const ITEM_PARTS_MAX = 1000
 export const OBSERVED_MAX = 2000
 export const CAUSE_MAX = 1000
 export const FINISH_NOTE_MAX = 500
-/** ContinueWithRepairAsync nhận 1–480 phút */
-export const ESTIMATE_MIN = 1
-export const ESTIMATE_MAX = 480
 
 /** Phần chẩn đoán có mã lỗi (backend a36a92c): chọn mã đã đăng ký, hoặc ghi hiện trạng khi lỗi không có trong danh mục */
 export type FaultDraft = {
@@ -180,21 +177,16 @@ export function parseMinutes(text: string): number | null {
   return /^\d+$/.test(t) ? Number(t) : Number.NaN
 }
 
-export type ContinueDraft = { minutes: string; partsAvailable: boolean | null }
-export type ContinueErrors = { minutes?: string; parts?: string }
+/** "Bắt đầu làm" (backend 9b9a1c5): không hỏi thời gian ước tính nữa, chỉ có đủ linh kiện hay không */
+export type ContinueDraft = { partsAvailable: boolean | null }
+export type ContinueErrors = { parts?: string }
 
 export function continueRepairErrors(d: ContinueDraft): ContinueErrors {
-  const errors: ContinueErrors = {}
-  const minutes = parseMinutes(d.minutes)
-  if (minutes === null) errors.minutes = 'Ước tính số phút cần để sửa.'
-  else if (!Number.isInteger(minutes) || minutes < ESTIMATE_MIN || minutes > ESTIMATE_MAX)
-    errors.minutes = `Nhập số phút nguyên từ ${ESTIMATE_MIN} đến ${ESTIMATE_MAX}.`
-  if (d.partsAvailable === null) errors.parts = 'Chọn có đủ linh kiện hay không.'
-  return errors
+  return d.partsAvailable === null ? { parts: 'Chọn có đủ linh kiện hay không.' } : {}
 }
 
 export function continueRepairBody(d: ContinueDraft): ContinueRepairRequest {
-  return { estimatedMinutes: parseMinutes(d.minutes) ?? 0, partsAvailable: d.partsAvailable === true }
+  return { partsAvailable: d.partsAvailable === true }
 }
 
 /** Số phút còn lại của khung giờ đã giữ cho buổi này (giờ máy, chỉ để gợi ý) */
@@ -202,18 +194,13 @@ export function minutesLeft(v: TechnicianVisitView, now = Date.now()) {
   return Math.max(0, Math.floor((new Date(v.endsAt).getTime() - now) / 60_000))
 }
 
-/** Gợi ý trước khi gửi: theo giờ máy thì ước tính vượt khung giờ. Backend tính theo giờ của nó và quyết định */
-export function repairTimeWarning(v: TechnicianVisitView, minutes: number | null, now = Date.now()): string | null {
-  if (minutes === null || !Number.isInteger(minutes) || minutes < ESTIMATE_MIN) return null
-  const left = minutesLeft(v, now)
-  if (minutes <= left) return null
-  return left === 0
-    ? 'Khung giờ của buổi này đã hết, hệ thống sẽ không cho bắt đầu làm.'
-    : `Khung giờ của buổi này chỉ còn khoảng ${left} phút, có thể không đủ để bắt đầu làm.`
+/** Gợi ý theo giờ máy khi khung giờ của buổi đã hết: backend không cho bắt đầu làm nữa (AFTER_SALES_REPAIR_TIME_INSUFFICIENT) */
+export function repairTimeWarning(v: TechnicianVisitView, now = Date.now()): string | null {
+  return minutesLeft(v, now) === 0 ? 'Khung giờ của buổi này đã hết, hệ thống sẽ không cho bắt đầu làm.' : null
 }
 
 /**
- * Tình hình các hạng mục theo AfterSalesWorkflow.NextStatus: còn chờ quản lý quyết định, chờ báo giá, chờ khách đồng ý và
+ * Tình hình các hạng mục theo AfterSalesWorkflow.NextStatus: còn đang đánh giá bảo hành (backend tự quyết, 9b9a1c5), chờ báo giá, chờ khách đồng ý và
  * trả tiền, hay đã có việc được phép làm. Chỉ để kỹ thuật viên biết đang chờ gì; nút Bắt đầu làm vẫn để backend quyết định
  */
 export type Readiness = 'decision' | 'quotation' | 'payment' | 'ready' | 'none'
@@ -256,7 +243,7 @@ export function onSiteBlock(code: string | null | undefined): { title: string; b
   if (code === 'AFTER_SALES_PAYMENT_REQUIRED')
     return {
       title: 'Chưa được phép sửa',
-      body: 'Quản lý chưa quyết định hết các hạng mục, hoặc khách chưa đồng ý và thanh toán phần phải trả. Chờ thêm, hoặc kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa riêng.',
+      body: 'Còn hạng mục đang đánh giá bảo hành (cần bổ sung thông tin kiểm tra), hoặc khách chưa đồng ý và thanh toán phần phải trả. Chờ thêm, hoặc kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa riêng.',
     }
   if (code === 'AFTER_SALES_PARTS_UNAVAILABLE')
     return {
@@ -265,8 +252,8 @@ export function onSiteBlock(code: string | null | undefined): { title: string; b
     }
   if (code === 'AFTER_SALES_REPAIR_TIME_INSUFFICIENT')
     return {
-      title: 'Không đủ thời gian trong buổi này',
-      body: 'Thời gian sửa ước tính vượt khung giờ đã giữ cho buổi kiểm tra. Kết thúc buổi bảo hành, bảo trì, quản lý sẽ xếp buổi sửa riêng.',
+      title: 'Đã hết khung giờ của buổi này',
+      body: 'Khung giờ đã giữ cho buổi kiểm tra đã hết. Kết thúc buổi bảo hành, bảo trì, quản lý sẽ xếp buổi sửa riêng.',
     }
   return null
 }

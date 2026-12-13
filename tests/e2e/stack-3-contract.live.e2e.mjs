@@ -37,9 +37,6 @@ describe('3. Khảo sát → báo giá → hợp đồng 30/70 → thi công →
     const communes = await S.must(null, 'GET', '/administrative-units/communes?provinceCode=79')
     const benThanh = communes.find((c) => c.name === 'Phường Bến Thành')
     await S.call('CUSTOMER', 'POST', '/customers/me', {
-      customerType: 'INDIVIDUAL',
-      companyName: null,
-      taxCode: null,
       note: null,
     })
     const site = await S.must('CUSTOMER', 'POST', '/customers/me/sites', {

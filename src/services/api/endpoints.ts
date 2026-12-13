@@ -360,8 +360,6 @@ export const ENDPOINTS = {
     evidenceUrl: (projectId: string, evidenceId: string) =>
       `/installation-projects/${encode(projectId)}/evidence/${encode(evidenceId)}/url`,
     handover: (projectId: string) => `/installation-projects/${encode(projectId)}/handover`,
-    approveSubstitution: (projectId: string) =>
-      `/installation-projects/${encode(projectId)}/equipment-substitution/approve`,
     energyMonitoring: (projectId: string) => `/installation-projects/${encode(projectId)}/energy-monitoring`,
   },
   // Lịch thi công phía quản lý / quản trị: hàng chờ hẹn lại, xác nhận lại, ghi lịch cho kỹ thuật viên khác, huỷ
@@ -649,6 +647,11 @@ export const ENDPOINTS = {
       `/technicians/me/after-sales/visits/${encode(visitId)}/warranty-evaluation`,
     correctDiagnosis: (visitId: string, itemId: string) =>
       `/technicians/me/after-sales/visits/${encode(visitId)}/items/${encode(itemId)}/diagnosis`,
+    // 9b9a1c5: kỹ thuật viên ghi thông tin kiểm tra, hệ thống tự xét bảo hành
+    techFacts: (visitId: string, itemId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/items/${encode(itemId)}/facts`,
+    techEntitlementEvaluation: (visitId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/entitlement-evaluation`,
     staffDiagnosis: (requestId: string) => `/staff/after-sales/requests/${encode(requestId)}/diagnosis`,
     staffRepairWarranties: (requestId: string) => `/staff/after-sales/requests/${encode(requestId)}/repair-warranties`,
     customerRepairWarranties: (requestId: string) =>
@@ -657,6 +660,9 @@ export const ENDPOINTS = {
       `/manager/after-sales/requests/${encode(requestId)}/items/${encode(itemId)}/policy-facts`,
     diagnosisCorrection: (requestId: string, itemId: string) =>
       `/manager/after-sales/requests/${encode(requestId)}/items/${encode(itemId)}/diagnosis-correction`,
+    // 9b9a1c5: chạy lại xét quyền bảo hành tự động trên thông tin đã ghi (chỉ quản lý)
+    entitlementEvaluation: (requestId: string) =>
+      `/manager/after-sales/requests/${encode(requestId)}/entitlement-evaluation`,
     unrepairedReturn: (pickupItemId: string) =>
       `/manager/after-sales/pickup-items/${encode(pickupItemId)}/unrepaired-return`,
     returnAcknowledgement: (pickupItemId: string) =>

@@ -2,18 +2,16 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { Field, fieldMessageId, Input, Radio, Textarea, WithUnit } from '@/components/common/ui/field'
+import { Field, fieldMessageId, Radio, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import {
   canContinueRepair,
   continueRepairBody,
   continueRepairErrors,
-  ESTIMATE_MAX,
   finishBody,
   FINISH_NOTE_MAX,
   onSiteBlock,
-  parseMinutes,
   readiness,
   repairTimeWarning,
   type ContinueErrors,
@@ -24,16 +22,16 @@ import { useContinueRepairMutation, useFinishOnSiteMutation } from '@/hooks/useT
 import { isApiError, rateLimitedMessage } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
-// Buổi kiểm tra đã gửi kết quả kèm "ở lại công trình": chờ quản lý duyệt hạng mục và khách trả phần phải trả, rồi bắt đầu làm
+// Buổi kiểm tra đã gửi kết quả kèm "ở lại công trình": chờ hệ thống xét bảo hành từng hạng mục và khách trả phần phải trả, rồi bắt đầu làm
 // trong khung giờ còn lại của buổi. Backend quyết định có bắt đầu làm được không; không được thì kỹ thuật viên tự bấm kết thúc
 // buổi chờ (FE không tự gọi), quản lý xếp buổi sửa riêng. Hết khung giờ thì backend tự kết thúc buổi bảo hành, bảo trì
 
 const READINESS_TEXT: Record<Readiness, (count: number) => string> = {
-  decision: (n) => `Còn ${n} hạng mục chờ quản lý quyết định chi phí.`,
+  decision: (n) => `Còn ${n} hạng mục đang đánh giá bảo hành. Ghi đủ thông tin kiểm tra để hệ thống tự xét.`,
   quotation: (n) =>
     `Còn ${n} hạng mục khách phải trả tiền chưa có báo giá. Bấm "Lập báo giá cho khách" ở khối Hạng mục.`,
   payment: (n) => `Còn ${n} hạng mục đã báo giá, chờ khách đồng ý và thanh toán.`,
-  ready: (n) => `${n} hạng mục đã được phép làm. Ước tính thời gian rồi bấm Bắt đầu làm.`,
+  ready: (n) => `${n} hạng mục đã được phép làm. Chọn có đủ linh kiện rồi bấm Bắt đầu làm.`,
   none: () => 'Không còn hạng mục nào được làm. Kết thúc buổi bảo hành, bảo trì.',
 }
 
@@ -50,7 +48,6 @@ function noLongerWaiting(error: unknown) {
 export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
   const proceed = useContinueRepairMutation()
   const finish = useFinishOnSiteMutation()
-  const [minutes, setMinutes] = useState('')
   const [partsAvailable, setPartsAvailable] = useState<boolean | null>(null)
   const [errors, setErrors] = useState<ContinueErrors>({})
   const [blocked, setBlocked] = useState<{ title: string; body: string } | null>(null)
@@ -59,12 +56,12 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
   const now = useNow()
   const busy = proceed.isPending || finish.isPending
   const status = readiness(visit.items)
-  const warning = repairTimeWarning(visit, parseMinutes(minutes), now)
+  const warning = repairTimeWarning(visit, now)
 
   async function continueRepair() {
     setError(null)
     setBlocked(null)
-    const draft = { minutes, partsAvailable }
+    const draft = { partsAvailable }
     const found = continueRepairErrors(draft)
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -89,29 +86,6 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
 
         {canContinueRepair(visit) && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Thời gian sửa ước tính"
-              htmlFor="repair-minutes"
-              required
-              error={errors.minutes}
-              hint={warning ?? `Từ 1 đến ${ESTIMATE_MAX} phút.`}
-            >
-              <WithUnit unit="phút">
-                <Input
-                  id="repair-minutes"
-                  inputMode="numeric"
-                  className="w-28"
-                  aria-invalid={errors.minutes ? true : undefined}
-                  aria-describedby={fieldMessageId('repair-minutes')}
-                  value={minutes}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setMinutes(e.target.value)
-                    setErrors((current) => ({ ...current, minutes: undefined }))
-                  }}
-                />
-              </WithUnit>
-            </Field>
             <fieldset aria-describedby={errors.parts ? 'parts-error' : undefined}>
               <legend className="mb-2 text-body font-medium text-fg">
                 Linh kiện
@@ -148,6 +122,7 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
                 </p>
               )}
             </fieldset>
+            {warning && <p className="text-meta text-warn sm:self-end">{warning}</p>}
           </div>
         )}
 

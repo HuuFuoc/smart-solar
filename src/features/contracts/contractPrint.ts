@@ -287,7 +287,7 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
       <tr><td>Họ và tên</td><td>${esc(customerName) || dots}</td></tr>
       <tr><td>Điện thoại</td><td>${esc(cus.customerPhone) || dots}</td></tr>
       <tr><td>Email</td><td>${esc(customerEmail) || dots}</td></tr>
-      <tr><td>Số CCCD hoặc mã số thuế</td><td>${dots}</td></tr>
+      <tr><td>Số CCCD</td><td>${dots}</td></tr>
       <tr><td>Công trình</td><td>${esc(cus.propertyName) || dots}</td></tr>
       <tr><td>Địa chỉ công trình</td><td>${esc(addressText) || dots}</td></tr>
     </table>

@@ -177,16 +177,17 @@ const ERROR_MESSAGES: Record<string, string> = {
   INSTALLATION_SERIAL_BATCH_VALIDATION_FAILED:
     'Danh sách hoặc dãy serial chưa hợp lệ. Kiểm tra các ô được đánh dấu; không serial nào của lần này được lưu.',
   INSTALLATION_ASSET_QUANTITY_EXCEEDED:
-    'Vượt số tấm pin hoặc inverter của hợp đồng. Sửa hoặc xoá dòng ghi nhầm trước; lắp sản phẩm khác thì ghi thay vào số của hợp đồng.',
+    'Vượt số lượng đã ký trong hợp đồng của một sản phẩm. Sửa hoặc xoá dòng ghi nhầm trước.',
+  INSTALLATION_EQUIPMENT_NOT_CONTRACTED:
+    'Sản phẩm này không có trong hợp đồng đã ký. Chỉ lắp được đúng sản phẩm của hợp đồng (không thay sản phẩm khác).',
+  INSTALLATION_CONTRACTED_EQUIPMENT_MISMATCH:
+    'Thiết bị đã lắp chưa đúng sản phẩm và số lượng của hợp đồng đã ký. Sửa lại thiết bị rồi gửi lại.',
   INSTALLATION_SERIALS_REQUIRED:
     'Còn tấm pin hoặc inverter ghi theo lô chưa có serial. Đổi các lô đó sang serial rồi gửi lại báo cáo.',
   INSTALLATION_ASSET_PRODUCT_VALIDATION_FAILED:
-    'Thiết bị đã chọn không khớp với danh mục sản phẩm hoặc thời hạn bảo hành không hợp lệ. Chọn đúng sản phẩm trong danh sách.',
+    'Thiết bị không khớp danh mục: loại thiết bị, hãng hoặc model khác sản phẩm đã chọn, hoặc pin lưu trữ / đồng hồ chưa chọn sản phẩm của hợp đồng.',
   INSTALLATION_ASSET_QUANTITY_VALIDATION_FAILED:
     'Số lượng hoặc số serial của một dòng chưa hợp lệ. Kiểm tra các dòng được đánh dấu.',
-  INSTALLATION_SUBSTITUTION_APPROVAL_REQUIRED:
-    'Thiết bị đã lắp khác với hợp đồng. Quản lý cần duyệt thay đổi thiết bị (ghi lý do) trước khi báo cáo hoặc nghiệm thu.',
-  INSTALLATION_NO_SUBSTITUTION: 'Thiết bị đã lắp khớp với hợp đồng nên không cần duyệt thay đổi.',
   INSTALLATION_ASSET_NOT_FOUND: 'Dòng thiết bị này không còn (có thể đã xoá). Đã tải lại.',
   INSTALLATION_ASSET_UNCHANGED: 'Thông tin không đổi so với lúc ghi.',
   INSTALLATION_ASSET_PROTECTED: 'Thiết bị này đã có bảo hành hoặc lịch sử sau bán nên không sửa, xoá được.',
@@ -316,9 +317,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_RETURN_RECEIPT_REQUIRED:
     'Thiết bị trả lại khi chưa sửa được cần khách xác nhận đã nhận lại, không phải nghiệm thu sửa chữa.',
   WARRANTY_REPLACEMENT_NOT_ELIGIBLE:
-    'Thiết bị không đủ điều kiện đổi mới miễn phí theo điều khoản bảo hành. Thông tin đánh giá đã được tải lại.',
+    'Thiết bị chưa được đổi mới miễn phí (chưa ghi không sửa được, hoặc hệ thống xét không đủ điều kiện). Thông tin đã được tải lại.',
+  // Đổi mới miễn phí và đăng ký thiết bị thay thế (backend 9b9a1c5)
+  AFTER_SALES_REPLACEMENT_PRODUCT_INCOMPATIBLE:
+    'Thiết bị thay thế không khớp: đổi mới miễn phí phải đúng sản phẩm của thiết bị gốc; thay đã trả tiền phải cùng loại thiết bị; hãng, model phải đúng danh mục.',
+  AFTER_SALES_REPLACEMENT_PRODUCT_BLOCKED:
+    'Không đăng ký được thiết bị thay miễn phí: thiết bị gốc không có sản phẩm danh mục hoặc sản phẩm đã bị xoá khỏi danh mục. Báo chủ doanh nghiệp xử lý ngoài hệ thống.',
+  AFTER_SALES_REPLACEMENT_ENTITLEMENT_FINALIZED:
+    'Quyền đổi mới miễn phí đã được chốt khi ghi không sửa được nên không ghi thêm thông tin đổi mới được nữa.',
+  AFTER_SALES_COVERAGE_DECIDED_AUTOMATICALLY:
+    'Hạng mục này do hệ thống tự xét bảo hành theo lịch bảo hành của hợp đồng. Quản lý chỉ quyết định chi phí cho hợp đồng cũ không có lịch bảo hành.',
   AFTER_SALES_REPLACEMENT_FUNDING_UNRESOLVED:
-    'Hạng mục này không thuộc bảo hành nên chưa duyệt thiết bị thay thế được (chưa có quy định ai trả).',
+    'Hạng mục này không thuộc bảo hành nên chưa đăng ký thiết bị thay thế được (chưa có quy định ai trả).',
   AFTER_SALES_LOT_IDENTIFICATION_INVALID: 'Chọn một lô đang dùng, chưa có serial, của công trình này.',
   DISASTER_CLAIM_NOT_APPROVED: 'Hỗ trợ của gói thiên tai chưa được duyệt. Xét hỗ trợ trước rồi mới chọn gói thiên tai.',
   DISASTER_RECONSIDERATION_USED: 'Yêu cầu này đã được xét lại một lần.',
@@ -334,6 +344,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   QUOTATION_INVALID_LINE:
     'Số liệu báo giá chưa hợp lệ: số lượng phải lớn hơn 0, đơn giá không âm, giảm giá không quá số tiền trước giảm và tổng phải lớn hơn 0.',
   QUOTATION_EMPTY: 'Thêm ít nhất một dòng trước khi chốt báo giá.',
+  // 9b9a1c5: hợp đồng lắp đặt phải có thiết bị danh mục
+  QUOTATION_EQUIPMENT_REQUIRED:
+    'Thêm thiết bị cần lắp đặt (tấm pin, biến tần, pin lưu trữ hoặc đồng hồ) trước khi phát hành báo giá.',
+  CONTRACT_EQUIPMENT_REQUIRED:
+    'Báo giá của hợp đồng chưa có thiết bị cần lắp đặt (tấm pin, biến tần, pin lưu trữ hoặc đồng hồ). Sửa báo giá trong giỏ rồi hoàn tất lại hợp đồng.',
   QUOTATION_STALE_REVISION: 'Báo giá vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi thử lại.',
   QUOTATION_PRODUCT_UNAVAILABLE: 'Sản phẩm này đã ngừng bán hoặc không bán bằng VND. Chọn sản phẩm khác.',
   QUOTATION_ALREADY_ACCEPTED: 'Khách đã đồng ý báo giá này. Mở hợp đồng 30/70 để thu khoản 30%.',
@@ -551,7 +566,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_COVERAGE_NOT_SUPPORTED: 'Kết quả đánh giá bảo hành không cho phép chọn cách tính chi phí này.',
   AFTER_SALES_REPAIR_METHOD_NOT_APPROVED:
     'Quản lý chưa duyệt cách sửa này cho thiết bị (mang đi sửa hoặc thay thiết bị).',
-  AFTER_SALES_EVALUATION_FACTS_MISSING: 'Còn thông tin cần quản lý xác nhận trước khi quyết định bảo hành.',
+  AFTER_SALES_EVALUATION_FACTS_MISSING: 'Còn thông tin kiểm tra chưa ghi nên hệ thống chưa xét được bảo hành.',
   AFTER_SALES_REPAIR_POLICY_MISSING:
     'Chưa có chính sách bảo hành sửa chữa đang áp dụng. Quản trị lập chính sách, quản lý kích hoạt rồi làm lại.',
   AFTER_SALES_PARTIAL_REMEDY_UNDETERMINED:

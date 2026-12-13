@@ -16,15 +16,15 @@ import {
   WARRANTY_EXTENSION_REJECTED,
   warrantyExtensionTerm,
 } from '@/features/after-sales/pickupRules'
-import { DiagnosisReview } from '@/features/after-sales/DiagnosisReview'
 import {
   STRUCTURED_COVERAGES,
   coverageCheck,
   diagnosisBlocks,
   isStructured,
+  legacyDecisionItems,
   suggestedCoverage,
 } from '@/features/after-sales/structuredRules'
-import { formatVnd, pendingItems } from '@/features/after-sales/serviceDisplay'
+import { formatVnd } from '@/features/after-sales/serviceDisplay'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
 import {
@@ -40,7 +40,8 @@ import { errorMessage } from '@/services/api/errors'
 import type { ServiceItemView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesRes'
 
-// Các quyết định của quản lý trên một yêu cầu: ai chịu chi phí từng hạng mục, khiếu nại nghiệm thu, yêu cầu huỷ
+// Các quyết định của quản lý trên một yêu cầu: chi phí hạng mục của hợp đồng cũ (không có lịch bảo hành), khiếu nại nghiệm thu,
+// yêu cầu huỷ. Hạng mục của hợp đồng có lịch bảo hành do hệ thống tự xét (9b9a1c5), quản lý không quyết
 
 function ErrorNotice({ message }: { message: string | null }) {
   if (!message) return null
@@ -90,6 +91,8 @@ function StructuredOptions({
 }
 
 /**
+ * Chỉ cho hợp đồng cũ không có lịch bảo hành (entitlementOutcome LEGACY_DECISION_REQUIRED, backend 9b9a1c5); hợp đồng mới thì backend
+ * trả 409 AFTER_SALES_COVERAGE_DECIDED_AUTOMATICALLY.
  * Chọn bảo hành lắp đặt / bảo hành sửa chữa / bảo hành của hãng / gói thiên tai / khách trả tiền cho từng hạng mục. Bảo hành chỉ
  * chọn được khi còn hạn lúc khách báo lỗi; gói thiên tai chỉ khi hỗ trợ đã được duyệt (backend tính phần gói trả trên báo giá).
  * Hạng mục khách trả tiền hoặc gói thiên tai hỗ trợ sẽ sang kinh doanh báo giá. Hạng mục có mã lỗi theo đánh giá của backend và phải
@@ -99,7 +102,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
   const decide = useDecideCoverageMutation()
   const equipment = useRequestEquipmentQuery(request.requestId)
   const diagnosis = useDiagnosisQuery(request.requestId)
-  const items = pendingItems(request)
+  const items = legacyDecisionItems(request.items)
   const structuredOf = (item: ServiceItemView) =>
     diagnosis.data?.find((d) => d.itemId === item.itemId && isStructured(d))
   const factoryUntil = (item: ServiceItemView) => manufacturerWarrantyEnd(item, equipment.data ?? [], request.createdAt)
@@ -173,11 +176,6 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
               <p className="text-body font-medium text-fg">{item.description}</p>
               <p className="text-body text-fg-2">Chẩn đoán: {item.diagnosis}</p>
               {item.requiredParts && <p className="text-body text-fg-2">Vật tư cần: {item.requiredParts}</p>}
-              {structuredOf(item) && (
-                <div className="mt-3">
-                  <DiagnosisReview request={request} diagnosis={structuredOf(item)!} />
-                </div>
-              )}
             </div>
             {decidable.includes(item) ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -288,7 +286,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
       </FormActions>
       {confirming && (
         <ContractConfirmDialog
-          title="Lưu quyết định bảo hành?"
+          title="Lưu quyết định chi phí cho hợp đồng cũ?"
           confirmLabel="Lưu quyết định"
           icon="save"
           successText="Đã lưu quyết định bảo hành."

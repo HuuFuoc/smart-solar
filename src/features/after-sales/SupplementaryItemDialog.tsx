@@ -21,7 +21,7 @@ import { useSupplementaryItemMutation } from '@/hooks/useTechnicianAfterSales'
 import { isApiError, rateLimitedMessage } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
-// Lỗi khác phát hiện trong lúc sửa. Hạng mục mới chờ quản lý quyết định chi phí, khách phải trả thì kỹ thuật viên (hoặc kinh doanh) lập báo giá
+// Lỗi khác phát hiện trong lúc sửa. Hạng mục mới được hệ thống xét bảo hành (9b9a1c5), khách phải trả thì kỹ thuật viên (hoặc kinh doanh) lập báo giá
 // bổ sung; việc đã được duyệt vẫn làm tiếp, báo giá đã trả không đổi. Hạng mục mới chỉ báo kết quả được khi đã được phép làm
 
 export function SupplementaryItemDialog({

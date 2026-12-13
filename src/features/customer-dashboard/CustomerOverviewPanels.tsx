@@ -10,11 +10,11 @@ import {
   INSTALLATION_STATUS_TONES,
 } from '@/common/installation'
 import { SERVICE_REQUEST_KINDS } from '@/common/afterSales'
-import { subscriptionStatusMeta } from '@/features/after-sales/afterSalesDisplay'
+import { packageStateMeta } from '@/features/after-sales/afterSalesDisplay'
 import { requestStatusMeta } from '@/features/after-sales/serviceDisplay'
 import { isUpcomingAppointment } from '@/features/customer-dashboard/services/dashboardChartService'
 import { shortCode, surveyStatusMeta } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatMoment } from '@/features/scheduling/schedulingDisplay'
+import { formatDateVn, formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { ROUTES, withId } from '@/routes/paths'
 import type { ServiceRequestSummary, SubscriptionView } from '@/types/res/customerAfterSalesRes'
 import type { InstallationCustomerView } from '@/types/res/customerInstallationsRes'
@@ -203,7 +203,7 @@ export function ServicesSummary({
           {activeSubs.map((s) => (
             <li key={s.subscriptionId} className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="text-body">{s.packageName}</span>
-              <Badge tone={subscriptionStatusMeta(s.status).tone}>{subscriptionStatusMeta(s.status).label}</Badge>
+              <Badge tone={packageStateMeta(s, formatDateVn).tone}>{packageStateMeta(s, formatDateVn).label}</Badge>
             </li>
           ))}
         </ul>

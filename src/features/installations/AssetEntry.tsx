@@ -9,6 +9,7 @@ import {
   ASSET_LIMITS,
   assetCount,
   assetFieldId,
+  contractLinesFrom,
   filterProductsForAssetType,
   hasErrors,
   newAssetRow,
@@ -33,6 +34,9 @@ import { cx } from '@/utils/cx'
 
 const COLUMNS = 'xl:grid-cols-[2rem_9rem_minmax(0,1.6fr)_6.5rem_7.5rem_2.5rem]'
 const HEADERS = ['', 'Loại', 'Sản phẩm có sẵn', 'Số lượng', 'Bảo hành (tháng)', '']
+
+const productTypeText = (type: string) =>
+  type === 'INVERTER' ? 'Inverter' : type === 'BATTERY' ? 'Pin lưu trữ' : type === 'METER' ? 'Đồng hồ điện' : 'Tấm pin'
 
 const METHODS: { value: SerialMode; label: string }[] = [
   { value: 'single', label: 'Một serial' },
@@ -59,7 +63,14 @@ export function AssetEntry({
   const catalog = useProductsQuery({ PageSize: PRODUCT_PAGE_SIZE_MAX, SortBy: 'name', SortDirection: 'asc' })
   const contracted = useContractedEquipmentQuery(projectId)
   const products = useMemo(() => catalog.data?.items ?? [], [catalog.data])
-  const differences = useMemo(() => equipment?.differences ?? [], [equipment])
+  // Hợp đồng có thiết bị danh mục (9b9a1c5): chỉ ghi được đúng sản phẩm đã ký, theo số còn lại của từng sản phẩm. Hợp đồng cũ
+  // không có thiết bị danh mục thì giữ cách cũ (gợi ý theo chênh lệch, không chặn)
+  const contractLines = useMemo(() => contractLinesFrom(contracted.data?.items ?? []), [contracted.data])
+  const onlyContracted = contractLines.length > 0
+  const differences = useMemo(
+    () => (onlyContracted ? contractLines : (equipment?.differences ?? [])),
+    [onlyContracted, contractLines, equipment],
+  )
   const coverage = useMemo(() => serialCoverage(contracted.data?.items ?? [], assets), [contracted.data, assets])
 
   return (
@@ -80,8 +91,9 @@ export function AssetEntry({
           projectId={projectId}
           products={products}
           differences={differences}
-          catalogPending={catalog.isPending}
-          catalogMissing={!catalog.isPending && !catalog.isError}
+          onlyContracted={onlyContracted}
+          catalogPending={catalog.isPending || contracted.isPending}
+          catalogMissing={!catalog.isPending && !catalog.isError && !contracted.isPending}
           onClose={onClose}
         />
       ) : (
@@ -90,8 +102,9 @@ export function AssetEntry({
           projectId={projectId}
           mode={method as SerialEntryMode}
           products={products}
-          catalogPending={catalog.isPending}
+          catalogPending={catalog.isPending || contracted.isPending}
           differences={differences}
+          onlyContracted={onlyContracted}
           coverage={coverage}
           coveragePending={contracted.isPending}
           assets={assets}
@@ -108,6 +121,7 @@ function LotEntry({
   projectId,
   products,
   differences,
+  onlyContracted,
   catalogPending,
   catalogMissing,
   onClose,
@@ -115,6 +129,7 @@ function LotEntry({
   projectId: string
   products: ProductResponse[]
   differences: EquipmentDifference[]
+  onlyContracted: boolean
   catalogPending: boolean
   /** Danh mục đã tải xong: mới báo "chưa có sản phẩm cho loại này" */
   catalogMissing: boolean
@@ -187,7 +202,8 @@ function LotEntry({
   }
 
   const missingCatalog =
-    catalogMissing && rows.some((r) => filterProductsForAssetType(products, r.assetType, differences).length === 0)
+    catalogMissing &&
+    rows.some((r) => filterProductsForAssetType(products, r.assetType, differences, onlyContracted).length === 0)
   const temporary = rows.some((r) => r.assetType === 'PANEL' || r.assetType === 'INVERTER')
 
   return (
@@ -210,7 +226,7 @@ function LotEntry({
           {contractedMissing
             .map(
               (d) =>
-                `${d.name?.trim() || (d.productType === 'INVERTER' ? 'Inverter' : 'Tấm pin')} (${d.installedQuantity}/${d.contractedQuantity})`,
+                `${d.name?.trim() || productTypeText(d.productType)} (${d.installedQuantity}/${d.contractedQuantity})`,
             )
             .join(', ')}
           .
@@ -218,8 +234,9 @@ function LotEntry({
       )}
       {missingCatalog && (
         <Notice tone="warn">
-          Danh mục chưa có sản phẩm đang bán cho loại thiết bị đã chọn. Liên hệ quản trị để bổ sung trước khi ghi thiết
-          bị.
+          {onlyContracted
+            ? 'Hợp đồng đã ký không có sản phẩm nào của loại thiết bị đã chọn. Chỉ ghi được đúng thiết bị đã ký.'
+            : 'Danh mục chưa có sản phẩm đang bán cho loại thiết bị đã chọn. Liên hệ quản trị để bổ sung trước khi ghi thiết bị.'}
         </Notice>
       )}
       <div aria-hidden className={cx('hidden gap-x-3 border-b border-line pb-2 text-meta text-fg-2 xl:grid', COLUMNS)}>
@@ -238,6 +255,7 @@ function LotEntry({
             errors={errors[i]!}
             products={products}
             differences={differences}
+            onlyContracted={onlyContracted}
             diffByProduct={diffByProduct}
             catalogPending={catalogPending}
             onChangeRow={(fn) => updateRow(row.key, fn)}

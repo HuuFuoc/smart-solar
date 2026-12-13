@@ -99,8 +99,8 @@ function startBlocker(p: InstallationStaffView) {
   return { code, ...(START_CONDITION_BLOCKERS[code] ?? { title: 'Chưa bắt đầu thi công được', owner: code }) }
 }
 
-// Việc tiếp theo và ai làm. Đỏ chỉ khi người đang xem phải làm: phân công, đổi lịch, huỷ là của quản trị; duyệt thiết bị khác
-// hợp đồng và trả về làm lại là của quản lý (InstallationControllers, Business V3).
+// Việc tiếp theo và ai làm. Đỏ chỉ khi người đang xem phải làm: phân công, đổi lịch, huỷ là của quản trị; trả về làm lại là của
+// quản lý (InstallationControllers, Business V3). Thiết bị khác hợp đồng không ai duyệt được nữa (9b9a1c5): kỹ thuật viên sửa lại.
 // Không còn duyệt sẵn sàng, checklist giấy tờ hay xác nhận an toàn (backend 59ee16b): kỹ thuật viên chỉ bấm bắt đầu
 function nextStep(p: InstallationStaffView, isManager: boolean, isAdmin: boolean): TrackerNext {
   const name = p.responsibleTechnician?.fullName || 'Kỹ thuật viên'
@@ -116,15 +116,13 @@ function nextStep(p: InstallationStaffView, isManager: boolean, isAdmin: boolean
     }
   if (p.status === 'COMPLETED')
     return { tone: 'neutral', title: 'Đã nghiệm thu, dự án đã bàn giao', body: formatMoment(p.handoverAt) }
-  if (equipmentComparable(p.status) && p.equipment?.status === 'SUBSTITUTION_APPROVAL_REQUIRED')
-    return isManager
-      ? {
-          tone: 'danger',
-          title: 'Thiết bị đã lắp khác hợp đồng, cần bạn duyệt',
-          body: 'Xem chênh lệch ở khối Thiết bị khác hợp đồng rồi duyệt kèm lý do.',
-          action: { label: 'Xem thiết bị', icon: 'fact_check', target: 'equipment' },
-        }
-      : { tone: 'info', title: 'Thiết bị đã lắp khác hợp đồng, chờ quản lý duyệt' }
+  if (equipmentComparable(p.status) && p.equipment?.status === 'CONTRACT_MISMATCH')
+    return {
+      tone: 'info',
+      title: 'Thiết bị đã lắp khác hợp đồng, cần lắp đúng thiết bị đã ký',
+      body: 'Kỹ thuật viên sửa hoặc xoá dòng thiết bị khác hợp đồng rồi mới gửi báo cáo hoàn thành.',
+      action: { label: 'Xem thiết bị', icon: 'fact_check', target: 'equipment' },
+    }
   if (p.status === 'PENDING_ASSIGNMENT')
     return isAdmin
       ? {
@@ -341,7 +339,7 @@ function InstallationProjectPage() {
               <div className="min-w-0 space-y-6 lg:col-span-2">
                 <SitePanel project={p} />
                 <div id="equipment" className="sv-card scroll-mt-6">
-                  <EquipmentPanel project={p} canApprove={isManager} />
+                  <EquipmentPanel project={p} />
                 </div>
                 <div className="sv-card">
                   <StaffContractedEquipment projectId={p.projectId} assets={p.assets} />

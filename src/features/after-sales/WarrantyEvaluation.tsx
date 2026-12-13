@@ -11,7 +11,7 @@ import { missingConditionText } from '@/features/after-sales/structuredRules'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import type { ReplacementEvaluationView, WarrantyEvaluationView } from '@/types/res/structuredAfterSalesRes'
 
-/** Kết quả backend đánh giá từng loại bảo hành cho một lỗi. Chỉ để đọc; quản lý vẫn là người quyết định */
+/** Kết quả backend đánh giá từng loại bảo hành cho một lỗi. Chỉ để đọc; backend tự quyết (9b9a1c5) */
 export function WarrantyEvaluation({ evaluation: e }: { evaluation: WarrantyEvaluationView }) {
   return (
     <ul className="divide-y divide-line">

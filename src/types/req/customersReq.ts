@@ -1,9 +1,7 @@
 /* Sinh tự động từ docs/api/swagger.json bằng `npm run gen:api`, KHÔNG sửa tay. */
 
+/** Khách hàng cá nhân (B2C, backend 9b9a1c5): bỏ customerType, companyName, taxCode */
 export type CreateCustomerProfileRequest = {
-  customerType?: CustomerType
-  companyName?: string | null
-  taxCode?: string | null
   note?: string | null
 }
 
@@ -23,7 +21,5 @@ export type CreatePropertySiteRequest = {
   provinceCode?: string | null
   communeCode?: string | null
 }
-
-export type CustomerType = 'INDIVIDUAL' | 'BUSINESS'
 
 export type InstallationSurfaceType = 'ROOFTOP' | 'GROUND' | 'CARPORT' | 'FACADE' | 'OTHER'

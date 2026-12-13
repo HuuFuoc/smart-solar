@@ -11,11 +11,14 @@ import { QueryBoundary } from '@/components/common/ui/query-boundary'
 import { usePageCrumb } from '@/components/layout/page-crumb'
 import { AssetCorrectionPanel } from '@/features/after-sales/AssetCorrectionPanel'
 import { ClaimDecisionPanel } from '@/features/after-sales/ClaimDecisionPanel'
+import { EntitlementPanel } from '@/features/after-sales/EntitlementPanel'
 import { CancellationDecisionForm, CoverageForm, DisputeReviewForm } from '@/features/after-sales/ManagerDecisionForms'
 import { ManagerPickupPanel } from '@/features/after-sales/ManagerPickupPanel'
 import { destinationLabel, managerPickupTodo } from '@/features/after-sales/pickupRules'
 import { DuplicateOfNotice, RequestClosePanel } from '@/features/after-sales/RequestClosePanel'
 import { canDecideClaim } from '@/features/after-sales/managerAfterSalesRules'
+import { PurchasedPackagesPanel } from '@/features/after-sales/PurchasedPackagesPanel'
+import { entitlementOutcomeMeta, legacyDecisionItems } from '@/features/after-sales/structuredRules'
 import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
 import { WarrantyActivationPanel } from '@/features/after-sales/WarrantyActivationPanel'
 import { ScheduleVisitForm } from '@/features/after-sales/ScheduleVisitForm'
@@ -83,9 +86,9 @@ function nextStep(r: ServiceRequestView): TrackerNext {
   if (todo === 'replacement')
     return {
       tone: 'danger',
-      title: 'Ghi thiết bị thay thế',
-      body: 'Thiết bị không sửa được. Nhập thiết bị hãng thay khi có.',
-      action: { label: 'Duyệt thiết bị thay thế', icon: 'published_with_changes', target: 'pickups' },
+      title: 'Đăng ký thiết bị thay thế',
+      body: 'Thiết bị không sửa được và được đổi mới miễn phí. Ghi serial thiết bị thay (đúng sản phẩm của thiết bị gốc) khi có.',
+      action: { label: 'Đăng ký thiết bị thay thế', icon: 'published_with_changes', target: 'pickups' },
     }
   if (todo === 'outcome')
     return {
@@ -126,13 +129,29 @@ function nextStep(r: ServiceRequestView): TrackerNext {
   switch (r.status) {
     case 'IN_PROGRESS':
       return { tone: 'info', title: 'Kỹ thuật viên đang làm tại công trình' }
-    case 'AWAITING_DECISION':
+    case 'AWAITING_DECISION': {
+      // 9b9a1c5: hệ thống tự xét; quản lý chỉ quyết định chi phí cho hợp đồng cũ không có lịch bảo hành
+      if (legacyDecisionItems(r.items).length > 0)
+        return {
+          tone: 'danger',
+          title: 'Quyết định chi phí cho hợp đồng cũ',
+          body: 'Hợp đồng ký trước khi có lịch bảo hành nên hệ thống không tự xét được. Quyết định kèm lý do.',
+          action: { label: 'Quyết định chi phí', icon: 'gavel', target: 'coverage' },
+        }
+      const waiting = [
+        ...new Set(
+          pendingItems(r)
+            .map((i) => entitlementOutcomeMeta(i.entitlementOutcome)?.who)
+            .filter((x): x is string => Boolean(x)),
+        ),
+      ]
       return {
-        tone: 'danger',
-        title: 'Xét bảo hành từng hạng mục',
-        body: 'Hạng mục khách trả tiền sẽ chờ kỹ thuật viên (hoặc kinh doanh) báo giá.',
-        action: { label: 'Xét bảo hành', icon: 'gavel', target: 'coverage' },
+        tone: 'info',
+        title: 'Đang đánh giá bảo hành',
+        body: waiting.length > 0 ? waiting.join(' ') : 'Hệ thống tự xét theo thông tin kiểm tra của kỹ thuật viên.',
+        action: { label: 'Xem đánh giá', icon: 'fact_check', target: 'entitlement' },
       }
+    }
     case 'AWAITING_QUOTATION':
       return { tone: 'info', title: 'Chờ kỹ thuật viên hoặc kinh doanh lập báo giá' }
     case 'AWAITING_CUSTOMER':
@@ -294,12 +313,17 @@ function AfterSalesRequestPage({
               <div className="sv-card">
                 <ClaimDecisionPanel request={r} canDecide={role === 'manager'} />
               </div>
-              {open && role === 'manager' && pendingItems(r).length > 0 && (
+              {open && pendingItems(r).length > 0 && (
+                <div className="sv-card">
+                  <EntitlementPanel request={r} canAct={role === 'manager'} />
+                </div>
+              )}
+              {open && role === 'manager' && legacyDecisionItems(r.items).length > 0 && (
                 <div className="sv-card">
                   <Panel id="coverage" className="scroll-mt-6">
                     <PanelHeader
-                      title="Xét bảo hành"
-                      description={`${pendingItems(r).length} hạng mục chờ quyết định`}
+                      title="Quyết định chi phí cho hợp đồng cũ"
+                      description={`${legacyDecisionItems(r.items).length} hạng mục của hợp đồng không có lịch bảo hành`}
                     />
                     <PanelBody>
                       <CoverageForm request={r} />
@@ -333,6 +357,9 @@ function AfterSalesRequestPage({
               )}
               <div className="sv-card empty:hidden">
                 <RepairWarranties viewer="staff" requestId={r.requestId} />
+              </div>
+              <div className="sv-card empty:hidden">
+                <PurchasedPackagesPanel packages={r.purchasedPackages} />
               </div>
               {project.data && (
                 <div className="sv-card">

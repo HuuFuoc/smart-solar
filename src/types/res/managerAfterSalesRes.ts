@@ -125,4 +125,7 @@ export type StaffSubscriptionView = {
   supportConsumed: number
   supportAvailable: number | null
   coveredPanels: StaffCoveredPanelView[]
+  /** 9b9a1c5: PENDING_PAYMENT | NOT_YET_EFFECTIVE | WAITING_PERIOD | ACTIVE | EXPIRED | INACTIVE */
+  entitlementState?: string | null
+  waitingPeriodEndsAt?: string | null
 }

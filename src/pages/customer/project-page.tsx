@@ -165,13 +165,13 @@ function nextStep(p: InstallationCustomerView): TrackerNext {
   }
 }
 
-/** Thiết bị lắp khác hợp đồng: quản lý duyệt nội bộ, khách chỉ được báo */
+/** Thiết bị lắp khác hợp đồng (9b9a1c5): không ai duyệt thay được, Smart Solar lắp lại đúng thiết bị đã ký. Lần duyệt cũ chỉ để xem */
 function SubstitutionNotice({ project: p }: { project: InstallationCustomerView }) {
   const equipment = p.equipment
-  if (equipment?.status === 'SUBSTITUTION_APPROVAL_REQUIRED')
+  if (equipment?.status === 'CONTRACT_MISMATCH')
     return (
       <Notice tone="info" title="Thiết bị đã lắp khác hợp đồng">
-        Smart Solar đang xem lại thay đổi này; bạn nghiệm thu được sau khi thay đổi được duyệt.
+        Smart Solar sẽ lắp đúng thiết bị đã ký trong hợp đồng; bạn nghiệm thu được sau khi thiết bị khớp hợp đồng.
       </Notice>
     )
   if (equipment?.status !== 'SUBSTITUTION_APPROVED' || equipment.differences.length === 0) return null
@@ -403,7 +403,7 @@ function AcceptanceHistory({ acceptances }: { acceptances: AcceptanceView[] }) {
 
 // Chi tiết công trình lắp đặt của khách: tiến độ, báo cáo hoàn thành, ảnh thi công, thiết bị, bàn giao. Kỹ thuật viên báo hoàn
 // thành thì khách nghiệm thu hoặc yêu cầu làm lại tại đây (backend 7d27054, mỗi lượt giữ lịch sử); hợp đồng 30/70 nghiệm thu xong
-// thì báo khoản 70% đến hạn và dẫn sang trang hợp đồng. Duyệt thiết bị lắp khác hợp đồng do quản lý làm nội bộ.
+// thì báo khoản 70% đến hạn và dẫn sang trang hợp đồng. Thiết bị lắp khác hợp đồng không duyệt thay được (9b9a1c5).
 // Bố cục kiểu thẻ như trang hợp đồng của khách (`.ct-page`, contract-detail.css)
 export function CustomerProjectPage() {
   const { id } = useParams()

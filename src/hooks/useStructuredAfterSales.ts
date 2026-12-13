@@ -69,6 +69,18 @@ export const useCorrectDiagnosisMutation = (visitId: string) =>
     technicianAfterSalesKeys.visit(visitId),
   )
 
+export function useRecordTechnicianFactMutation(visitId: string) {
+  const queryClient = useQueryClient()
+  return useMutation<VisitWarrantyContextView, ApiError, { itemId: string; body: PolicyFactRequest }>({
+    mutationFn: (v) => service.recordTechnicianFact(visitId, v.itemId, v.body),
+    onSuccess: (context) => queryClient.setQueryData(structuredKeys.context(visitId), context),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.visit(visitId) }),
+  })
+}
+
+export const useReevaluateVisitEntitlementMutation = (visitId: string) =>
+  useInvalidating(() => service.reevaluateVisitEntitlement(visitId), technicianAfterSalesKeys.visit(visitId))
+
 export function useDiagnosisQuery(requestId: string) {
   return useQuery<ServiceItemDiagnosisView[], ApiError>({
     queryKey: structuredKeys.diagnosis(requestId),
@@ -88,6 +100,10 @@ export const useRecordPolicyFactMutation = (requestId: string) =>
     (v: { itemId: string; body: PolicyFactRequest }) => service.recordPolicyFact(requestId, v.itemId, v.body),
     managerAfterSalesKeys.request(requestId),
   )
+
+/** Quản lý chạy lại xét quyền bảo hành tự động (yêu cầu chờ từ trước 14/12, hoặc sau khi ghi ngày kích hoạt bảo hành) */
+export const useReevaluateEntitlementMutation = (requestId: string) =>
+  useInvalidating(() => service.reevaluateEntitlement(requestId), managerAfterSalesKeys.request(requestId))
 
 export const useDemandCorrectionMutation = (requestId: string) =>
   useInvalidating(

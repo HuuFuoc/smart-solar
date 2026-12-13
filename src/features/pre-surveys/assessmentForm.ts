@@ -10,11 +10,8 @@ import type { CustomerSiteListItem } from '@/types/res/customersRes'
 // Form của bước hồ sơ và bước địa điểm.
 // Ô nhập giữ dạng chuỗi, schema vừa kiểm tra vừa đổi form sang đúng kiểu request của backend.
 
+/** Khách hàng cá nhân (B2C, backend 9b9a1c5): hồ sơ chỉ còn ghi chú; tên, điện thoại, email lấy từ tài khoản */
 export type ProfileForm = {
-  /** '1' cá nhân, '2' doanh nghiệp */
-  customerType: '1' | '2'
-  companyName: string
-  taxCode: string
   note: string
 }
 
@@ -34,9 +31,6 @@ export type SiteForm = {
 }
 
 export const EMPTY_PROFILE: ProfileForm = {
-  customerType: '2',
-  companyName: '',
-  taxCode: '',
   note: '',
 }
 
@@ -116,27 +110,12 @@ function addIssue<F>(ctx: z.RefinementCtx, field: keyof F & string, message: str
 
 export const profileSchema = z
   .object({
-    customerType: z.enum(['1', '2']),
-    companyName: z.string(),
-    taxCode: z.string(),
     note: z.string(),
   })
   .superRefine((form, ctx) => {
-    // Tên doanh nghiệp chỉ gửi khi là doanh nghiệp
-    if (form.customerType === '2')
-      addIssue<ProfileForm>(ctx, 'companyName', tooLong(form.companyName, PROFILE_LIMITS.companyName))
-    addIssue<ProfileForm>(ctx, 'taxCode', tooLong(form.taxCode, PROFILE_LIMITS.taxCode))
     addIssue<ProfileForm>(ctx, 'note', tooLong(form.note, PROFILE_LIMITS.note))
   })
-  .transform((form): CreateCustomerProfileRequest => {
-    const isBusiness = form.customerType === '2'
-    return {
-      customerType: isBusiness ? 'BUSINESS' : 'INDIVIDUAL',
-      companyName: isBusiness ? textOrNull(form.companyName) : null,
-      taxCode: textOrNull(form.taxCode),
-      note: textOrNull(form.note),
-    }
-  })
+  .transform((form): CreateCustomerProfileRequest => ({ note: textOrNull(form.note) }))
 
 export const siteSchema = z
   .object({

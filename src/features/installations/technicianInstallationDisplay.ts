@@ -51,9 +51,8 @@ export const canWork = (v: View) =>
 /** Số ảnh của lượt hiện tại; báo cáo cần ít nhất một */
 export const roundEvidenceCount = (v: View) => v.evidence.filter((e) => e.round === v.currentRound).length
 
-/** Thiết bị lắp khác hợp đồng chưa được quản lý duyệt: backend chưa nhận báo cáo hoàn thành */
-export const awaitsSubstitutionApproval = (v: Pick<View, 'equipment'>) =>
-  v.equipment?.status === 'SUBSTITUTION_APPROVAL_REQUIRED'
+/** Thiết bị đã lắp khác hợp đồng đã ký (9b9a1c5): backend chưa nhận báo cáo hoàn thành cho tới khi sửa đúng thiết bị */
+export const equipmentMismatch = (v: Pick<View, 'equipment'>) => v.equipment?.status === 'CONTRACT_MISMATCH'
 
 export function startBlockedText(code: string | null | undefined) {
   if (!code) return null
@@ -149,13 +148,13 @@ export function installationTracker(v: View, now: number): { steps: TrackerStep[
     return { steps, next: { tone: 'info', title: 'Chưa bắt đầu được', body: reason } }
   }
   const ready = roundEvidenceCount(v) > 0 && missingAssetTypes(v).length === 0
-  if (working && ready && awaitsSubstitutionApproval(v))
+  if (working && ready && equipmentMismatch(v))
     return {
       steps,
       next: {
         tone: 'info',
         title: 'Thiết bị đã ghi chưa khớp hợp đồng',
-        body: 'Ghi đủ theo hợp đồng. Nếu thực tế lắp khác hợp đồng thì chờ quản lý duyệt rồi mới gửi được báo cáo hoàn thành.',
+        body: 'Thiết bị đã ký không đổi được. Sửa hoặc xoá dòng khác hợp đồng, ghi đúng sản phẩm và số lượng của hợp đồng rồi gửi báo cáo hoàn thành.',
       },
     }
   if (v.status === 'IN_PROGRESS')

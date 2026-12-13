@@ -4,7 +4,6 @@ import { Checkbox, Field, fieldMessageId, Select, Textarea } from '@/components/
 import { assetName } from '@/features/after-sales/serviceDisplay'
 import {
   applicableFaults,
-  CAUSE_MAX,
   OBSERVED_MAX,
   type FaultDraft,
   type FaultErrors,
@@ -33,7 +32,7 @@ export function withAssets(
   return { assetId: assetIds[0] ?? '', faultCode: fits ? draft.faultCode : '' }
 }
 
-/** Mã lỗi, hiện trạng, nguyên nhân, cách sửa đề xuất; xem thử bảo hành trước khi gửi (không lưu gì) */
+/** Mã lỗi, hiện trạng (chỉ khi lỗi chưa có mã), cách sửa đề xuất; xem thử bảo hành trước khi gửi (không lưu gì) */
 export function FaultFields({
   idPrefix,
   visitId,
@@ -58,7 +57,7 @@ export function FaultFields({
   const [result, setResult] = useState<{ key: string; evaluation: WarrantyEvaluationView } | null>(null)
   const options = applicableFaults(faults.data ?? [], typesOf(assetIds, assets))
   const fault = options.find((f) => f.code === draft.faultCode)
-  // Nhiều thiết bị cùng lỗi: xem thử thiết bị đầu, quản lý xét từng thiết bị
+  // Nhiều thiết bị cùng lỗi: xem thử thiết bị đầu, hệ thống xét từng thiết bị khi gửi
   const asset = assets.find((a) => a.assetId === assetIds[0])
   const key = `${asset?.assetId ?? ''}|${draft.faultCode}`
 
@@ -96,7 +95,7 @@ export function FaultFields({
             <option value="">{faults.isPending ? 'Đang tải mã lỗi…' : 'Chọn mã lỗi'}</option>
             {options.map((f) => (
               <option key={f.faultId} value={f.code}>
-                {f.code}: {f.name}
+                {f.name}
               </option>
             ))}
           </Select>
@@ -111,35 +110,28 @@ export function FaultFields({
           onChange={(e) => onChange({ unresolved: e.target.checked, faultCode: '' })}
         />
       </div>
-      <Field
-        label="Hiện trạng quan sát"
-        htmlFor={`${idPrefix}-observed`}
-        required={draft.unresolved}
-        optional={!draft.unresolved}
-        error={errors.observedCondition}
-      >
-        <Textarea
-          id={`${idPrefix}-observed`}
-          rows={2}
-          maxLength={OBSERVED_MAX}
-          value={draft.observedCondition}
-          disabled={disabled}
-          aria-invalid={errors.observedCondition ? true : undefined}
-          aria-describedby={fieldMessageId(`${idPrefix}-observed`)}
-          onChange={(e) => onChange({ observedCondition: e.target.value })}
-        />
-      </Field>
-      <Field label="Nguyên nhân" htmlFor={`${idPrefix}-cause`} optional>
-        <Textarea
-          id={`${idPrefix}-cause`}
-          rows={2}
-          maxLength={CAUSE_MAX}
-          value={draft.cause}
-          disabled={disabled}
-          onChange={(e) => onChange({ cause: e.target.value })}
-        />
-      </Field>
-      <Field label="Cách sửa đề xuất" htmlFor={`${idPrefix}-method`} hint="Quản lý chốt khi xét bảo hành.">
+      {/* Chỉ hỏi hiện trạng khi lỗi chưa có mã (backend bắt buộc khi đó); bỏ ô nguyên nhân */}
+      {draft.unresolved && (
+        <Field
+          label="Hiện trạng quan sát"
+          htmlFor={`${idPrefix}-observed`}
+          required
+          className="sm:col-span-2"
+          error={errors.observedCondition}
+        >
+          <Textarea
+            id={`${idPrefix}-observed`}
+            rows={2}
+            maxLength={OBSERVED_MAX}
+            value={draft.observedCondition}
+            disabled={disabled}
+            aria-invalid={errors.observedCondition ? true : undefined}
+            aria-describedby={fieldMessageId(`${idPrefix}-observed`)}
+            onChange={(e) => onChange({ observedCondition: e.target.value })}
+          />
+        </Field>
+      )}
+      <Field label="Cách sửa đề xuất" htmlFor={`${idPrefix}-method`} hint="Hệ thống xét bảo hành theo cách sửa này.">
         <Select
           id={`${idPrefix}-method`}
           value={draft.repairMethod}
@@ -169,9 +161,16 @@ export function FaultFields({
           {result?.key === key && (
             <div className="rounded-container bg-surface-2 p-3">
               <p className="mb-2 text-meta text-fg-2">
-                {asset ? assetName(asset) : 'Phần thi công'}. Chỉ để tham khảo, quản lý quyết định.
+                {asset ? assetName(asset) : 'Phần thi công'}. Chỉ để xem thử, hệ thống xét lại khi gửi chẩn đoán.
               </p>
               <WarrantyEvaluation evaluation={result.evaluation} />
+              {result.evaluation.candidates.some((c) => c.result === 'REQUIRES_REVIEW') && (
+                <p className="mt-3 border-t border-line pt-3 text-body text-fg">
+                  Bình thường ở bước này: điều kiện, loại trừ, bằng chứng chưa ghi được khi chưa gửi chẩn đoán. Gửi chẩn
+                  đoán xong, ghi các điều này bằng các nút &quot;Ghi …&quot; ở khối Bảo hành theo hợp đồng, hệ thống sẽ
+                  tự xét.
+                </p>
+              )}
             </div>
           )}
         </div>

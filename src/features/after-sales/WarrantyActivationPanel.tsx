@@ -102,7 +102,7 @@ function ActivationDialog({
         body: { activatedAt: vnTimestamp(date, '00:00'), evidenceFileId, reason: reason.trim() },
       })
       toast.success(
-        `Đã ghi ngày kích hoạt. Bảo hành của hãng đến ${formatDateOnly(vnDate(result.warrantyEndsAt ?? ''))}.`,
+        `Đã ghi ngày kích hoạt. Bảo hành của hãng đến ${formatDateOnly(vnDate(result.warrantyEndsAt ?? ''))}. Bấm "Xét lại" ở khối Đang đánh giá bảo hành để hệ thống xét lại.`,
       )
       onRecorded(asset.assetId, { warrantyStartsAt: result.warrantyStartsAt, warrantyEndsAt: result.warrantyEndsAt })
       onOpenChange(false)

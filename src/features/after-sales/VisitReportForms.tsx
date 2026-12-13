@@ -43,7 +43,7 @@ function ErrorNotice({ message }: { message: string | null }) {
   )
 }
 
-// Buổi kiểm tra: không phát hiện lỗi, hoặc liệt kê từng hạng mục hỏng để quản lý xét bảo hành
+// Buổi kiểm tra: không phát hiện lỗi, hoặc liệt kê từng hạng mục hỏng để hệ thống xét bảo hành
 export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) {
   const send = useInspectionReportMutation()
   const faults = useActiveFaultsQuery()
@@ -145,7 +145,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                     <p className="tnum mt-1 text-meta text-fg-2">
                       {itemAssetIds(item).length === 0
                         ? 'Chưa chọn thiết bị nào, hạng mục không gắn thiết bị.'
-                        : `Đã chọn ${itemAssetIds(item).length} thiết bị, mỗi thiết bị thành một dòng để quản lý xét bảo hành.`}
+                        : `Đã chọn ${itemAssetIds(item).length} thiết bị, mỗi thiết bị thành một dòng để hệ thống xét bảo hành.`}
                     </p>
                     <ul className="mt-2 max-h-64 divide-y divide-line overflow-y-auto rounded-control border border-line px-3">
                       {visit.assets.map((asset) => {

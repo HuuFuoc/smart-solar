@@ -77,12 +77,8 @@ function trackerSteps(v: TechnicianVisitView): TrackerStep[] {
 
 // Đỏ khi kỹ thuật viên phải làm ngay, xanh lá khi đã ổn
 function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): TrackerNext | null {
-  if (awaitsAnswer(v))
-    return {
-      tone: 'danger',
-      title: 'Bạn cần nhận hoặc từ chối buổi hẹn này',
-      action: { label: 'Trả lời', icon: 'assignment_turned_in', target: 'visit-action' },
-    }
+  // Chưa nhận buổi hẹn: không nhắc ở đây, khối nhận / từ chối bên dưới đã đủ
+  if (awaitsAnswer(v)) return null
   if (v.status === 'SCHEDULED') {
     const blocker = startBlocker(v)
     // Tới giờ hẹn thì không nhắc thêm: khối Bắt đầu bên dưới đã đủ
@@ -92,7 +88,7 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
     return {
       tone: 'info',
       title: 'Đang chờ tại công trình để bắt đầu làm',
-      body: 'Quản lý duyệt hết hạng mục và khách trả phần phải trả thì bấm Bắt đầu làm. Không chờ được nữa thì kết thúc buổi bảo hành, bảo trì.',
+      body: 'Hệ thống xét xong bảo hành từng hạng mục và khách trả phần phải trả thì bấm Bắt đầu làm. Không chờ được nữa thì kết thúc buổi bảo hành, bảo trì.',
       action: { label: 'Xem điều kiện', icon: 'visibility', target: 'visit-onsite' },
     }
   if (returnableItems(v, receipts).length > 0)
@@ -366,7 +362,7 @@ export function TechAfterSalesVisitPage() {
                       <Panel>
                         <PanelHeader
                           title="Hạng mục phát sinh"
-                          description="Lỗi khác thấy khi đang sửa: quản lý quyết định chi phí trước khi bạn làm"
+                          description="Lỗi khác thấy khi đang sửa: hệ thống xét bảo hành trước khi bạn làm"
                         />
                         <PanelBody>
                           <Button icon="add" variant="soft" onClick={() => setDialog('supplementary')}>

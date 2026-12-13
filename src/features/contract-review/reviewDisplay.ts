@@ -185,12 +185,30 @@ export function inAppContractNote(
 
 export const SUPPLEMENT_LIMITS = { entries: 30, key: 50, value: 500 } as const
 
-/** Ba mục backend nêu làm ví dụ; mục khác kỹ thuật viên tự đặt tên */
+/** Mục gợi ý; mục khác kỹ thuật viên tự đặt tên. Khách hàng là cá nhân (B2C, backend 9b9a1c5): không gợi ý mục doanh nghiệp */
 export const SUPPLEMENT_SUGGESTIONS: Record<string, string> = {
   identityDocument: 'Giấy tờ tuỳ thân',
-  representative: 'Người đại diện',
+  identityNumber: 'Số CCCD',
   siteAccess: 'Lối vào công trình',
 }
+
+/**
+ * Mục doanh nghiệp phía khách backend từ chối (ContractTechnicalReviewHandlers.CorporateCustomerKeys, so không phân biệt hoa thường,
+ * bỏ "_" và "-"): Smart Solar chỉ ký với khách hàng cá nhân
+ */
+const CORPORATE_KEYS = [
+  'companyname',
+  'businessname',
+  'enterprisename',
+  'taxcode',
+  'taxnumber',
+  'businessregistrationnumber',
+  'representativename',
+  'representativetitle',
+  'representativeposition',
+  'representativephone',
+  'representativeemail',
+]
 
 const FORBIDDEN = [
   'price',
@@ -226,7 +244,7 @@ export function supplementKey(label: string) {
 export const supplementLabel = (key: string) => SUPPLEMENT_SUGGESTIONS[key] ?? key.replace(/_/g, ' ')
 
 // Nhãn thông tin bổ sung khi trình bày hợp đồng, cùng bảng với PDF (backend eaea35b, ContractPresentation.SupplementLabels): so khoá
-// không phân biệt hoa thường, bỏ "_" và "-". Khoá không có nhãn định sẵn ghi "Thông tin bổ sung khác", giá trị giữ nguyên như đã nhập
+// không phân biệt hoa thường, bỏ "_" và "-". 9b9a1c5 bỏ nhãn doanh nghiệp / người đại diện như backend. Khoá không có nhãn định sẵn ghi "Thông tin bổ sung khác", giá trị giữ nguyên như đã nhập
 const PRESENTATION_SUPPLEMENT_LABELS: Record<string, string> = {
   customerName: 'Tên khách hàng',
   customerPhone: 'Số điện thoại khách hàng',
@@ -238,11 +256,6 @@ const PRESENTATION_SUPPLEMENT_LABELS: Record<string, string> = {
   commune: 'Phường/Xã',
   streetLine: 'Số nhà, đường',
   address: 'Địa chỉ',
-  representativeName: 'Người đại diện',
-  representativeTitle: 'Chức vụ người đại diện',
-  representativePosition: 'Chức vụ người đại diện',
-  representativePhone: 'Số điện thoại người đại diện',
-  representativeEmail: 'Email người đại diện',
   authorizationDocument: 'Giấy ủy quyền',
   authorizationNumber: 'Số giấy ủy quyền',
   identityDocumentType: 'Loại giấy tờ tùy thân',
@@ -258,9 +271,6 @@ const PRESENTATION_SUPPLEMENT_LABELS: Record<string, string> = {
   dateOfBirth: 'Ngày sinh',
   birthDate: 'Ngày sinh',
   permanentAddress: 'Địa chỉ thường trú',
-  taxCode: 'Mã số thuế',
-  companyName: 'Tên doanh nghiệp',
-  businessRegistrationNumber: 'Số đăng ký kinh doanh',
   contactName: 'Người liên hệ',
   contactPhone: 'Số điện thoại liên hệ',
   contactEmail: 'Email liên hệ',
@@ -371,6 +381,9 @@ export function supplementErrors(rows: SupplementRow[], known: unknown): Record<
     else if (key.length > SUPPLEMENT_LIMITS.key) errors[i] = `Tên mục tối đa ${SUPPLEMENT_LIMITS.key} ký tự.`
     else if (taken.has(key.toLowerCase())) errors[i] = 'Hợp đồng đã có thông tin này, không ghi đè được.'
     else if (FORBIDDEN.includes(compact)) errors[i] = 'Không bổ sung giá, số lượng hay điều khoản bảo hành ở đây.'
+    else if (CORPORATE_KEYS.includes(compact.replace(/-/g, '')))
+      errors[i] =
+        'Smart Solar chỉ ký với khách hàng cá nhân: không bổ sung tên doanh nghiệp, mã số thuế hay người đại diện.'
     else if (seen.has(key)) errors[i] = 'Mục này đã có ở dòng khác.'
     else if (!row.value.trim()) errors[i] = 'Ghi nội dung.'
     else if (row.value.trim().length > SUPPLEMENT_LIMITS.value)

@@ -2,7 +2,7 @@ import { ASSET_TYPES } from '../../common/installation.ts'
 import { INVERTER_TYPE, SOLAR_PANEL_TYPE } from '../../common/product.ts'
 import type { AssetRequest } from '@/types/req/technicianInstallationsReq'
 import type { ProductResponse } from '@/types/res/adminProductsRes'
-import type { EquipmentDifference } from '@/types/res/customerInstallationsRes'
+import type { ContractedEquipmentItemView, EquipmentDifference } from '@/types/res/customerInstallationsRes'
 
 // Ô nhập thiết bị đã lắp (RegisterAssetsAsync): mỗi dòng là một lô theo số lượng của một sản phẩm danh mục (backend bắt lô phải
 // có productId), không ghi số serial hay vị trí lắp. Tấm pin / inverter chọn đúng loại; loại khác chọn sản phẩm không phải dịch
@@ -37,26 +37,62 @@ let lastKey = 0
 export const isServiceProductType = (productType: string | null | undefined) =>
   SERVICE_PRODUCT_TYPES.has((productType ?? '').trim().toUpperCase())
 
+/** Loại thiết bị theo dõi từng chiếc (EQUIPMENT) và loại sản phẩm danh mục tương ứng (ProductTypes.TrackedEquipmentTypes) */
+const TRACKED_PRODUCT_TYPE: Record<string, string> = {
+  PANEL: SOLAR_PANEL_TYPE,
+  INVERTER: INVERTER_TYPE,
+  BATTERY: 'BATTERY',
+  METER: 'METER',
+}
+const TRACKED_TYPES = new Set(Object.values(TRACKED_PRODUCT_TYPE))
+
+/**
+ * Loại thiết bị khớp loại sản phẩm (backend 9b9a1c5, §15): tấm pin, inverter, pin lưu trữ, đồng hồ phải là sản phẩm đúng loại đó;
+ * thiết bị khác không được là thiết bị theo dõi hay dịch vụ
+ */
 export function assetMatchesProductType(assetType: string, productType: string | null | undefined) {
   const normalized = (productType ?? '').trim().toUpperCase()
   if (!normalized) return false
-  if (assetType === 'PANEL') return normalized === SOLAR_PANEL_TYPE
-  if (assetType === 'INVERTER') return normalized === INVERTER_TYPE
-  return !isServiceProductType(normalized)
+  const tracked = TRACKED_PRODUCT_TYPE[assetType]
+  if (tracked) return normalized === tracked
+  return !isServiceProductType(normalized) && !TRACKED_TYPES.has(normalized)
 }
 
-/** Lọc sản phẩm đang bán hợp lệ theo `assetType`, ưu tiên thiết bị trong hợp đồng lên đầu. */
+/**
+ * Thiết bị đã ký của hợp đồng (mọi loại theo dõi: tấm pin, inverter, pin lưu trữ, đồng hồ) dạng số hợp đồng / số đã ghi, để lọc và
+ * ghi số còn lại trên ô chọn sản phẩm. Rỗng khi hợp đồng cũ không có thiết bị danh mục (backend không đối chiếu)
+ */
+export const contractLinesFrom = (items: readonly ContractedEquipmentItemView[]): EquipmentDifference[] =>
+  items
+    .filter((i) => i.trackingKind === 'EQUIPMENT' && i.contractedQuantity > 0)
+    .map((i) => ({
+      productId: i.productId,
+      productType: i.productType,
+      name: i.name,
+      contractedQuantity: i.contractedQuantity,
+      installedQuantity: i.installedQuantity,
+    }))
+
+/** Loại thiết bị có sản phẩm theo hợp đồng đã ký phải chọn đúng (tấm pin, inverter, pin lưu trữ, đồng hồ) */
+export const isTrackedAssetType = (assetType: string) => assetType in TRACKED_PRODUCT_TYPE
+
+/**
+ * Lọc sản phẩm hợp lệ theo `assetType`, thiết bị trong hợp đồng lên đầu. `onlyContracted` (hợp đồng có thiết bị danh mục, backend
+ * 9b9a1c5): thiết bị theo dõi chỉ được là sản phẩm đã ký trong `differences` (kể cả sản phẩm đã ngừng bán); không có thì như cũ
+ */
 export function filterProductsForAssetType(
   products: readonly ProductResponse[],
   assetType: string,
   differences: readonly EquipmentDifference[] = [],
+  onlyContracted = false,
 ) {
   const contractedIds = new Set(differences.filter((d) => d.contractedQuantity > 0).map((d) => d.productId))
+  const strict = onlyContracted && isTrackedAssetType(assetType)
   return products
     .filter(
       (p): p is ProductResponse & { id: string } =>
         Boolean(p.id) &&
-        (!p.status || p.status.trim().toUpperCase() === 'ACTIVE') &&
+        (strict ? contractedIds.has(p.id!) : !p.status || p.status.trim().toUpperCase() === 'ACTIVE') &&
         assetMatchesProductType(assetType, p.productType),
     )
     .sort((a, b) => {
@@ -229,7 +265,9 @@ export function toAssetRequests(rows: AssetRow[]): AssetRequest[] {
 
 const SERVER_ENTRY_ERRORS: Partial<Record<AssetField, string>> = {
   quantity: `Số lượng chưa hợp lệ: ghi từ 1 đến ${LOT_MAX_TEXT} thiết bị.`,
-  productId: 'Chọn sản phẩm trong danh mục.',
+  productId: 'Chọn đúng sản phẩm của hợp đồng đã ký, cùng loại thiết bị.',
+  manufacturer: 'Hãng phải đúng hãng của sản phẩm trong danh mục.',
+  model: 'Model phải đúng model của sản phẩm trong danh mục.',
 }
 
 /**
@@ -243,7 +281,7 @@ export function serverRowErrors(
   const found: AssetRowErrors[] = rows.map(() => ({}))
   let any = false
   for (const key of Object.keys(fieldErrors)) {
-    const match = /^assets\[(\d+)\]\.(quantity|productId)$/.exec(key)
+    const match = /^assets\[(\d+)\]\.(quantity|productId|manufacturer|model)$/.exec(key)
     const row = match && Number(match[1]) < rows.length ? Number(match[1]) : undefined
     if (!match || row === undefined) continue
     found[row]![match[2] as AssetField] = SERVER_ENTRY_ERRORS[match[2] as AssetField]

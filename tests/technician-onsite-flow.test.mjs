@@ -175,12 +175,9 @@ describe('Điều kiện để khách nghiệm thu', () => {
     assert.deepEqual(customerAcceptanceBlockers(project({ equipment: { status: 'SUBSTITUTION_APPROVED' } })), [])
   })
 
-  test('checklist cũ chưa xong không chặn; thiết bị khác hợp đồng chưa duyệt thì chặn', () => {
+  test('checklist cũ chưa xong không chặn; thiết bị khác hợp đồng đã ký thì chặn', () => {
     assert.deepEqual(customerAcceptanceBlockers(project({ checklist: [{ isRequired: true, status: 'PENDING' }] })), [])
-    assert.equal(
-      customerAcceptanceBlockers(project({ equipment: { status: 'SUBSTITUTION_APPROVAL_REQUIRED' } })).length,
-      1,
-    )
+    assert.equal(customerAcceptanceBlockers(project({ equipment: { status: 'CONTRACT_MISMATCH' } })).length, 1)
   })
 
   test('không có lượt chờ hoặc dự án ở trạng thái khác thì không chờ khách nghiệm thu', () => {

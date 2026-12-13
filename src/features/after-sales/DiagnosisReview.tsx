@@ -19,7 +19,8 @@ import { getEvidenceUrl } from '@/services/managerAfterSalesService'
 import type { ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesRes'
 
-// Quản lý đọc chẩn đoán có mã lỗi, xác nhận điều khoản của chính sách bằng ảnh của yêu cầu, hoặc trả kỹ thuật viên sửa chẩn đoán
+// Quản lý đọc chẩn đoán có mã lỗi. Từ 9b9a1c5 kỹ thuật viên ghi thông tin và hệ thống tự xét; quản lý chỉ sửa một thông tin trước
+// khi chốt (bắt buộc ít nhất một ảnh, có ghi lịch sử, không cấp bảo hành) hoặc trả kỹ thuật viên sửa chẩn đoán
 
 function FactDialog({
   request,
@@ -43,7 +44,7 @@ function FactDialog({
   const getUrl = useCallback((id: string) => getEvidenceUrl(request.requestId, id), [request.requestId])
 
   async function submit() {
-    const found = factError(outcome, evidence, reason)
+    const found = factError(outcome, evidence, reason, true)
     setProblem(found)
     if (found || save.isPending) return
     try {
@@ -58,7 +59,7 @@ function FactDialog({
           expectedRevision: revision,
         },
       })
-      toast.success('Đã ghi xác nhận')
+      toast.success('Đã sửa thông tin. Hệ thống đã xét lại hạng mục này.')
       onClose()
     } catch {
       // Lỗi hiện trong hộp thoại, giữ nội dung đã nhập
@@ -74,9 +75,12 @@ function FactDialog({
       aria-label={meta.title}
     >
       <DialogTitle>
-        {meta.title}, {warrantyTypeLabel(f.warrantyType).toLowerCase()}
+        Sửa {meta.title.toLowerCase()}, {warrantyTypeLabel(f.warrantyType).toLowerCase()}
       </DialogTitle>
       <div className="mt-4 space-y-4">
+        <p className="text-body text-fg-2">
+          Chỉ sửa khi có ảnh làm bằng chứng. Thay đổi được ghi lịch sử; hệ thống tự xét lại, quản lý không cấp bảo hành.
+        </p>
         <p className="rounded-container bg-surface-2 p-3 text-body whitespace-pre-line text-fg">{f.text}</p>
         <fieldset className="space-y-3">
           <legend className="mb-2 text-body font-medium text-fg">Kết luận</legend>
@@ -90,6 +94,9 @@ function FactDialog({
             />
           ))}
         </fieldset>
+        {request.evidence.length === 0 && (
+          <Notice tone="warn">Yêu cầu chưa có ảnh nào nên chưa sửa thông tin được.</Notice>
+        )}
         {request.evidence.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="mb-2 text-body font-medium text-fg">Ảnh làm bằng chứng</legend>
@@ -145,15 +152,18 @@ function FactDialog({
 export function DiagnosisReview({
   request,
   diagnosis: d,
+  canAct = true,
 }: {
   request: ServiceRequestView
   diagnosis: ServiceItemDiagnosisView
+  /** Chỉ quản lý sửa thông tin và yêu cầu sửa chẩn đoán; quản trị chỉ xem */
+  canAct?: boolean
 }) {
   const demand = useDemandCorrectionMutation(request.requestId)
   const [fact, setFact] = useState<PendingFact | null>(null)
   const [correcting, setCorrecting] = useState(false)
   const state = diagnosisStateMeta(d.diagnosisState)
-  const facts = d.diagnosisState === 'CLASSIFIED' ? pendingFacts(d.evaluation, d.replacementEvaluation) : []
+  const facts = canAct && d.diagnosisState === 'CLASSIFIED' ? pendingFacts(d.evaluation, d.replacementEvaluation) : []
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -191,10 +201,10 @@ export function DiagnosisReview({
             icon="fact_check"
             onClick={() => setFact(f)}
           >
-            Xác nhận {FACTS[f.fact].title.toLowerCase()} ({warrantyTypeLabel(f.warrantyType).toLowerCase()})
+            Sửa {FACTS[f.fact].title.toLowerCase()} ({warrantyTypeLabel(f.warrantyType).toLowerCase()})
           </Button>
         ))}
-        {d.diagnosisState !== 'CORRECTION_REQUIRED' && (
+        {canAct && d.diagnosisState !== 'CORRECTION_REQUIRED' && (
           <Button size="sm" variant="warn" icon="undo" onClick={() => setCorrecting(true)}>
             Yêu cầu sửa chẩn đoán
           </Button>

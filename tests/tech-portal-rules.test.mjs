@@ -116,31 +116,20 @@ describe('chờ tại công trình: bắt đầu làm và kết thúc buổi b�
     assert.equal(canFinishOnSite(visit({ waitingOnSite: true })), true)
     assert.equal(canFinishOnSite(visit({ status: 'REPORTED' })), false)
   })
-  test('số phút: nguyên 1–480, bắt chọn có linh kiện hay không', () => {
-    assert.deepEqual(continueRepairErrors({ minutes: '45', partsAvailable: true }), {})
-    assert.match(continueRepairErrors({ minutes: '', partsAvailable: true }).minutes, /Ước tính/)
-    for (const bad of ['0', '481', '1,5', '-3', 'abc'])
-      assert.match(continueRepairErrors({ minutes: bad, partsAvailable: true }).minutes, /1 đến 480/, bad)
-    assert.match(continueRepairErrors({ minutes: '45', partsAvailable: null }).parts, /linh kiện/)
+  test('bắt đầu làm (9b9a1c5): không hỏi số phút, chỉ bắt chọn có linh kiện hay không', () => {
+    assert.deepEqual(continueRepairErrors({ partsAvailable: true }), {})
+    assert.match(continueRepairErrors({ partsAvailable: null }).parts, /linh kiện/)
     assert.equal(parseMinutes(' 30 '), 30)
-    assert.ok(Number.isNaN(parseMinutes('3.5')))
   })
-  test('body đúng ContinueRepairRequest; thiếu linh kiện vẫn gửi để backend quyết định', () => {
-    assert.deepEqual(continueRepairBody({ minutes: '60', partsAvailable: true }), {
-      estimatedMinutes: 60,
-      partsAvailable: true,
-    })
-    assert.deepEqual(continueRepairBody({ minutes: '60', partsAvailable: false }), {
-      estimatedMinutes: 60,
-      partsAvailable: false,
-    })
+  test('body đúng ContinueRepairRequest, không gửi estimatedMinutes; thiếu linh kiện vẫn gửi để backend quyết định', () => {
+    assert.deepEqual(continueRepairBody({ partsAvailable: true }), { partsAvailable: true })
+    assert.deepEqual(continueRepairBody({ partsAvailable: false }), { partsAvailable: false })
   })
-  test('gợi ý thời gian theo khung giờ còn lại, không chặn', () => {
+  test('chỉ báo khi khung giờ đã hết, không chặn', () => {
     const v = visit({ waitingOnSite: true })
     assert.equal(minutesLeft(v, NOW), 90)
-    assert.equal(repairTimeWarning(v, 60, NOW), null)
-    assert.match(repairTimeWarning(v, 120, NOW), /còn khoảng 90 phút/)
-    assert.match(repairTimeWarning(v, 10, Date.parse('2026-11-04T11:00:00+07:00')), /đã hết/)
+    assert.equal(repairTimeWarning(v, NOW), null)
+    assert.match(repairTimeWarning(v, Date.parse('2026-11-04T11:00:00+07:00')), /đã hết/)
   })
   test('ba lỗi chặn bắt đầu làm có câu hướng dẫn kết thúc buổi bảo hành, bảo trì; lỗi khác thì không', () => {
     for (const code of [

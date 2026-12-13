@@ -21,6 +21,30 @@ export function subscriptionStatusMeta(status: string): { label: string; tone: T
   return SUBSCRIPTION_STATUSES[status] ?? { label: status, tone: 'neutral' }
 }
 
+const ENTITLEMENT_STATES: Record<string, { label: string; tone: Tone }> = {
+  PENDING_PAYMENT: { label: 'Chờ thanh toán', tone: 'danger' },
+  NOT_YET_EFFECTIVE: { label: 'Đã mua, chưa hiệu lực', tone: 'info' },
+  WAITING_PERIOD: { label: 'Trong thời gian chờ', tone: 'info' },
+  ACTIVE: { label: 'Đang hiệu lực', tone: 'ok' },
+  EXPIRED: { label: 'Hết hạn', tone: 'neutral' },
+  INACTIVE: { label: 'Không hiệu lực', tone: 'neutral' },
+}
+
+/**
+ * Gói đã mua có đang bảo vệ hay không (`entitlementState`, backend 9b9a1c5): chỉ ACTIVE là đang hiệu lực. Đang chờ duyệt huỷ thì
+ * giữ nhãn trạng thái; máy chủ cũ không có ô này thì theo `status` như trước. `formatDate` in ngày hết thời gian chờ
+ */
+export function packageStateMeta(
+  s: { status: string; entitlementState?: string | null; waitingPeriodEndsAt?: string | null },
+  formatDate: (iso: string) => string,
+): { label: string; tone: Tone } {
+  if (s.status === 'CANCELLATION_REQUESTED' || !s.entitlementState) return subscriptionStatusMeta(s.status)
+  const meta = ENTITLEMENT_STATES[s.entitlementState] ?? { label: s.entitlementState, tone: 'neutral' as Tone }
+  return s.entitlementState === 'WAITING_PERIOD' && s.waitingPeriodEndsAt
+    ? { ...meta, label: `Trong thời gian chờ đến ${formatDate(s.waitingPeriodEndsAt)}` }
+    : meta
+}
+
 export function paymentStatusMeta(status: string, method?: string | null): { label: string; tone: Tone } {
   if (method === 'CASH' && CASH_ATTEMPT_STATUSES[status]) return CASH_ATTEMPT_STATUSES[status]
   return PAYMENT_ATTEMPT_STATUSES[status] ?? { label: status, tone: 'neutral' }

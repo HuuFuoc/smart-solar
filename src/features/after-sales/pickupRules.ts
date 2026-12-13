@@ -5,7 +5,7 @@ import type { CreatePickupRequest, ReturnVerificationRequest } from '@/types/req
 import type { OffSiteOutcomeRequest, ReplacementApprovalRequest } from '@/types/req/managerAfterSalesReq'
 
 // Thiết bị mang đi sửa / bảo hành (backend 0ff75df, EquipmentPickupHandlers): kỹ thuật viên lập phiếu nhận trong buổi sửa,
-// khách xác nhận, quản lý ghi kết quả hoặc duyệt thiết bị thay thế, kỹ thuật viên lắp lại trong buổi sửa sau. Giới hạn chữ
+// khách xác nhận, quản lý ghi kết quả hoặc đăng ký thiết bị thay thế, kỹ thuật viên lắp lại trong buổi sửa sau. Giới hạn chữ
 // lấy theo backend để chặn trước khi gửi
 
 export const PICKUP_MAX_ITEMS = 50
@@ -123,7 +123,7 @@ export function disasterCoverageRejection(error: unknown): string | null {
   return reason ? `${reason} Chọn cách tính chi phí khác cho hạng mục này.` : null
 }
 
-/** Hạng mục bảo hành (không tính tiền khách): chỉ những hạng mục này được duyệt thiết bị thay thế */
+/** Hạng mục bảo hành (không tính tiền khách): chỉ những hạng mục này được đăng ký thiết bị thay miễn phí */
 export const isWarrantyCoverage = (coverage: string) =>
   coverage === 'INSTALLATION_WARRANTY' ||
   coverage === 'REPAIR_WARRANTY' ||
@@ -153,11 +153,18 @@ export function pickupItemState(
   if (receipt.status === 'PENDING_ACKNOWLEDGEMENT') return { label: 'Chờ khách xác nhận giao', tone: 'warn' }
   if (item.repairOutcome === 'REPAIRED') return { label: 'Đã sửa xong, chờ lắp lại', tone: 'info' }
   if (item.repairOutcome === 'REPLACED_BY_MANUFACTURER') return { label: 'Có thiết bị thay thế, chờ lắp', tone: 'info' }
-  if (item.repairOutcome === 'NOT_REPAIRED') return { label: 'Không sửa được, đang xử lý', tone: 'warn' }
+  if (item.repairOutcome === 'NOT_REPAIRED') {
+    // 9b9a1c5: backend tự xét đổi mới miễn phí; thiếu thông tin thì đang xác minh, không còn chờ quản lý duyệt
+    if (item.replacementBlocker === 'ENTITLEMENT_INFORMATION_REQUIRED')
+      return { label: 'Không sửa được, đang xác minh điều kiện đổi mới', tone: 'warn' }
+    if (item.replacementBlocker === 'AWAITING_REPLACEMENT_DEVICE' || item.replacementFunding === 'WARRANTY')
+      return { label: 'Được đổi mới miễn phí, chờ thiết bị thay thế', tone: 'info' }
+    return { label: 'Không sửa được, đang xử lý', tone: 'warn' }
+  }
   return { label: item.label ?? 'Đang ở nơi sửa', tone: 'info' }
 }
 
-/** Serial kỹ thuật viên phải thấy trên thiết bị mang về: serial cũ, hoặc serial thiết bị thay thế quản lý đã duyệt */
+/** Serial kỹ thuật viên phải thấy trên thiết bị mang về: serial cũ, hoặc serial thiết bị thay thế quản lý đã đăng ký */
 export const expectedReturnSerial = (
   item: Pick<PickupItemView, 'repairOutcome' | 'replacement' | 'originalSerialNumber'>,
 ) =>
@@ -359,7 +366,7 @@ export const returnBody = (d: SerialPhotosDraft, photoIds: [string, string]): Re
   note: d.note.trim() || null,
 })
 
-// Quản lý theo dõi, ghi kết quả, duyệt thiết bị thay thế
+// Quản lý theo dõi, ghi kết quả, đăng ký thiết bị thay thế
 
 export const canTrack = (r: PickupReceiptView) =>
   r.status === 'CONFIRMED' && r.items.some((i) => i.status === 'UNDER_REPAIR')
@@ -409,7 +416,12 @@ export const failedBody = (d: FailedDraft, evidenceFileId: string): OffSiteOutco
 })
 
 export type ReplacementDraft = {
-  /** Sản phẩm danh mục đã bán cho khách, chỉ khi khách trả tiền thay thiết bị: bảo hành của thiết bị mới theo sản phẩm này */
+  /**
+   * Đổi mới miễn phí (backend 9b9a1c5): thiết bị thay là đúng sản phẩm danh mục của thiết bị gốc, backend tự lấy sản phẩm, hãng,
+   * model; không gửi sản phẩm hay hãng / model gõ tay
+   */
+  free?: boolean
+  /** Sản phẩm danh mục đã bán cho khách, chỉ khi khách trả tiền thay thiết bị (cách cũ): cùng loại thiết bị với thiết bị gốc */
   productId?: string
   manufacturer: string
   model: string
@@ -433,33 +445,38 @@ export function replacementErrors(
     if (!value) errors[key] = 'Bắt buộc.'
     else if (value.length > max) errors[key] = `Tối đa ${max} ký tự.`
   }
-  required('manufacturer', REPLACEMENT_NAME_MAX)
-  required('model', REPLACEMENT_NAME_MAX)
+  // Đổi miễn phí: hãng, model là của sản phẩm gốc (không gõ). Thay đã trả tiền: chọn sản phẩm thì hãng, model theo danh mục
+  if (!d.free && !d.productId) {
+    required('manufacturer', REPLACEMENT_NAME_MAX)
+    required('model', REPLACEMENT_NAME_MAX)
+  }
   required('serialNumber', SERIAL_MAX)
+  const brand = d.free ? original.manufacturer : d.manufacturer
   if (
     !errors.serialNumber &&
     !errors.manufacturer &&
-    d.manufacturer.trim().toUpperCase() === original.manufacturer.trim().toUpperCase() &&
+    brand.trim().toUpperCase() === original.manufacturer.trim().toUpperCase() &&
     d.serialNumber.trim().toUpperCase() === original.originalSerialNumber.trim().toUpperCase()
   )
     errors.serialNumber = 'Trùng serial thiết bị cũ. Thiết bị cũ sửa được thì ghi Đã sửa xong.'
   if (!d.specifications.trim()) errors.specifications = 'Ghi thông số chính của thiết bị thay thế.'
   else if (d.specifications.trim().length > REPLACEMENT_SPEC_MAX)
     errors.specifications = `Tối đa ${REPLACEMENT_SPEC_MAX} ký tự.`
-  if (!d.reason.trim()) errors.reason = 'Ghi lý do hãng thay thiết bị.'
-  else if (d.reason.trim().length > REPLACEMENT_REASON_MAX) errors.reason = `Tối đa ${REPLACEMENT_REASON_MAX} ký tự.`
+  // Lý do không bắt buộc từ 9b9a1c5
+  if (d.reason.trim().length > REPLACEMENT_REASON_MAX) errors.reason = `Tối đa ${REPLACEMENT_REASON_MAX} ký tự.`
   if (!d.evidence) errors.evidence = 'Đính kèm giấy thay thế của hãng.'
   return errors
 }
 
+/** POST .../pickup-items/{id}/replacement: đăng ký thiết bị thay thế (chỉ ghi thiết bị, không phải duyệt) */
 export const replacementBody = (d: ReplacementDraft, evidenceFileId: string): ReplacementApprovalRequest => ({
-  manufacturer: d.manufacturer.trim(),
-  model: d.model.trim(),
+  manufacturer: d.free ? null : d.manufacturer.trim() || null,
+  model: d.free ? null : d.model.trim() || null,
   serialNumber: d.serialNumber.trim(),
   specifications: d.specifications.trim(),
-  reason: d.reason.trim(),
+  reason: d.reason.trim() || null,
   evidenceFileId,
-  ...(d.productId ? { productId: d.productId } : {}),
+  ...(!d.free && d.productId ? { productId: d.productId } : {}),
   readyForReturn: d.readyForReturn ?? true,
 })
 
@@ -484,10 +501,13 @@ const RETURN_KINDS: Record<string, string> = {
 }
 
 const BLOCKERS: Record<string, string> = {
-  AWAITING_REPLACEMENT_DEVICE: 'Được đổi mới, chờ thiết bị thay của hãng.',
+  AWAITING_REPLACEMENT_DEVICE: 'Được đổi mới miễn phí, chờ đăng ký thiết bị thay thế.',
+  // 9b9a1c5: thiếu thông tin để xét đổi mới; kỹ thuật viên ghi bổ sung, hệ thống tự xét
+  ENTITLEMENT_INFORMATION_REQUIRED: 'Đang xác minh điều kiện đổi mới: chờ kỹ thuật viên ghi bổ sung thông tin.',
   // Chỉ còn ở đề xuất thay có tính tiền cũ (đã bỏ từ backend eaea35b)
   FINANCIAL_ELIGIBILITY_UNRESOLVED: 'Thay có tính tiền: chờ khách đồng ý và trả tiền.',
-  RESOLUTION_REQUIRED: 'Sửa không được: chờ quản lý chọn đổi mới miễn phí hoặc trả nguyên trạng.',
+  RESOLUTION_REQUIRED:
+    'Sửa không được, không thuộc diện đổi mới miễn phí: cho trả lại nguyên trạng; khách mua thiết bị mới qua hợp đồng mua.',
 }
 
 /**
@@ -505,7 +525,7 @@ export function returnStateText(i: PickupItemView): string | null {
   if (i.returnBookedAt) return `Khách đã hẹn ${kind ?? 'trả thiết bị'}. Xếp buổi hẹn theo giờ khách chọn.`
   if (i.returnReadyAt) return `Đã về công ty, chờ khách hẹn ${kind ?? 'trả thiết bị'}.`
   if (i.replacementBlocker) return BLOCKERS[i.replacementBlocker] ?? null
-  if (i.replacement && !i.returnReadyAt) return 'Đã duyệt thiết bị thay, hãng chưa giao về công ty.'
+  if (i.replacement && !i.returnReadyAt) return 'Đã có thiết bị thay thế, chưa về công ty.'
   return null
 }
 

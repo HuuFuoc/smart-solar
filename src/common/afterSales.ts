@@ -92,7 +92,8 @@ export const SERVICE_REQUEST_STATUSES: Record<string, string> = {
   SUBMITTED: 'Chờ xếp lịch',
   SCHEDULED: 'Đã có lịch hẹn',
   IN_PROGRESS: 'Kỹ thuật viên đang làm',
-  AWAITING_DECISION: 'Chờ xét bảo hành',
+  // 9b9a1c5: hệ thống tự xét bảo hành theo thông tin kiểm tra, không còn quản lý duyệt
+  AWAITING_DECISION: 'Đang đánh giá bảo hành',
   AWAITING_QUOTATION: 'Chờ báo giá',
   AWAITING_CUSTOMER: 'Chờ duyệt và thanh toán báo giá',
   READY_FOR_WORK: 'Chờ xếp lịch làm',
@@ -108,14 +109,11 @@ export const SERVICE_REQUEST_STATUSES: Record<string, string> = {
 /** Trạng thái đã đóng, không còn thao tác */
 export const FINAL_REQUEST_STATUSES: readonly string[] = ['COMPLETED', 'NOT_COMPLETED', 'CANCELLED', 'CLOSED_DUPLICATE']
 
-/** Trạng thái quản lý phải làm: xếp lịch, xét bảo hành, xét khiếu nại */
-export const MANAGER_TODO_STATUSES: readonly string[] = [
-  'SUBMITTED',
-  'AWAITING_DECISION',
-  'READY_FOR_WORK',
-  'DISPUTED',
-  'REWORK_REQUIRED',
-]
+/**
+ * Trạng thái quản lý phải làm: xếp lịch, xét khiếu nại. Đang đánh giá bảo hành (AWAITING_DECISION) không còn là việc của quản lý
+ * (9b9a1c5): kỹ thuật viên ghi thông tin, hệ thống tự quyết; chỉ hạng mục của hợp đồng cũ mới cần quản lý (báo ở khối Tình hình)
+ */
+export const MANAGER_TODO_STATUSES: readonly string[] = ['SUBMITTED', 'READY_FOR_WORK', 'DISPUTED', 'REWORK_REQUIRED']
 
 /** Trạng thái khách phải làm: duyệt báo giá, nghiệm thu */
 export const CUSTOMER_TODO_STATUSES: readonly string[] = ['AWAITING_CUSTOMER', 'PENDING_CUSTOMER_ACCEPTANCE']
@@ -130,7 +128,7 @@ export const SERVICE_OUTCOMES: Record<string, string> = {
 
 /** ItemCoverages: ai chịu chi phí của một hạng mục */
 export const ITEM_COVERAGES: Record<string, string> = {
-  PENDING: 'Chờ quản lý xét',
+  PENDING: 'Đang đánh giá bảo hành',
   INSTALLATION_WARRANTY: 'Bảo hành lắp đặt',
   REPAIR_WARRANTY: 'Bảo hành sửa chữa',
   DISASTER_PROTECTION: 'Gói bảo vệ thiên tai',
@@ -301,6 +299,9 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   VISIT_SCHEDULED: 'Đã có lịch hẹn kỹ thuật viên',
   VISIT_MISSED: 'Buổi bảo trì chưa làm được, bạn đặt lại được',
   COVERAGE_DECIDED: 'Đã xét xong lỗi nào được bảo hành',
+  // Đổi mới miễn phí do hệ thống tự xét (9b9a1c5)
+  FREE_REPLACEMENT_ENTITLED: 'Thiết bị được đổi mới miễn phí theo bảo hành',
+  FREE_REPLACEMENT_NOT_ELIGIBLE: 'Thiết bị không thuộc diện đổi mới miễn phí',
   CLAIM_DECIDED: 'Đã có kết quả xét hỗ trợ thiên tai',
   QUOTATION_ISSUED: 'Có báo giá mới chờ bạn duyệt',
   QUOTATION_PAID: 'Đã nhận tiền báo giá',
@@ -323,7 +324,8 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   EQUIPMENT_PICKUP_ACKNOWLEDGEMENT_REQUESTED: 'Kỹ thuật viên mang thiết bị đi sửa, mời bạn xác nhận phiếu nhận',
   EQUIPMENT_RETURNED_TO_COMPANY: 'Thiết bị đã sửa xong, Smart Solar sẽ hẹn lắp lại',
   EQUIPMENT_REPLACEMENT_INITIATED: 'Thiết bị không sửa được, Smart Solar đang thay thiết bị khác',
-  EQUIPMENT_REPLACEMENT_APPROVED: 'Đã có thiết bị thay thế, Smart Solar sẽ hẹn lắp',
+  // Mã giữ để tương thích; không còn nghĩa là duyệt (9b9a1c5)
+  EQUIPMENT_REPLACEMENT_APPROVED: 'Đã có thiết bị thay thế, mời bạn đặt lịch lắp',
   EQUIPMENT_READY_FOR_RETURN: 'Thiết bị đã sẵn sàng trả lại, mời bạn hẹn ngày nhận',
   EQUIPMENT_NOT_REPAIRED: 'Thiết bị không sửa được',
   EQUIPMENT_RETURN_RECEIPT_REQUESTED: 'Thiết bị đã trả lại, mời bạn xác nhận đã nhận',
@@ -367,7 +369,8 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   INSTALLATION_REWORK_REQUIRED: 'Công trình được làm lại theo yêu cầu',
   INSTALLATION_CANCELLED: 'Công trình lắp đặt đã bị huỷ',
   EQUIPMENT_SUBSTITUTION_APPROVAL_REQUIRED: 'Có đề xuất đổi thiết bị (thông báo cũ)',
-  EQUIPMENT_SUBSTITUTION_RECORDED: 'Thiết bị lắp khác hợp đồng đã được Smart Solar duyệt',
+  // Không còn gửi từ 9b9a1c5; chỉ để đọc lại thông báo cũ
+  EQUIPMENT_SUBSTITUTION_RECORDED: 'Thiết bị lắp khác hợp đồng đã được Smart Solar duyệt (thông báo cũ)',
 }
 
 /** Thứ tự các chỉ số tiền trên báo cáo: các nguồn thu rồi tổng */

@@ -253,7 +253,14 @@ export type SubscriptionView = {
   contractServicePackageId: string | null
   /** Có khi kỳ này gia hạn một kỳ PANEL trước đó (bắt đầu khi kỳ đó hết) */
   renewsSubscriptionId: string | null
+  /** Gói đang bảo vệ hay chưa (9b9a1c5); chỉ ACTIVE là đang hiệu lực */
+  entitlementState?: PackageEntitlementState | null
+  /** Gói thiên tai: hết thời gian chờ lúc này (khi kỳ có thời gian chờ) */
+  waitingPeriodEndsAt?: string | null
 }
+
+export type PackageEntitlementState =
+  'PENDING_PAYMENT' | 'NOT_YET_EFFECTIVE' | 'WAITING_PERIOD' | 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | (string & {})
 
 /** ONLINE: link PayOS; CASH: khách chọn trả tiền mặt, quản lý / quản trị xác nhận đã nhận */
 export type PaymentMethod = 'ONLINE' | 'CASH' | (string & {})
@@ -412,6 +419,39 @@ export type ServiceItemView = {
   /** Phần sửa bảo hành chịu / khách trả (REPAIR | REPLACEMENT | PARTS | LABOR | TRANSPORT); null khi hạng mục không có mã lỗi */
   coveredRemedies?: string[] | null
   payableRemedies?: string[] | null
+  /**
+   * Kết quả xét quyền bảo hành tự động (backend 9b9a1c5): DECIDED | INSUFFICIENT_INFORMATION | DIAGNOSIS_UNRESOLVED |
+   * AWAITING_CLAIM_DECISION | LEGACY_DECISION_REQUIRED
+   */
+  entitlementOutcome?: EntitlementOutcome | null
+}
+
+export type EntitlementOutcome =
+  | 'DECIDED'
+  | 'INSUFFICIENT_INFORMATION'
+  | 'DIAGNOSIS_UNRESOLVED'
+  | 'AWAITING_CLAIM_DECISION'
+  | 'LEGACY_DECISION_REQUIRED'
+  | (string & {})
+
+/** Tiến độ backend tính (9b9a1c5), giống nhau ở danh sách và chi tiết; giao diện không tự suy ra */
+export type ServiceRequestStage = 'INSPECTION' | 'REPAIR' | 'ACCEPTANCE' | 'CLOSED' | (string & {})
+
+/** Bước con có điều kiện của "Sửa chữa" (hoặc "Kiểm tra", "Nghiệm thu"); null khi không có */
+export type ServiceRequestStageDetail =
+  | 'ENTITLEMENT_EVALUATION'
+  | 'QUOTATION'
+  | 'CUSTOMER_APPROVAL_AND_PAYMENT'
+  | 'READY_TO_START'
+  | 'REWORK'
+  | 'DISPUTE'
+  | (string & {})
+
+export type RequestProgress = {
+  stage?: ServiceRequestStage | null
+  /** 1 Kiểm tra, 2 Sửa chữa, 3 Nghiệm thu, 0 đã đóng */
+  stageStep?: number
+  stageDetail?: ServiceRequestStageDetail | null
 }
 
 /** Một buổi hẹn. `purpose`: INSPECTION | REPAIR | MAINTENANCE | REWORK */
@@ -607,7 +647,9 @@ export type ServiceRequestView = {
   history: AfterSalesEventView[] | null
   /** Phiếu nhận thiết bị mang đi sửa, cũ trước; rỗng khi chưa mang thiết bị nào đi */
   equipmentPickups?: PickupReceiptView[] | null
-}
+  /** Gói dịch vụ đã mua của công trình (mọi trạng thái), tách riêng khỏi bảo hành gốc (9b9a1c5) */
+  purchasedPackages?: SubscriptionView[] | null
+} & RequestProgress
 
 /** Một dòng của GET .../requests (khách và quản lý) */
 export type ServiceRequestSummary = {
@@ -619,4 +661,4 @@ export type ServiceRequestSummary = {
   description: string
   preferredStartsAt: string | null
   createdAt: string
-}
+} & RequestProgress

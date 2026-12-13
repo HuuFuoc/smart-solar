@@ -230,7 +230,7 @@ export const coverageWarrantyType = (coverage: string) => COVERAGE_TYPES[coverag
 export function eligibilityMeta(result: string | null | undefined): Meta {
   if (result === 'ELIGIBLE') return { label: 'Được bảo hành', tone: 'ok' }
   if (result === 'NOT_ELIGIBLE') return { label: 'Không được bảo hành', tone: 'neutral' }
-  if (result === 'REQUIRES_REVIEW') return { label: 'Cần quản lý xác nhận', tone: 'warn' }
+  if (result === 'REQUIRES_REVIEW') return { label: 'Còn thiếu thông tin', tone: 'warn' }
   return { label: 'Chưa đánh giá', tone: 'neutral' }
 }
 
@@ -246,9 +246,9 @@ const REASONS: Record<string, string> = {
   POLICY_MISSING_AT_CONTRACT: 'Lúc lập hợp đồng chưa có chính sách cho thiết bị này',
   ASSET_NOT_ACTIVE: 'Thiết bị không còn hoạt động trên công trình',
   CONDITIONS_TO_CONFIRM: 'Cần xác nhận điều kiện áp dụng',
-  CONDITIONS_UNCONFIRMED: 'Chưa xác nhận điều kiện áp dụng',
-  EXCLUSIONS_UNCONFIRMED: 'Chưa xác nhận trường hợp loại trừ',
-  EVIDENCE_UNCONFIRMED: 'Chưa xác nhận đủ bằng chứng',
+  CONDITIONS_UNCONFIRMED: 'Chưa ghi điều kiện áp dụng',
+  EXCLUSIONS_UNCONFIRMED: 'Chưa ghi trường hợp loại trừ',
+  EVIDENCE_UNCONFIRMED: 'Chưa ghi bằng chứng',
   REQUIRED_EVIDENCE_MISSING: 'Thiếu bằng chứng bắt buộc',
   EXCLUSION_ESTABLISHED: 'Có trường hợp loại trừ',
   CONDITIONS_NOT_MET: 'Không đạt điều kiện áp dụng',
@@ -274,14 +274,14 @@ const REPLACEMENT_REASONS: Record<string, string> = {
   DIAGNOSIS_UNRESOLVED: 'Chẩn đoán chưa chốt mã lỗi',
   FAULT_REPLACEMENT_ELIGIBLE: 'Lỗi thuộc danh sách được đổi mới',
   FAULT_NOT_REPLACEMENT_ELIGIBLE: 'Lỗi không thuộc danh sách được đổi mới',
-  DEFECT_CAUSE_UNCONFIRMED: 'Chưa xác nhận lỗi do sản phẩm',
+  DEFECT_CAUSE_UNCONFIRMED: 'Chưa ghi nguyên nhân lỗi',
   NOT_PRODUCT_DEFECT: 'Không phải lỗi của sản phẩm',
-  REPLACEMENT_CONDITIONS_UNCONFIRMED: 'Chưa xác nhận điều kiện đổi mới',
+  REPLACEMENT_CONDITIONS_UNCONFIRMED: 'Chưa ghi điều kiện đổi mới',
   REPLACEMENT_CONDITIONS_NOT_MET: 'Không đạt điều kiện đổi mới',
-  REPLACEMENT_EXCLUSIONS_UNCONFIRMED: 'Chưa xác nhận trường hợp không đổi mới',
+  REPLACEMENT_EXCLUSIONS_UNCONFIRMED: 'Chưa ghi trường hợp không đổi mới',
   REPLACEMENT_EXCLUSION_ESTABLISHED: 'Thuộc trường hợp không đổi mới',
   REQUIRED_EVIDENCE_MISSING: 'Thiếu bằng chứng bắt buộc',
-  EVIDENCE_UNCONFIRMED: 'Chưa xác nhận đủ bằng chứng',
+  EVIDENCE_UNCONFIRMED: 'Chưa ghi bằng chứng',
   EVIDENCE_INSUFFICIENT: 'Bằng chứng chưa đủ',
   LEGACY_REMEDY_INCLUDES_REPLACEMENT: 'Điều khoản cũ có thay thiết bị trong phần miễn phí',
   LEGACY_REMEDY_EXCLUDES_REPLACEMENT: 'Điều khoản cũ không có thay thiết bị trong phần miễn phí',
@@ -295,7 +295,7 @@ export const replacementReasonLabel = (code: string) => REPLACEMENT_REASONS[code
 export function replacementEligibilityMeta(result: string | null | undefined): Meta {
   if (result === 'ELIGIBLE') return { label: 'Được đổi mới miễn phí', tone: 'ok' }
   if (result === 'NOT_ELIGIBLE') return { label: 'Không được đổi mới miễn phí', tone: 'neutral' }
-  if (result === 'REQUIRES_REVIEW') return { label: 'Cần quản lý xác nhận', tone: 'warn' }
+  if (result === 'REQUIRES_REVIEW') return { label: 'Còn thiếu thông tin', tone: 'warn' }
   return { label: 'Chưa đánh giá', tone: 'neutral' }
 }
 export const reasonLabel = (code: string) => REASONS[code] ?? code

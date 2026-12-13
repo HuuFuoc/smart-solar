@@ -117,7 +117,7 @@ export function installationWarrantyText(r: ServiceRequestView) {
   return `${r.withinInstallationWarranty ? 'Còn hạn' : 'Hết hạn'} (đến ${until})`
 }
 
-/** Hạng mục còn chờ quản lý quyết định ai chịu chi phí */
+/** Hạng mục chưa có kết quả xét bảo hành (hệ thống tự xét; hợp đồng cũ thì quản lý quyết định) */
 export const pendingItems = (request: ServiceRequestView) =>
   request.items.filter((i) => i.coverage === 'PENDING' && i.status === 'OPEN')
 
@@ -197,41 +197,37 @@ export function lastReport(request: ServiceRequestView) {
   return [...request.visits].reverse().find((v) => v.report) ?? null
 }
 
-// Bước của một yêu cầu. Báo lỗi: kiểm tra → xét bảo hành, báo giá → sửa → nghiệm thu; bảo trì: báo giá → bảo trì → nghiệm thu
-function requestStage(r: ServiceRequestView) {
-  const visit = openVisit(r)
-  switch (r.status) {
-    case 'SUBMITTED':
-      return 0
-    case 'SCHEDULED':
-    case 'IN_PROGRESS':
-      return r.kind !== 'MAINTENANCE' && visit?.purpose === 'INSPECTION' ? 0 : 2
-    case 'AWAITING_DECISION':
-    case 'AWAITING_QUOTATION':
-    case 'AWAITING_CUSTOMER':
-      return 1
-    case 'READY_FOR_WORK':
-    case 'REWORK_REQUIRED':
-      return 2
-    case 'PENDING_CUSTOMER_ACCEPTANCE':
-    case 'DISPUTED':
-      return 3
-    case 'COMPLETED':
-      return 4
-    default:
-      return -1
-  }
+// Ba bước của một yêu cầu (backend 9b9a1c5): Kiểm tra, Sửa chữa (bảo trì), Nghiệm thu. Backend trả `stageStep` giống nhau ở danh
+// sách và chi tiết; giao diện không tự suy ra. Báo giá, thanh toán chỉ là bước con có điều kiện của "Sửa chữa" (`stageDetail`)
+const STAGE_DETAILS: Record<string, string> = {
+  ENTITLEMENT_EVALUATION: 'Đang đánh giá bảo hành',
+  QUOTATION: 'Chờ báo giá',
+  CUSTOMER_APPROVAL_AND_PAYMENT: 'Chờ khách duyệt và thanh toán',
+  READY_TO_START: 'Sẵn sàng làm',
+  REWORK: 'Làm lại',
+  DISPUTE: 'Khách chưa đồng ý kết quả',
 }
 
-export function requestTrackerSteps(r: ServiceRequestView): TrackerStep[] {
-  const now = requestStage(r)
+export const stageDetailLabel = (detail: string | null | undefined) => (detail ? (STAGE_DETAILS[detail] ?? null) : null)
+
+export function requestTrackerSteps(
+  r: Pick<ServiceRequestView, 'kind' | 'status' | 'stageStep' | 'stageDetail'>,
+): TrackerStep[] {
   const labels =
     r.kind === 'FAULT'
-      ? ['Kiểm tra', 'Xét bảo hành, báo giá', 'Sửa chữa', 'Nghiệm thu']
+      ? ['Kiểm tra', 'Sửa chữa', 'Nghiệm thu']
       : r.kind === 'ONE_TIME_MAINTENANCE'
-        ? ['Kiểm tra', 'Báo giá, thanh toán', 'Bảo trì', 'Nghiệm thu']
-        : ['Gửi yêu cầu', 'Báo giá', 'Bảo trì', 'Nghiệm thu']
-  return labels.map((label, i) => ({ label, state: now > i ? 'done' : now === i ? 'current' : 'todo' }))
+        ? ['Kiểm tra', 'Bảo trì', 'Nghiệm thu']
+        : ['Gửi yêu cầu', 'Bảo trì', 'Nghiệm thu']
+  // Hoàn thành / không hoàn thành: bước nghiệm thu đã xong. Đã đóng (huỷ, trùng) thì stageStep 0, không bước nào đang làm
+  const done = r.status === 'COMPLETED' || r.status === 'NOT_COMPLETED'
+  const now = done ? labels.length + 1 : (r.stageStep ?? 0)
+  const detail = stageDetailLabel(r.stageDetail)
+  return labels.map((label, i) => {
+    const step = i + 1
+    const state = now > step ? 'done' : now === step ? 'current' : 'todo'
+    return state === 'current' && detail ? { label, state, detail } : { label, state }
+  })
 }
 
 /** Thành phần báo giá kỹ thuật viên tự nhập (backend 5c63168); thiếu `source` là bản cũ, luôn là sản phẩm danh mục */

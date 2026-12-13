@@ -15,8 +15,8 @@ import { EmptyState, Skeleton } from '@/components/common/ui/states'
 import { assetUnits } from '@/features/installations/installationDisplay'
 import { matchesInstallation } from '@/features/installations/installationFilter'
 import {
-  awaitsSubstitutionApproval,
   canWork,
+  equipmentMismatch,
   installationTab,
   latestRework,
   roundEvidenceCount,
@@ -165,8 +165,10 @@ function InstallationCard({ view: v, tab }: { view: View; tab: Tab }) {
         </div>
       </div>
 
-      {awaitsSubstitutionApproval(v) && (
-        <Notice tone="warn">Thiết bị lắp khác hợp đồng, chờ quản lý duyệt trước khi gửi báo cáo hoàn thành.</Notice>
+      {equipmentMismatch(v) && (
+        <Notice tone="warn">
+          Thiết bị lắp khác hợp đồng đã ký. Sửa lại đúng thiết bị trước khi gửi báo cáo hoàn thành.
+        </Notice>
       )}
       {rework?.reason && (
         <Notice tone="warn" title="Khách yêu cầu sửa lại">
@@ -279,7 +281,7 @@ export function TechInstallationsPage() {
     const out: Record<Tab, View[]> = { pending: [], active: [], done: [], substitution: [] }
     for (const v of matched) {
       out[installationTab(v)].push(v)
-      if (awaitsSubstitutionApproval(v)) out.substitution.push(v)
+      if (equipmentMismatch(v)) out.substitution.push(v)
     }
     return out
   }, [matched])

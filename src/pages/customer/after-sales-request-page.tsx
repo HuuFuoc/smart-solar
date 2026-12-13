@@ -30,6 +30,7 @@ import { PreferredTimeDialog } from '@/features/after-sales/PreferredTimeDialog'
 import { ReconsiderationDialog } from '@/features/after-sales/ReconsiderationDialog'
 import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
+import { PurchasedPackagesPanel } from '@/features/after-sales/PurchasedPackagesPanel'
 import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
 import { ServicePhotos } from '@/features/after-sales/ServicePhotos'
 import { QuotationDetail, ServiceItemList, ServiceVisitList } from '@/features/after-sales/ServiceRequestParts'
@@ -153,7 +154,11 @@ function nextStep(r: ServiceRequestView): TrackerNext {
     case 'IN_PROGRESS':
       return { tone: 'info', title: 'Kỹ thuật viên đang làm tại công trình' }
     case 'AWAITING_DECISION':
-      return { tone: 'info', title: 'Smart Solar đang xét lỗi nào được bảo hành' }
+      return {
+        tone: 'info',
+        title: 'Đang đánh giá bảo hành',
+        body: 'Hệ thống xét lỗi nào được bảo hành theo kết quả kiểm tra. Phần không được bảo hành sẽ có báo giá để bạn duyệt.',
+      }
     case 'AWAITING_QUOTATION':
       return { tone: 'info', title: 'Smart Solar đang lập báo giá' }
     case 'READY_FOR_WORK':
@@ -453,6 +458,7 @@ export function CustomerAfterSalesRequestPage() {
                 </Panel>
               )}
               <RepairWarranties viewer="customer" requestId={r.requestId} />
+              <PurchasedPackagesPanel packages={r.purchasedPackages} />
               {r.visits.length > 0 && (
                 <Panel>
                   <PanelHeader title="Buổi hẹn" />

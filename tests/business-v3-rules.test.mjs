@@ -9,6 +9,7 @@ import {
   factError,
   failedPickupActions,
   pendingFacts,
+  technicianFacts,
   pickupResolution,
   replacementEntitled,
   suggestedCoverage,
@@ -109,7 +110,9 @@ describe('ký trên ứng dụng', () => {
     ])
   })
   test('thông tin bổ sung: khoá không dấu, không ghi đè dữ liệu đã có, không chèn giá', () => {
-    assert.equal(supplementKey('Số CCCD'), 'So_CCCD')
+    // "Số CCCD" là mục gợi ý, gửi đúng khoá identityNumber của backend; mục tự đặt thì bỏ dấu
+    assert.equal(supplementKey('Số CCCD'), 'identityNumber')
+    assert.equal(supplementKey('Số nhà phụ'), 'So_nha_phu')
     const rows = [
       { label: 'fullName', value: 'x' },
       { label: 'Unit price', value: '1' },
@@ -117,6 +120,16 @@ describe('ký trên ứng dụng', () => {
       { label: 'Ghi chú', value: 'Có cổng phụ' },
     ]
     assert.deepEqual(Object.keys(supplementErrors(rows, { fullName: 'A' })), ['0', '1', '2'])
+  })
+
+  test('khách hàng cá nhân (9b9a1c5): không bổ sung mục doanh nghiệp', () => {
+    const rows = [
+      { label: 'companyName', value: 'Công ty A' },
+      { label: 'tax_code', value: '0312' },
+      { label: 'Representative-Name', value: 'B' },
+      { label: 'Lối vào công trình', value: 'Cổng sau' },
+    ]
+    assert.deepEqual(Object.keys(supplementErrors(rows, {})), ['0', '1', '2'])
   })
 })
 
@@ -168,6 +181,30 @@ describe('chốt chi phí hạng mục có mã lỗi', () => {
     assert.match(factError('SUFFICIENT', [], 'Có ảnh'), /ảnh/)
     assert.equal(factError('SUFFICIENT', ['e1'], 'Có ảnh'), null)
     assert.ok(factError('SATISFIED', [], ' '))
+    // Quản lý sửa thông tin (9b9a1c5): luôn phải có ảnh
+    assert.match(factError('SATISFIED', [], 'Đạt', true), /ảnh/)
+  })
+  test('kỹ thuật viên ghi thông tin: chỉ hạng mục đã phân loại, đang mở và chưa có kết quả (9b9a1c5)', () => {
+    const evaluation = {
+      candidates: [
+        candidate('INSTALLATION_WORKMANSHIP', 'REQUIRES_REVIEW', {
+          missingConditions: ['CONDITIONS: Lắp đúng thiết kế', 'EXCLUSIONS: Không do va đập', 'EVIDENCE: Ảnh đấu nối'],
+        }),
+      ],
+    }
+    const item = {
+      diagnosisState: 'CLASSIFIED',
+      status: 'OPEN',
+      coverage: 'PENDING',
+      evaluation,
+      replacementEvaluation: null,
+    }
+    assert.deepEqual(
+      technicianFacts(item).map((f) => f.fact),
+      ['CONDITIONS', 'EXCLUSIONS', 'EVIDENCE'],
+    )
+    assert.deepEqual(technicianFacts({ ...item, coverage: 'INSTALLATION_WARRANTY' }), [])
+    assert.deepEqual(technicianFacts({ ...item, diagnosisState: 'UNRESOLVED' }), [])
   })
 })
 
