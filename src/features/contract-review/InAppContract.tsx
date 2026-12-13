@@ -23,6 +23,7 @@ import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
 import { getFinalDocumentUrl, type SigningViewer } from '@/services/contractSigningService'
 import type { SigningPackageView } from '@/types/res/contractSigningRes'
+import type { ContractServicePackageView } from '@/types/res/paymentPlanRes'
 
 // Hợp đồng ký trên ứng dụng (Business V4) ngay trên trang hợp đồng, như ứng dụng di động: tình trạng ký, nút ký (khách) hoặc ký xác
 // nhận (quản lý), bản PDF đủ chữ ký xem tại chỗ khi hai bên đã ký, rồi nội dung đã khoá để ký. Dùng chung khách, kỹ thuật viên, quản
@@ -250,8 +251,20 @@ export function InAppContractPanel({
  * Nội dung hợp đồng như hai bên ký: bản đã khoá để ký, chưa khoá thì bản đang hoàn tất. Không in `disclaimer` (câu về cách ký) như một
  * đoạn của hợp đồng: PDF backend 97b8329 đã bỏ đoạn này, lời đồng ý khi ký vẫn ở hộp ký
  */
-export function InAppContractContent({ p }: { p: SigningPackageView }) {
+export function InAppContractContent({
+  p,
+  packages,
+  viewer,
+}: {
+  p: SigningPackageView
+  packages?: ContractServicePackageView[] | null
+  viewer?: 'staff' | 'customer'
+}) {
   return (
-    <ContractContent content={p.signingContent ? contentOfSigning(p.signingContent) : contentOfReview(p.contract)} />
+    <ContractContent
+      content={p.signingContent ? contentOfSigning(p.signingContent) : contentOfReview(p.contract)}
+      packages={packages}
+      viewer={viewer}
+    />
   )
 }

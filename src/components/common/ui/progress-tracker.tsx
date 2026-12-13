@@ -36,7 +36,7 @@ export function ProgressTracker({
   title = 'Tình hình',
 }: {
   steps: TrackerStep[]
-  next: TrackerNext
+  next?: TrackerNext | null
   title?: string
 }) {
   return (
@@ -79,17 +79,19 @@ export function ProgressTracker({
             </li>
           ))}
         </ol>
-        <Notice tone={next.tone} title={next.title}>
-          {next.body}
-          {next.action && (
-            <div className="mt-3">
-              {/* Chỉ cuộn tới khối làm việc; nút đặc thật nằm ở khối đó nên nút này không đặc */}
-              <Button size="sm" variant="secondary" icon={next.action.icon} onClick={() => goTo(next.action!.target)}>
-                {next.action.label}
-              </Button>
-            </div>
-          )}
-        </Notice>
+        {next && (
+          <Notice tone={next.tone} title={next.title}>
+            {next.body}
+            {next.action && (
+              <div className="mt-3">
+                {/* Chỉ cuộn tới khối làm việc; nút đặc thật nằm ở khối đó nên nút này không đặc */}
+                <Button size="sm" variant="secondary" icon={next.action.icon} onClick={() => goTo(next.action!.target)}>
+                  {next.action.label}
+                </Button>
+              </div>
+            )}
+          </Notice>
+        )}
       </PanelBody>
     </Panel>
   )

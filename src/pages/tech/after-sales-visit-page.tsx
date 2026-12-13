@@ -42,7 +42,7 @@ import { DeviceCheckPanel } from '@/features/after-sales/DeviceCheckPanel'
 import { TechPickupPanel } from '@/features/after-sales/TechPickupPanel'
 import { offSiteItemIds, onSite, pickupAwaitingCustomer, returnableItems } from '@/features/after-sales/pickupRules'
 import { addressMapUrl } from '@/features/pre-surveys/preSurveyDisplay'
-import { formatAppointment } from '@/features/scheduling/schedulingDisplay'
+import { formatAppointmentStart } from '@/features/scheduling/schedulingDisplay'
 import {
   useAbsenceMutation,
   useMyVisitQuery,
@@ -54,9 +54,6 @@ import { errorMessage } from '@/services/api/errors'
 import { getEvidenceUrl } from '@/services/technicianAfterSalesService'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
-
-const minutesBetween = (startsAt: string, endsAt: string) =>
-  Math.max(0, Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000))
 
 /** Tiêu đề khối có icon thương hiệu đứng trước */
 function BlockTitle({ icon, children }: { icon: string; children: ReactNode }) {
@@ -73,13 +70,13 @@ function trackerSteps(v: TechnicianVisitView): TrackerStep[] {
   const state = (step: number): TrackerStep['state'] => (stage > step ? 'done' : stage === step ? 'current' : 'todo')
   return [
     { label: 'Nhận việc', state: state(0) },
-    { label: 'Tới công trình', detail: formatAppointment(v.startsAt, v.endsAt), state: state(1) },
+    { label: 'Tới công trình', detail: formatAppointmentStart(v.startsAt), state: state(1) },
     { label: 'Làm và báo cáo', state: state(2) },
   ]
 }
 
 // Đỏ khi kỹ thuật viên phải làm ngay, xanh lá khi đã ổn
-function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): TrackerNext {
+function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): TrackerNext | null {
   if (awaitsAnswer(v))
     return {
       tone: 'danger',
@@ -88,19 +85,14 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
     }
   if (v.status === 'SCHEDULED') {
     const blocker = startBlocker(v)
-    return blocker
-      ? { tone: 'ok', title: 'Đã nhận việc', body: blocker }
-      : {
-          tone: 'danger',
-          title: 'Tới giờ hẹn: bấm Bắt đầu khi đến công trình',
-          action: { label: 'Bắt đầu', icon: 'play_arrow', target: 'visit-action' },
-        }
+    // Tới giờ hẹn thì không nhắc thêm: khối Bắt đầu bên dưới đã đủ
+    return blocker ? { tone: 'ok', title: 'Đã nhận việc', body: blocker } : null
   }
   if (v.waitingOnSite)
     return {
       tone: 'info',
-      title: 'Đang chờ tại công trình để sửa luôn',
-      body: 'Quản lý duyệt hết hạng mục và khách trả phần phải trả thì bấm Sửa luôn. Không chờ được nữa thì kết thúc buổi chờ.',
+      title: 'Đang chờ tại công trình để bắt đầu làm',
+      body: 'Quản lý duyệt hết hạng mục và khách trả phần phải trả thì bấm Bắt đầu làm. Không chờ được nữa thì kết thúc buổi bảo hành, bảo trì.',
       action: { label: 'Xem điều kiện', icon: 'visibility', target: 'visit-onsite' },
     }
   if (returnableItems(v, receipts).length > 0)
@@ -117,7 +109,7 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
       body: 'Khách xác nhận trên điện thoại hoặc web của họ, rồi bạn gửi báo cáo.',
       action: { label: 'Xem phiếu', icon: 'local_shipping', target: 'visit-pickups' },
     }
-  // Buổi đã có ảnh (kể cả ảnh chụp lúc kiểm tra rồi sửa luôn) thì chỉ còn gửi báo cáo
+  // Buổi đã có ảnh (kể cả ảnh chụp lúc kiểm tra rồi bắt đầu làm) thì chỉ còn gửi báo cáo
   if (v.status === 'IN_PROGRESS' && v.evidence.length > 0)
     return { tone: 'danger', title: v.purpose === 'INSPECTION' ? 'Gửi kết quả kiểm tra' : 'Gửi báo cáo công việc' }
   if (v.status === 'IN_PROGRESS')
@@ -161,7 +153,7 @@ function ActionPanel({
   if (awaitsAnswer(visit))
     return (
       <Panel id="visit-action" className="scroll-mt-6">
-        <PanelHeader title="Nhận việc" description={formatAppointment(visit.startsAt, visit.endsAt)} />
+        <PanelHeader title="Nhận việc" description={formatAppointmentStart(visit.startsAt)} />
         <PanelBody className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <Button
@@ -190,7 +182,7 @@ function ActionPanel({
     const blocker = startBlocker(visit)
     return (
       <Panel id="visit-action" className="scroll-mt-6">
-        <PanelHeader title="Bắt đầu" description={formatAppointment(visit.startsAt, visit.endsAt)} />
+        <PanelHeader title="Bắt đầu" description={formatAppointmentStart(visit.startsAt)} />
         <PanelBody className="space-y-4">
           {blocker && <p className="text-body text-fg-2">{blocker}</p>}
           <div className="flex flex-wrap gap-3">
@@ -240,8 +232,8 @@ export function TechAfterSalesVisitPage() {
               <PageHeader
                 meta={
                   <>
-                    <span className="sv-pill" data-tone={next.tone === 'danger' ? undefined : status.tone}>
-                      <Badge tone={next.tone === 'danger' ? 'neutral' : status.tone}>{status.label}</Badge>
+                    <span className="sv-pill" data-tone={next?.tone === 'danger' ? undefined : status.tone}>
+                      <Badge tone={next?.tone === 'danger' ? 'neutral' : status.tone}>{status.label}</Badge>
                     </span>
                     <span className="sv-chip tnum">Mã {v.requestNumber}</span>
                   </>
@@ -276,6 +268,33 @@ export function TechAfterSalesVisitPage() {
                       onAbsent={() => setDialog('absent')}
                     />
                   </div>
+
+                  {v.items.length > 0 && (
+                    <div className="sv-card">
+                      <Panel>
+                        <PanelHeader title="Hạng mục" description={`${v.items.length} hạng mục`} />
+                        <PanelBody className="space-y-4">
+                          <ServiceItemList items={v.items} assets={v.assets} />
+                          {canQuoteRepair(v) && (
+                            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+                              <Button icon="request_quote" variant="soft" onClick={() => setDialog('quote')}>
+                                Lập báo giá cho khách
+                              </Button>
+                              <span className="text-body text-fg-2">
+                                {quotableItems(v.items).length} hạng mục khách phải trả
+                              </span>
+                            </div>
+                          )}
+                        </PanelBody>
+                      </Panel>
+                    </div>
+                  )}
+
+                  {v.items.some((i) => i.quotationId) && (
+                    <div className="sv-card">
+                      <ServiceQuotationsOnSite visit={v} />
+                    </div>
+                  )}
 
                   {isOpen(v) && isAccepted(v) && (
                     <div className="sv-card">
@@ -372,12 +391,9 @@ export function TechAfterSalesVisitPage() {
                         <Icon name="schedule" className="text-[20px]" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-meta text-fg-3">Thời gian diễn ra</p>
-                        <p className="tnum text-body font-bold text-fg">{formatAppointment(v.startsAt, v.endsAt)}</p>
+                        <p className="text-meta text-fg-3">Thời gian bắt đầu</p>
+                        <p className="tnum text-body font-bold text-fg">{formatAppointmentStart(v.startsAt)}</p>
                       </div>
-                      <span className="sv-tag" data-tone="neutral">
-                        Khung {minutesBetween(v.startsAt, v.endsAt)} phút
-                      </span>
                     </div>
 
                     {v.siteAddress && (
@@ -407,32 +423,6 @@ export function TechAfterSalesVisitPage() {
                     )}
                   </section>
 
-                  {v.items.length > 0 && (
-                    <div className="sv-card">
-                      <Panel>
-                        <PanelHeader title="Hạng mục" description={`${v.items.length} hạng mục`} />
-                        <PanelBody className="space-y-4">
-                          <ServiceItemList items={v.items} assets={v.assets} />
-                          {canQuoteRepair(v) && (
-                            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                              <Button icon="request_quote" variant="soft" onClick={() => setDialog('quote')}>
-                                Lập báo giá cho khách
-                              </Button>
-                              <span className="text-body text-fg-2">
-                                {quotableItems(v.items).length} hạng mục khách phải trả
-                              </span>
-                            </div>
-                          )}
-                        </PanelBody>
-                      </Panel>
-                    </div>
-                  )}
-
-                  {v.items.some((i) => i.quotationId) && (
-                    <div className="sv-card">
-                      <ServiceQuotationsOnSite visit={v} />
-                    </div>
-                  )}
                   {canConfirmCompletionOnSite(v) && (
                     <div className="sv-card">
                       <CompletionConfirmation visit={v} />

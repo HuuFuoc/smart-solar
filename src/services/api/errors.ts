@@ -273,9 +273,9 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Việc hoặc gói đã thanh toán không huỷ được trên hệ thống, vì hệ thống không xử lý hoàn tiền.',
   AFTER_SALES_EVIDENCE_REQUIRED: 'Cần ít nhất một ảnh hiện trường của buổi này trước khi gửi báo cáo.',
   AFTER_SALES_PARTS_UNAVAILABLE:
-    'Chưa đủ linh kiện nên không sửa luôn được. Kết thúc buổi chờ để quản lý xếp buổi sửa.',
+    'Chưa đủ linh kiện nên không bắt đầu làm được. Kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa.',
   AFTER_SALES_REPAIR_TIME_INSUFFICIENT:
-    'Thời gian sửa vượt khung giờ của buổi này. Kết thúc buổi chờ để quản lý xếp buổi sửa riêng.',
+    'Thời gian sửa vượt khung giờ của buổi này. Kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa riêng.',
   AFTER_SALES_CHANGE_TOO_LATE: 'Đã quá hạn đổi hoặc huỷ trên mạng. Liên hệ Smart Solar.',
   AFTER_SALES_TECHNICIAN_UNAVAILABLE:
     'Kỹ thuật viên không nhận được buổi hẹn vào giờ này (trùng lịch, nghỉ hoặc ngoài giờ làm). Chọn người khác hoặc đổi giờ.',

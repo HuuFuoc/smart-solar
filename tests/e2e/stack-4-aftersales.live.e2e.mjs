@@ -1,5 +1,5 @@
 // Giai đoạn 4 trên backend thật (xem stack-harness.mjs): sau bán. Gói (mua; nhóm không làm hoàn tiền nên không xét huỷ gói), hỗ trợ thiên tai
-// (từ chối, xin xét lại, duyệt), đóng trùng, sửa thiết bị, buổi kiểm tra ở lại sửa luôn (bảo hành / khách trả tiền), hạng mục phát sinh,
+// (từ chối, xin xét lại, duyệt), đóng trùng, sửa thiết bị, buổi kiểm tra ở lại bắt đầu làm (bảo hành / khách trả tiền), hạng mục phát sinh,
 // dừng việc, việc báo giá của kinh doanh, bảo trì của gói (đặt, đổi giờ, báo lỗi từ lần bảo trì), bảo trì lẻ không thực hiện được.
 // Endpoint thuộc 76 đi qua giao diện; bước nối giữa các vai trò ngoài 76 (khách báo lỗi, quản lý xếp buổi / quyết định chi phí, kỹ
 // thuật viên kiểm tra…) gọi API thật qua stack-flows.mjs. Tiền trả qua PayOS GIẢ LẬP (không phải bằng chứng PayOS thật).
@@ -144,7 +144,7 @@ describe('4. Sau bán', { skip }, () => {
     assert.equal(again.error?.code, 'AFTER_SALES_INVALID_STATE')
   })
 
-  test('T03 + T05 + M03: ở lại sửa luôn khi chưa xét chi phí / quá giờ bị từ chối → bảo hành → sửa luôn → hạng mục phát sinh → dừng việc', async () => {
+  test('T03 + T05 + M03: ở lại bắt đầu làm khi chưa xét chi phí / quá giờ bị từ chối → bảo hành → bắt đầu làm → hạng mục phát sinh → dừng việc', async () => {
     const fault = await F.reportFault(state.projectId, `Inverter kêu to (${tag})`, {
       suspectedAssetId: state.inverterAssetId,
     })
@@ -156,7 +156,7 @@ describe('4. Sau bán', { skip }, () => {
     await page.locator('#repair-minutes').fill('30')
     await page.getByLabel('Có đủ linh kiện').check()
     let t = mark()
-    await page.getByRole('button', { name: 'Sửa luôn' }).click()
+    await page.getByRole('button', { name: 'Bắt đầu làm' }).click()
     const unpaid = await expectCall('T03', t, 409)
     assert.equal(unpaid.code, 'AFTER_SALES_PAYMENT_REQUIRED')
 
@@ -165,12 +165,12 @@ describe('4. Sau bán', { skip }, () => {
     await page.locator('#repair-minutes').fill('470')
     await page.getByLabel('Có đủ linh kiện').check()
     t = mark()
-    await page.getByRole('button', { name: 'Sửa luôn' }).click()
+    await page.getByRole('button', { name: 'Bắt đầu làm' }).click()
     const late = await expectCall('T03', t, 409)
     assert.equal(late.code, 'AFTER_SALES_REPAIR_TIME_INSUFFICIENT')
     await page.locator('#repair-minutes').fill('30')
     t = mark()
-    await page.getByRole('button', { name: 'Sửa luôn' }).click()
+    await page.getByRole('button', { name: 'Bắt đầu làm' }).click()
     await expectCall('T03', t)
     await page.getByRole('heading', { name: 'Báo cáo công việc' }).waitFor()
 
@@ -207,7 +207,7 @@ describe('4. Sau bán', { skip }, () => {
     assert.equal(again.error?.code, 'AFTER_SALES_INVALID_STATE')
   })
 
-  test('M07 + M08 + S12 + T04: khách trả tiền → việc báo giá; quản trị giao bằng danh sách tài khoản kinh doanh → kinh doanh bắt đầu; kỹ thuật viên kết thúc buổi chờ', async () => {
+  test('M07 + M08 + S12 + T04: khách trả tiền → việc báo giá; quản trị giao bằng danh sách tài khoản kinh doanh → kinh doanh bắt đầu; kỹ thuật viên kết thúc buổi bảo hành, bảo trì', async () => {
     const fault = await F.reportFault(state.projectId, `Tấm pin nứt kính do va đập (${tag})`, {
       suspectedAssetId: state.panelAssetId,
     })
@@ -262,15 +262,15 @@ describe('4. Sau bán', { skip }, () => {
     await tech.locator('#repair-minutes').fill('30')
     await tech.getByLabel('Có đủ linh kiện').check()
     t = mark()
-    await tech.getByRole('button', { name: 'Sửa luôn' }).click()
+    await tech.getByRole('button', { name: 'Bắt đầu làm' }).click()
     assert.equal((await expectCall('T03', t, 409)).code, 'AFTER_SALES_PAYMENT_REQUIRED')
-    await tech.getByRole('button', { name: 'Kết thúc buổi chờ' }).click()
-    const finish = tech.getByRole('dialog', { name: 'Kết thúc buổi chờ?' })
+    await tech.getByRole('button', { name: 'Kết thúc buổi bảo hành, bảo trì' }).click()
+    const finish = tech.getByRole('dialog', { name: 'Kết thúc buổi bảo hành, bảo trì?' })
     await finish.locator('#finish-note').fill('Chờ khách duyệt báo giá thay tấm pin')
     t = mark()
-    await finish.getByRole('button', { name: 'Kết thúc buổi chờ' }).click()
+    await finish.getByRole('button', { name: 'Kết thúc buổi bảo hành, bảo trì' }).click()
     await expectCall('T04', t)
-    await until(async () => (await tech.getByRole('button', { name: 'Sửa luôn' }).count()) === 0, 'buổi chờ đã đóng')
+    await until(async () => (await tech.getByRole('button', { name: 'Bắt đầu làm' }).count()) === 0, 'buổi chờ đã đóng')
     const ended = await S.must('TECH', 'GET', `/technicians/me/after-sales/visits/${visitId}`)
     assert.deepEqual([ended.status, ended.waitingOnSite], ['REPORTED', false])
     const again = await S.call('TECH', 'POST', `/technicians/me/after-sales/visits/${visitId}/finish`, { note: null })

@@ -12,7 +12,6 @@ import {
   ESTIMATE_MAX,
   finishBody,
   FINISH_NOTE_MAX,
-  minutesLeft,
   onSiteBlock,
   parseMinutes,
   readiness,
@@ -20,23 +19,22 @@ import {
   type ContinueErrors,
   type Readiness,
 } from '@/features/after-sales/technicianVisitRules'
-import { formatTime } from '@/features/scheduling/schedulingDisplay'
 import { useNow } from '@/hooks/useNow'
 import { useContinueRepairMutation, useFinishOnSiteMutation } from '@/hooks/useTechnicianAfterSales'
 import { isApiError, rateLimitedMessage } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
-// Buổi kiểm tra đã gửi kết quả kèm "ở lại công trình": chờ quản lý duyệt hạng mục và khách trả phần phải trả, rồi sửa luôn
-// trong khung giờ còn lại của buổi. Backend quyết định có sửa luôn được không; không được thì kỹ thuật viên tự bấm kết thúc
-// buổi chờ (FE không tự gọi), quản lý xếp buổi sửa riêng. Hết khung giờ thì backend tự kết thúc buổi chờ
+// Buổi kiểm tra đã gửi kết quả kèm "ở lại công trình": chờ quản lý duyệt hạng mục và khách trả phần phải trả, rồi bắt đầu làm
+// trong khung giờ còn lại của buổi. Backend quyết định có bắt đầu làm được không; không được thì kỹ thuật viên tự bấm kết thúc
+// buổi chờ (FE không tự gọi), quản lý xếp buổi sửa riêng. Hết khung giờ thì backend tự kết thúc buổi bảo hành, bảo trì
 
 const READINESS_TEXT: Record<Readiness, (count: number) => string> = {
   decision: (n) => `Còn ${n} hạng mục chờ quản lý quyết định chi phí.`,
   quotation: (n) =>
     `Còn ${n} hạng mục khách phải trả tiền chưa có báo giá. Bấm "Lập báo giá cho khách" ở khối Hạng mục.`,
   payment: (n) => `Còn ${n} hạng mục đã báo giá, chờ khách đồng ý và thanh toán.`,
-  ready: (n) => `${n} hạng mục đã được phép làm. Ước tính thời gian rồi bấm Sửa luôn.`,
-  none: () => 'Không còn hạng mục nào được làm. Kết thúc buổi chờ.',
+  ready: (n) => `${n} hạng mục đã được phép làm. Ước tính thời gian rồi bấm Bắt đầu làm.`,
+  none: () => 'Không còn hạng mục nào được làm. Kết thúc buổi bảo hành, bảo trì.',
 }
 
 /**
@@ -60,7 +58,6 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
   const [finishing, setFinishing] = useState(false)
   const now = useNow()
   const busy = proceed.isPending || finish.isPending
-  const left = minutesLeft(visit, now)
   const status = readiness(visit.items)
   const warning = repairTimeWarning(visit, parseMinutes(minutes), now)
 
@@ -73,7 +70,7 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
     if (Object.keys(found).length > 0) return
     try {
       await proceed.mutateAsync({ visitId: visit.visitId, body: continueRepairBody(draft) })
-      toast.success('Đã chuyển sang sửa luôn trong buổi này. Sửa xong thì chụp ảnh và gửi báo cáo.')
+      toast.success('Đã bắt đầu làm trong buổi này. Sửa xong thì chụp ảnh và gửi báo cáo.')
     } catch (e) {
       if (noLongerWaiting(e)) return
       const block = isApiError(e) ? onSiteBlock(e.code) : null
@@ -84,10 +81,7 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
 
   return (
     <Panel id="visit-onsite" className="scroll-mt-6">
-      <PanelHeader
-        title="Chờ tại công trình để sửa luôn"
-        description={`Khung giờ giữ tới ${formatTime(visit.endsAt)}${left > 0 ? `, còn khoảng ${left} phút` : ', đã hết'}`}
-      />
+      <PanelHeader title="Chờ tại công trình để bắt đầu làm" />
       <PanelBody className="space-y-4">
         <Notice tone={status.state === 'ready' ? 'ok' : status.state === 'none' ? 'warn' : 'info'}>
           {READINESS_TEXT[status.state](status.count)} Trang tự cập nhật khi có thay đổi.
@@ -173,11 +167,11 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
         <div className="flex flex-wrap gap-3">
           {canContinueRepair(visit) && (
             <Button icon="build" variant="primary" disabled={busy} onClick={() => void continueRepair()}>
-              {proceed.isPending ? 'Đang gửi…' : 'Sửa luôn'}
+              {proceed.isPending ? 'Đang gửi…' : 'Bắt đầu làm'}
             </Button>
           )}
           <Button icon="stop_circle" variant="warn" disabled={busy} onClick={() => setFinishing(true)}>
-            Kết thúc buổi chờ
+            Kết thúc buổi bảo hành, bảo trì
           </Button>
         </div>
       </PanelBody>
@@ -189,7 +183,7 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
         onSubmit={async (note) => {
           try {
             await finish.mutateAsync({ visitId: visit.visitId, body: finishBody(note) })
-            toast.success('Đã kết thúc buổi chờ. Quản lý sẽ xếp buổi sửa riêng.')
+            toast.success('Đã kết thúc buổi bảo hành, bảo trì. Quản lý sẽ xếp buổi sửa riêng.')
           } catch (e) {
             if (!noLongerWaiting(e)) throw e
           }
@@ -230,9 +224,9 @@ function FinishDialog({
       open={open}
       onOpenChange={(next) => !next && !pending && onClose()}
       dismissible={!pending}
-      aria-label="Kết thúc buổi chờ?"
+      aria-label="Kết thúc buổi bảo hành, bảo trì?"
     >
-      <DialogTitle>Kết thúc buổi chờ?</DialogTitle>
+      <DialogTitle>Kết thúc buổi bảo hành, bảo trì?</DialogTitle>
       <p className="mt-2 text-body text-fg-2">
         Kết quả kiểm tra đã gửi được giữ nguyên. Bạn không sửa trong buổi này; quản lý sẽ xếp một buổi sửa riêng.
       </p>
@@ -262,7 +256,7 @@ function FinishDialog({
           Đóng
         </Button>
         <Button icon="stop_circle" variant="warn" disabled={pending} onClick={() => void submit()}>
-          {pending ? 'Đang gửi…' : 'Kết thúc buổi chờ'}
+          {pending ? 'Đang gửi…' : 'Kết thúc buổi bảo hành, bảo trì'}
         </Button>
       </DialogFooter>
     </ModalDialog>

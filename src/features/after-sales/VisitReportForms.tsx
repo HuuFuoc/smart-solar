@@ -27,7 +27,6 @@ import {
   type WorkReplacementDraft,
 } from '@/features/after-sales/technicianVisitRules'
 import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialog'
-import { formatTime } from '@/features/scheduling/schedulingDisplay'
 import { useActiveFaultsQuery, useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
 import { useInspectionReportMutation, useWorkReportMutation } from '@/hooks/useTechnicianAfterSales'
 import { errorMessage } from '@/services/api/errors'
@@ -44,16 +43,12 @@ function ErrorNotice({ message }: { message: string | null }) {
   )
 }
 
-/**
- * Buổi kiểm tra: không phát hiện lỗi, hoặc liệt kê từng hạng mục hỏng để quản lý xét bảo hành. Có hạng mục thì kỹ thuật
- * viên chọn ở lại công trình (stayOnSite): buổi và khung giờ còn giữ, được duyệt và thanh toán kịp thì sửa luôn
- */
+// Buổi kiểm tra: không phát hiện lỗi, hoặc liệt kê từng hạng mục hỏng để quản lý xét bảo hành
 export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) {
   const send = useInspectionReportMutation()
   const faults = useActiveFaultsQuery()
   const [report, setReport] = useState('')
   const [noFault, setNoFault] = useState(false)
-  const [stayOnSite, setStayOnSite] = useState(false)
   const [items, setItems] = useState<ItemDraft[]>(() => [{ ...emptyItemDraft(), assetIds: [] }])
   const [confirming, setConfirming] = useState(false)
   const [checked, setChecked] = useState(false)
@@ -62,7 +57,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
   const setItem = (index: number, change: Partial<ItemDraft>) =>
     setItems((all) => all.map((item, i) => (i === index ? { ...item, ...change } : item)))
 
-  const draft = { report, noFault, stayOnSite, items }
+  const draft = { report, noFault, stayOnSite: false, items }
   const body = inspectionBody(draft)
   // Thiết bị đã chọn ở hạng mục nào: một thiết bị chỉ ghi ở một hạng mục
   const takenBy = new Map(items.flatMap((item, index) => itemAssetIds(item).map((id) => [id, index] as const)))
@@ -198,12 +193,6 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           >
             Thêm hạng mục
           </Button>
-          <Checkbox
-            label="Ở lại công trình để sửa luôn"
-            description={`Giữ buổi hẹn mở tới ${formatTime(visit.endsAt)}. Quản lý duyệt hết hạng mục và khách trả phần phải trả kịp thì bạn sửa luôn, không phải hẹn buổi khác.`}
-            checked={stayOnSite}
-            onChange={(e) => setStayOnSite(e.target.checked)}
-          />
         </div>
       )}
       <ErrorNotice message={error} />
@@ -217,11 +206,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           title="Gửi kết quả kiểm tra?"
           confirmLabel="Gửi"
           icon="send"
-          successText={
-            body.stayOnSite
-              ? 'Đã gửi kết quả kiểm tra. Chờ tại công trình: được duyệt và thanh toán kịp thì bấm Sửa luôn.'
-              : 'Đã gửi kết quả kiểm tra.'
-          }
+          successText="Đã gửi kết quả kiểm tra."
           formatError={errorMessage}
           run={() => send.mutateAsync({ visitId: visit.visitId, body })}
           onClose={() => setConfirming(false)}

@@ -1,20 +1,63 @@
 import { Badge } from '@/components/common/ui/badge'
 import { Notice } from '@/components/common/ui/lists'
+import { bundledKindLabel, bundledStatusMeta } from '@/features/after-sales/servicePackageDisplay'
+import { isSolarPanelType } from '@/features/products/productDisplay'
 import { PolicyTerms } from '@/features/warranty/PolicyTerms'
 import { POLICY_CATEGORIES, categoryLabel, contractMonths, startRuleLabel } from '@/features/warranty/warrantyDisplay'
+import type { ContractServicePackageView } from '@/types/res/paymentPlanRes'
 import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 
 // Bảng bảo hành chụp vào hợp đồng lúc kỹ thuật viên hoàn tất để ký (Business V4), không phải chính sách đang áp dụng hôm nay. Mỗi hạng
 // mục một dòng, nhóm theo loại bảo hành; thời hạn đi cùng mốc bắt đầu. Dòng thiếu chính sách ghi rõ là thiếu, không tự suy ra quyền lợi
 
+type Packages = Pick<ContractServicePackageView, 'commitmentId' | 'kind' | 'packageName' | 'quantity' | 'status'>[]
+
+/** Gói dịch vụ đi kèm hợp đồng (tính theo tấm pin) của dòng tấm pin. `null`: trang không có danh sách gói, không ghi gì */
+function PanelPackages({ packages, viewer }: { packages: Packages; viewer: 'staff' | 'customer' }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-body font-medium text-fg">Gói dịch vụ đã mua</h3>
+      <ul className="space-y-1 text-body text-fg-2">
+        {packages.map((p) => {
+          const status = bundledStatusMeta(p.status, viewer)
+          return (
+            <li key={p.commitmentId} className="flex flex-wrap items-center gap-2">
+              <span className="text-fg">{p.packageName}</span>
+              <span>
+                {bundledKindLabel(p.kind)}, {p.quantity.toLocaleString('vi-VN')} tấm
+              </span>
+              <Badge tone={status.tone}>{status.label}</Badge>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 /** Điều khoản của một dòng, mở ra để đọc */
-function Item({ item }: { item: ContractWarrantyItemView }) {
+function Item({
+  item,
+  packages,
+  viewer,
+}: {
+  item: ContractWarrantyItemView
+  packages: Packages | null
+  viewer: 'staff' | 'customer'
+}) {
   const missing = item.status === 'POLICY_MISSING'
+  // Gói đi kèm tính theo tấm pin nên chỉ gắn vào dòng tấm pin; gói đã huỷ không tính là đã mua
+  const bought = isSolarPanelType(item.productType) && packages ? packages.filter((p) => p.status !== 'DISCARDED') : null
   const detail = [item.manufacturer, item.model].filter(Boolean).join(' ')
   const heading = (
     <>
       <span className="min-w-0">
         <span className="font-medium text-fg">{item.name}</span>
+        {bought && (
+          <Badge tone={bought.length > 0 ? 'ok' : 'neutral'} className="ml-2 align-middle">
+            {bought.length > 0 ? 'Đã mua gói dịch vụ' : 'Chưa mua gói dịch vụ'}
+          </Badge>
+        )}
         <span className="block text-meta text-fg-2">
           {[detail, `Số lượng ${item.quantity.toLocaleString('vi-VN')}`].filter(Boolean).join(', ')}
         </span>
@@ -47,12 +90,28 @@ function Item({ item }: { item: ContractWarrantyItemView }) {
             replaceable: item.replacementEligibleFaults ?? [],
           }}
         />
+        {bought && bought.length > 0 && (
+          <div className="mt-4">
+            <PanelPackages packages={bought} viewer={viewer} />
+          </div>
+        )}
       </div>
     </details>
   )
 }
 
-export function WarrantySchedule({ items, state }: { items: ContractWarrantyItemView[]; state?: string }) {
+export function WarrantySchedule({
+  items,
+  state,
+  packages = null,
+  viewer = 'staff',
+}: {
+  items: ContractWarrantyItemView[]
+  state?: string
+  /** Gói dịch vụ đi kèm hợp đồng; truyền thì dòng tấm pin ghi đã mua hay chưa mua gói */
+  packages?: Packages | null
+  viewer?: 'staff' | 'customer'
+}) {
   if (items.length === 0 || state === 'NOT_RECORDED')
     return (
       <p className="text-body text-fg-2">
@@ -80,7 +139,7 @@ export function WarrantySchedule({ items, state }: { items: ContractWarrantyItem
             {items
               .filter((i) => i.category === category)
               .map((item) => (
-                <Item key={item.warrantyItemId} item={item} />
+                <Item key={item.warrantyItemId} item={item} packages={packages} viewer={viewer} />
               ))}
           </div>
         </section>

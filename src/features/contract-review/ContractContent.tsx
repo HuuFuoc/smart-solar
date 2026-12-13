@@ -22,6 +22,7 @@ import type {
   SigningContentView,
   SurveyConclusionView,
 } from '@/types/res/contractSigningRes'
+import type { ContractServicePackageView } from '@/types/res/paymentPlanRes'
 import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 import { formatMoney } from '@/utils/format'
 
@@ -67,7 +68,16 @@ export const contentOfSigning = (c: SigningContentView): ContractContentData => 
   warranty: c.warrantySchedule,
 })
 
-export function ContractContent({ content: c }: { content: ContractContentData }) {
+export function ContractContent({
+  content: c,
+  packages,
+  viewer,
+}: {
+  content: ContractContentData
+  /** Gói dịch vụ đi kèm hợp đồng, để bảng bảo hành ghi tấm pin đã mua gói hay chưa */
+  packages?: ContractServicePackageView[] | null
+  viewer?: 'staff' | 'customer'
+}) {
   const s = readContractSnapshot(c.pricing, c.customer)
   const money = (amount: number | null) => (amount === null ? '—' : formatMoney(amount, c.currency))
   const identity = contractIdentityNumber(c.supplement)
@@ -194,7 +204,7 @@ export function ContractContent({ content: c }: { content: ContractContentData }
             ) : undefined
           }
         />
-        <WarrantySchedule items={c.warranty} />
+        <WarrantySchedule items={c.warranty} packages={packages} viewer={viewer} />
       </Panel>
 
       <Panel>

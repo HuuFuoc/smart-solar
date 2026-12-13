@@ -281,7 +281,7 @@ export function TechPlanContract({
           )}
           {pkg ? (
             <TechCard>
-              <InAppContractContent p={pkg} />
+              <InAppContractContent p={pkg} packages={c.servicePackages} />
             </TechCard>
           ) : (
             inApp === false && (

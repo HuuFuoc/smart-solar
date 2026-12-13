@@ -11,7 +11,7 @@ import type { ServiceItemDiagnosisView } from '@/types/res/structuredAfterSalesR
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 import { ON_SITE_CONFIRMATION_CAPTION } from '../../common/afterSales.ts'
 
-// Luật buổi hẹn phía kỹ thuật viên: báo cáo kiểm tra (kể cả ở lại sửa luôn), sửa luôn trong buổi kiểm tra, kết thúc buổi
+// Luật buổi hẹn phía kỹ thuật viên: báo cáo kiểm tra (kể cả ở lại bắt đầu làm), bắt đầu làm trong buổi kiểm tra, kết thúc buổi
 // chờ, hạng mục phát sinh khi sửa. Bám TechnicianServiceHandlers và AfterSalesWorkflow.NextStatus của backend `main`
 // (7c79fa8). Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/" để chạy
 // được bằng node --test
@@ -108,7 +108,7 @@ export const correctionBody = (d: FaultDraft, diagnosis: string): DiagnosisCorre
 export const canReportInspection = (v: TechnicianVisitView) =>
   v.purpose === 'INSPECTION' && v.status === 'IN_PROGRESS' && !v.waitingOnSite
 
-/** Đã gửi kết quả kiểm tra kèm stayOnSite, buổi và khung giờ vẫn giữ: chỉ người đã nhận mới sửa luôn được */
+/** Đã gửi kết quả kiểm tra kèm stayOnSite, buổi và khung giờ vẫn giữ: chỉ người đã nhận mới bắt đầu làm được */
 export const canContinueRepair = (v: TechnicianVisitView) => v.waitingOnSite && v.assignmentStatus === 'ACCEPTED'
 
 export const canFinishOnSite = (v: TechnicianVisitView) => v.waitingOnSite
@@ -171,7 +171,7 @@ export function inspectionBody(d: InspectionDraft): InspectionReportRequest {
   }
 }
 
-// ---- chờ tại công trình, sửa luôn
+// ---- chờ tại công trình, bắt đầu làm
 
 /** Số nguyên phút; null khi trống, NaN khi gõ không phải số nguyên dương */
 export function parseMinutes(text: string): number | null {
@@ -208,13 +208,13 @@ export function repairTimeWarning(v: TechnicianVisitView, minutes: number | null
   const left = minutesLeft(v, now)
   if (minutes <= left) return null
   return left === 0
-    ? 'Khung giờ của buổi này đã hết, hệ thống sẽ không cho sửa luôn.'
-    : `Khung giờ của buổi này chỉ còn khoảng ${left} phút, có thể không đủ để sửa luôn.`
+    ? 'Khung giờ của buổi này đã hết, hệ thống sẽ không cho bắt đầu làm.'
+    : `Khung giờ của buổi này chỉ còn khoảng ${left} phút, có thể không đủ để bắt đầu làm.`
 }
 
 /**
  * Tình hình các hạng mục theo AfterSalesWorkflow.NextStatus: còn chờ quản lý quyết định, chờ báo giá, chờ khách đồng ý và
- * trả tiền, hay đã có việc được phép làm. Chỉ để kỹ thuật viên biết đang chờ gì; nút Sửa luôn vẫn để backend quyết định
+ * trả tiền, hay đã có việc được phép làm. Chỉ để kỹ thuật viên biết đang chờ gì; nút Bắt đầu làm vẫn để backend quyết định
  */
 export type Readiness = 'decision' | 'quotation' | 'payment' | 'ready' | 'none'
 
@@ -251,22 +251,22 @@ export function readiness(items: ServiceItemView[]): { state: Readiness; count: 
   return { state: 'none', count: 0 }
 }
 
-/** Ba lỗi của ContinueWithRepairAsync khi chưa sửa luôn được: báo lý do và chỉ cách kết thúc buổi chờ */
+/** Ba lỗi của ContinueWithRepairAsync khi chưa bắt đầu làm được: báo lý do và chỉ cách kết thúc buổi bảo hành, bảo trì */
 export function onSiteBlock(code: string | null | undefined): { title: string; body: string } | null {
   if (code === 'AFTER_SALES_PAYMENT_REQUIRED')
     return {
       title: 'Chưa được phép sửa',
-      body: 'Quản lý chưa quyết định hết các hạng mục, hoặc khách chưa đồng ý và thanh toán phần phải trả. Chờ thêm, hoặc kết thúc buổi chờ để quản lý xếp buổi sửa riêng.',
+      body: 'Quản lý chưa quyết định hết các hạng mục, hoặc khách chưa đồng ý và thanh toán phần phải trả. Chờ thêm, hoặc kết thúc buổi bảo hành, bảo trì để quản lý xếp buổi sửa riêng.',
     }
   if (code === 'AFTER_SALES_PARTS_UNAVAILABLE')
     return {
       title: 'Thiếu linh kiện',
-      body: 'Không sửa luôn được khi chưa đủ linh kiện. Kết thúc buổi chờ, quản lý sẽ xếp buổi sửa khi có linh kiện.',
+      body: 'Không bắt đầu làm được khi chưa đủ linh kiện. Kết thúc buổi bảo hành, bảo trì, quản lý sẽ xếp buổi sửa khi có linh kiện.',
     }
   if (code === 'AFTER_SALES_REPAIR_TIME_INSUFFICIENT')
     return {
       title: 'Không đủ thời gian trong buổi này',
-      body: 'Thời gian sửa ước tính vượt khung giờ đã giữ cho buổi kiểm tra. Kết thúc buổi chờ, quản lý sẽ xếp buổi sửa riêng.',
+      body: 'Thời gian sửa ước tính vượt khung giờ đã giữ cho buổi kiểm tra. Kết thúc buổi bảo hành, bảo trì, quản lý sẽ xếp buổi sửa riêng.',
     }
   return null
 }

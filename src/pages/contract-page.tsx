@@ -484,7 +484,7 @@ function PlanContract({
           {can.canSeeSchedule && isSchedulableContract(c) && (
             <StaffContractSchedulePanel contract={c} canEdit={can.canManageSchedule} />
           )}
-          {pkg ? <InAppContractContent p={pkg} /> : inApp === false && <ContractSnapshotPanel contract={c} />}
+          {pkg ? <InAppContractContent p={pkg} packages={c.servicePackages} /> : inApp === false && <ContractSnapshotPanel contract={c} />}
           {viewer !== 'technician' && <EquipmentLookup scope={{ contractId: c.contractId }} hideWhenEmpty />}
           {inApp === false && <ContentPanel contract={c} />}
         </div>

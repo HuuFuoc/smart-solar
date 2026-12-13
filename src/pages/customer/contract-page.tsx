@@ -369,7 +369,7 @@ export function CustomerContractPage() {
                     contractId={c.contractId}
                     inApp={(p) => (
                       <ContractCard>
-                        <InAppContractContent p={p} />
+                        <InAppContractContent p={p} packages={c.servicePackages} viewer="customer" />
                       </ContractCard>
                     )}
                     paper={

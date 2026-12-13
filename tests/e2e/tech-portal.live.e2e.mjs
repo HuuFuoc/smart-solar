@@ -1,6 +1,6 @@
 // E2E cổng kỹ thuật viên với BACKEND THẬT (Vite dev, proxy /api tới API_PROXY_TARGET, mặc định http://localhost:8080).
 // Chỉ đọc dữ liệu và chỉ bấm các lệnh bị chặn ngay ở giao diện, nên không đổi dữ liệu của DB dùng chung (không nhận lịch,
-// không gửi bổ sung biên bản, không sửa luôn / kết thúc buổi chờ). Bỏ qua khi chưa khai tài khoản:
+// không gửi bổ sung biên bản, không bắt đầu làm / kết thúc buổi bảo hành, bảo trì). Bỏ qua khi chưa khai tài khoản:
 //   E2E_TECH_EMAIL=... E2E_TECH_PASSWORD=... node --test tests/e2e/tech-portal.live.e2e.mjs
 // Cả bộ chạy trong MỘT phiên trình duyệt: backend thu hồi mọi phiên khi một refresh token bị dùng lại
 import assert from 'node:assert/strict'
@@ -106,7 +106,7 @@ describe('cổng kỹ thuật viên với backend thật', { skip }, () => {
     await link.click()
     await until(() => last('GET', /^\/technicians\/me\/after-sales\/visits\/[^/]+$/), 'GET chi tiết')
     assert.equal(last('GET', /^\/technicians\/me\/after-sales\/visits\/[^/]+$/).status, 200)
-    const proceed = page.getByRole('button', { name: 'Sửa luôn' })
+    const proceed = page.getByRole('button', { name: 'Bắt đầu làm' })
     if ((await proceed.count()) === 0) return
     await page.locator('#repair-minutes').fill('0')
     await proceed.click()

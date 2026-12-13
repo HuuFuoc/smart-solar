@@ -178,6 +178,11 @@ export function formatAppointment(startIso: string, endIso: string) {
   return `${formatDay(vnDate(startIso), { year: true })}, ${formatTimeRange(startIso, endIso)}`
 }
 
+/** "Thứ Ba, 20/10/2026, 08:00": chỉ giờ bắt đầu */
+export function formatAppointmentStart(startIso: string) {
+  return `${formatDay(vnDate(startIso), { year: true })}, ${formatTime(startIso)}`
+}
+
 /** "20/10/2026 08:00" theo giờ Việt Nam. */
 export function formatMoment(iso: string | null | undefined) {
   const date = iso ? toDate(iso) : null

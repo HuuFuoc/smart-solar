@@ -1,4 +1,4 @@
-// Luật của cổng kỹ thuật viên cho 5 endpoint còn lại (chi tiết lịch chờ nhận, bổ sung biên bản khảo sát, sửa luôn, kết
+// Luật của cổng kỹ thuật viên cho 5 endpoint còn lại (chi tiết lịch chờ nhận, bổ sung biên bản khảo sát, bắt đầu làm, kết
 // thúc buổi chờ, hạng mục phát sinh) và field stayOnSite của báo cáo kiểm tra. Bám TechnicianServiceHandlers,
 // AfterSalesWorkflow.NextStatus, OnSiteSurveyHandlers.AmendAsync của backend `main` (7c79fa8). Chạy: npm test
 import assert from 'node:assert/strict'
@@ -108,8 +108,8 @@ describe('báo cáo kiểm tra và stayOnSite', () => {
   })
 })
 
-describe('chờ tại công trình: sửa luôn và kết thúc buổi chờ', () => {
-  test('sửa luôn / kết thúc chỉ khi đang chờ tại công trình; sửa luôn cần người đã nhận', () => {
+describe('chờ tại công trình: bắt đầu làm và kết thúc buổi bảo hành, bảo trì', () => {
+  test('bắt đầu làm / kết thúc chỉ khi đang chờ tại công trình; bắt đầu làm cần người đã nhận', () => {
     assert.equal(canContinueRepair(visit({ waitingOnSite: true })), true)
     assert.equal(canContinueRepair(visit({ waitingOnSite: true, assignmentStatus: 'COMPLETED' })), false)
     assert.equal(canContinueRepair(visit()), false)
@@ -142,13 +142,13 @@ describe('chờ tại công trình: sửa luôn và kết thúc buổi chờ', (
     assert.match(repairTimeWarning(v, 120, NOW), /còn khoảng 90 phút/)
     assert.match(repairTimeWarning(v, 10, Date.parse('2026-11-04T11:00:00+07:00')), /đã hết/)
   })
-  test('ba lỗi chặn sửa luôn có câu hướng dẫn kết thúc buổi chờ; lỗi khác thì không', () => {
+  test('ba lỗi chặn bắt đầu làm có câu hướng dẫn kết thúc buổi bảo hành, bảo trì; lỗi khác thì không', () => {
     for (const code of [
       'AFTER_SALES_PAYMENT_REQUIRED',
       'AFTER_SALES_PARTS_UNAVAILABLE',
       'AFTER_SALES_REPAIR_TIME_INSUFFICIENT',
     ])
-      assert.match(onSiteBlock(code).body, /[Kk]ết thúc buổi chờ/, code)
+      assert.match(onSiteBlock(code).body, /[Kk]ết thúc buổi bảo hành, bảo trì/, code)
     assert.equal(onSiteBlock('AFTER_SALES_INVALID_STATE'), null)
     assert.equal(onSiteBlock(null), null)
   })
