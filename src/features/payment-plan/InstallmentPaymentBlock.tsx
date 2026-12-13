@@ -279,7 +279,7 @@ export function InstallmentPaymentBlock({
       ) : view.paymentState === 'NOT_PAYABLE' ? (
         <p className="text-body text-fg-2">
           {view.kind === 'BALANCE' && view.installmentStatus === 'PENDING'
-            ? 'Khoản 70% mở khi khách nghiệm thu công trình, hạn trả tối đa 72 giờ sau đó.'
+            ? 'Khoản 70% thanh toán sau khi khách nghiệm thu công trình.'
             : view.kind === 'DEPOSIT' && view.installmentStatus === 'DUE'
               ? 'Hợp đồng cần được hai bên ký trước khi đặt cọc.'
               : 'Khoản này chưa trả được lúc này.'}

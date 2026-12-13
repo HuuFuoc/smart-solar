@@ -1,8 +1,15 @@
 import { KeyValueList } from '@/components/common/ui/lists'
 import { formatDurationMonths } from '@/features/after-sales/afterSalesDisplay'
-import { remediesText, startRuleLabel } from '@/features/warranty/warrantyDisplay'
+import {
+  contractReplacementRows,
+  contractWarrantyRows,
+  remediesText,
+  startRuleLabel,
+} from '@/features/warranty/warrantyDisplay'
 
-// Điều khoản của một chính sách bảo hành: dùng cho bản trong danh mục và bản đã chụp vào hợp đồng
+// Điều khoản của một chính sách bảo hành. `admin` (mặc định): bản trong danh mục cho quản trị, quản lý, có mã lỗi và nguồn điều khoản.
+// `contract`: bản đã chụp vào hợp đồng, cùng bố cục với PDF (backend 97b8329): "Chính sách bảo hành" và "Chính sách đổi mới miễn phí"
+// tách riêng, chỉ ghi tên, không in mã lỗi, mã chính sách, phiên bản hay nguồn điều khoản
 
 type FaultLine = { code: string; name: string; inactive?: boolean }
 
@@ -24,6 +31,8 @@ export type PolicyTermsData = {
   replacementConditions?: string | null
   replacementExclusions?: string | null
   replaceable?: FaultLine[]
+  /** MANUFACTURER | INSTALLATION_WORKMANSHIP | REPAIR_WORKMANSHIP; có thì dùng để biết dòng nào có đổi mới miễn phí */
+  category?: string | null
 }
 
 /** Phần đổi mới miễn phí: bản cũ theo phạm vi miễn phí cũ, bản mới theo thời hạn và lỗi ghi rõ */
@@ -76,7 +85,34 @@ function FaultLines({ title, faults, empty }: { title: string; faults: FaultLine
   )
 }
 
-export function PolicyTerms({ terms: t }: { terms: PolicyTermsData }) {
+function Rows({ title, rows }: { title: string; rows: { k: string; v: string }[] }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-body font-medium text-fg">{title}</h3>
+      <KeyValueList items={rows.map((r) => ({ k: r.k, v: <span className="whitespace-pre-line">{r.v}</span> }))} />
+    </section>
+  )
+}
+
+/** Bảo hành và đổi mới miễn phí của một dòng hợp đồng, như PDF; dòng thi công không có phần đổi mới */
+function ContractPolicyTerms({ terms: t }: { terms: PolicyTermsData }) {
+  const replacement = contractReplacementRows(t)
+  return (
+    <div className="space-y-4">
+      <Rows title="Chính sách bảo hành" rows={contractWarrantyRows(t)} />
+      {replacement && <Rows title="Chính sách đổi mới miễn phí" rows={replacement} />}
+    </div>
+  )
+}
+
+export function PolicyTerms({
+  terms: t,
+  variant = 'admin',
+}: {
+  terms: PolicyTermsData
+  variant?: 'admin' | 'contract'
+}) {
+  if (variant === 'contract') return <ContractPolicyTerms terms={t} />
   const provider = t.provider === 'MANUFACTURER' ? 'Hãng sản xuất' : t.provider === 'SMARTSOLAR' ? 'Smart Solar' : '—'
   return (
     <div className="space-y-4">

@@ -13,6 +13,7 @@ import {
   inAppContractNote,
   type InAppViewer,
   openBlockers,
+  signatoryTitleLabel,
   signingStateMeta,
 } from '@/features/contract-review/reviewDisplay'
 import { Facts } from '@/features/pre-surveys/Facts'
@@ -218,7 +219,7 @@ export function InAppContractPanel({
               k:
                 s.party === 'CUSTOMER'
                   ? 'Khách hàng ký'
-                  : `Smart Solar ký${s.signatoryTitle ? `, ${s.signatoryTitle}` : ''}`,
+                  : `Smart Solar ký${signatoryTitleLabel(s.signatoryTitle) ? `, ${signatoryTitleLabel(s.signatoryTitle)}` : ''}`,
               v: <span className="tnum">{formatMoment(s.signedAt)}</span>,
             }))}
           />
@@ -245,12 +246,12 @@ export function InAppContractPanel({
   )
 }
 
-/** Nội dung hợp đồng như hai bên ký: bản đã khoá để ký, chưa khoá thì bản đang hoàn tất */
+/**
+ * Nội dung hợp đồng như hai bên ký: bản đã khoá để ký, chưa khoá thì bản đang hoàn tất. Không in `disclaimer` (câu về cách ký) như một
+ * đoạn của hợp đồng: PDF backend 97b8329 đã bỏ đoạn này, lời đồng ý khi ký vẫn ở hộp ký
+ */
 export function InAppContractContent({ p }: { p: SigningPackageView }) {
   return (
-    <div className="space-y-4">
-      <ContractContent content={p.signingContent ? contentOfSigning(p.signingContent) : contentOfReview(p.contract)} />
-      <p className="text-meta text-fg-2">{p.signingContent?.disclaimer ?? p.disclaimer}</p>
-    </div>
+    <ContractContent content={p.signingContent ? contentOfSigning(p.signingContent) : contentOfReview(p.contract)} />
   )
 }

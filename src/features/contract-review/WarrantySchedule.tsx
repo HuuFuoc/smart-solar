@@ -1,8 +1,7 @@
 import { Badge } from '@/components/common/ui/badge'
 import { Notice } from '@/components/common/ui/lists'
 import { PolicyTerms } from '@/features/warranty/PolicyTerms'
-import { POLICY_CATEGORIES, categoryLabel, startRuleLabel } from '@/features/warranty/warrantyDisplay'
-import { formatDurationMonths } from '@/features/after-sales/afterSalesDisplay'
+import { POLICY_CATEGORIES, categoryLabel, contractMonths, startRuleLabel } from '@/features/warranty/warrantyDisplay'
 import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 
 // Bảng bảo hành chụp vào hợp đồng lúc kỹ thuật viên hoàn tất để ký (Business V4), không phải chính sách đang áp dụng hôm nay. Mỗi hạng
@@ -25,7 +24,7 @@ function Item({ item }: { item: ContractWarrantyItemView }) {
       ) : (
         <span className="text-right text-body text-fg">
           <span className="tnum">
-            {item.durationMonths ? formatDurationMonths(item.durationMonths) : 'Không ghi thời hạn'}
+            {item.durationMonths ? contractMonths(item.durationMonths) : 'Không ghi thời hạn'}
           </span>
           {item.startRule && <span className="block text-meta text-fg-2">{startRuleLabel(item.startRule)}</span>}
         </span>
@@ -40,6 +39,7 @@ function Item({ item }: { item: ContractWarrantyItemView }) {
       </summary>
       <div className="mt-3 rounded-container bg-surface-2 p-4">
         <PolicyTerms
+          variant="contract"
           terms={{
             ...item,
             covered: item.coveredFaults,

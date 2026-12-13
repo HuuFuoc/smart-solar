@@ -48,7 +48,7 @@ export function ProjectBalanceNotice({ contractId }: { contractId: string }) {
       <span className="tnum">{dueText(balance.dueAt)} (giờ Việt Nam).</span>{' '}
       {balance.overdue
         ? 'Bạn vẫn trả được; khoản trả muộn được ghi lại. Liên hệ Smart Solar nếu cần hỗ trợ.'
-        : 'Trả bằng mã QR trong ứng dụng hoặc tiền mặt có phiếu thu của Smart Solar.'}
+        : 'Trả bằng mã QR trong ứng dụng, hoặc tiền mặt cho kỹ thuật viên phụ trách xác nhận trên ứng dụng Smart Solar.'}
     </CalloutCard>
   )
 }

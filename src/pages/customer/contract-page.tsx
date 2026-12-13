@@ -343,8 +343,7 @@ export function CustomerContractPage() {
                       c.status === 'DRAFT' && (
                         <Notice title="Đọc kỹ toàn bộ điều khoản trước khi trả 30%">
                           Hợp đồng gồm điều khoản thanh toán hai khoản, nghiệm thu và quyền sở hữu thiết bị. Khoản 70%
-                          đến hạn trong tối đa 72 giờ sau khi bạn nghiệm thu công trình (giờ cụ thể ghi trong điều
-                          khoản).
+                          thanh toán sau khi bạn nghiệm thu công trình.
                         </Notice>
                       )
                     }

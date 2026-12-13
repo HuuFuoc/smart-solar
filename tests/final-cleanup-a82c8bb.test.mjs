@@ -60,7 +60,7 @@ describe('gia hạn bảo hành: một tấm mỗi đơn (ServicePackageHandlers
 
   test('màn mua dùng radio, không có "tất cả tấm" và khoá nút tới khi chọn đúng một tấm', () => {
     const src = read('src/features/after-sales/PanelPurchaseDialog.tsx')
-    assert.match(src, /const mode: Mode = !single && fallback > 0 \? pickedMode : 'PICK'/)
+    assert.match(src, /const mode: Mode = full \? 'DEFAULT' : !single && fallback > 0 \? pickedMode : 'PICK'/)
     assert.match(src, /<Radio/)
     assert.match(src, /\(single && !singleAsset\)/)
   })
@@ -194,26 +194,37 @@ describe('đợt sửa tiếp theo trên a82c8bb', () => {
     assert.equal(k.overdueNotified, null)
   })
 
-  test('gia hạn bảo hành: không mở gia hạn vì backend luôn từ chối warrantyExtensionPackageId + renewsSubscriptionId', () => {
-    assert.equal(canRenewKind('WARRANTY_EXTENSION'), false)
+  test('gia hạn bảo hành (backend 97b8329, sau deb4f30): mở theo renewableSubscriptionIds, giữ renewsSubscriptionId, không gửi tấm', () => {
+    assert.equal(canRenewKind('WARRANTY_EXTENSION'), true)
+    assert.equal(canRenewKind('MAINTENANCE'), false)
     const term = {
       kind: 'WARRANTY_EXTENSION',
       coverageScope: 'PANEL',
       status: 'ACTIVE',
       endsAt: '2099-01-01T00:00:00+07:00',
     }
-    assert.equal(mayRenew(term), false)
+    assert.equal(mayRenew(term), true)
+    assert.equal(mayRenew({ ...term, endsAt: '2001-01-01T00:00:00+07:00' }), false, 'đã hết thì không gia hạn')
     const view = { kinds: [{ kind: 'WARRANTY_EXTENSION', renewableSubscriptionIds: ['s1'] }] }
-    assert.equal(isRenewable(view, 'WARRANTY_EXTENSION', 's1'), false)
-    assert.throws(() =>
-      renewalBody({
-        contractId: 'k',
-        kind: 'WARRANTY_EXTENSION',
-        packageId: 'p',
-        renewsSubscriptionId: 's1',
-        paymentMethod: 'ONLINE',
-      }),
-    )
+    assert.equal(isRenewable(view, 'WARRANTY_EXTENSION', 's1'), true)
+    assert.equal(isRenewable(view, 'WARRANTY_EXTENSION', 's2'), false)
+    const body = renewalBody({
+      contractId: 'k',
+      kind: 'WARRANTY_EXTENSION',
+      packageId: 'we',
+      renewsSubscriptionId: 's1',
+      paymentMethod: 'ONLINE',
+    })
+    assert.deepEqual(body, {
+      contractId: 'k',
+      warrantyExtensionPackageId: 'we',
+      includeContract: false,
+      paymentMethod: 'ONLINE',
+      renewsSubscriptionId: 's1',
+    })
+    assert.equal('targetAssets' in body, false)
+    assert.equal('quantity' in body, false)
+    assert.equal('disasterPackageId' in body, false)
   })
 
   test('gia hạn gói thiên tai vẫn chạy như cũ', () => {
@@ -252,7 +263,6 @@ describe('đợt sửa tiếp theo trên a82c8bb', () => {
     })
     assert.deepEqual(body, {
       contractId: 'k',
-      disasterPackageId: null,
       warrantyExtensionPackageId: 'we',
       includeContract: false,
       paymentMethod: 'CASH',
@@ -274,5 +284,13 @@ describe('đợt sửa tiếp theo trên a82c8bb', () => {
         '/customers/me/installation-projects/${encode(projectId)}/acceptance',
       ),
     )
+  })
+})
+
+describe('đặt giờ khảo sát', () => {
+  test('hôm nay hết giờ đặt được thì không báo "kín lịch" (backend dùng chung mã SCHEDULE_CONFLICT)', () => {
+    const src = read('src/features/scheduling/SlotPicker.tsx')
+    assert.ok(src.includes("date === today && slots.data?.coverageStatus === 'SCHEDULE_CONFLICT'"))
+    assert.ok(src.includes('Hôm nay không còn giờ đặt được'))
   })
 })

@@ -20,11 +20,12 @@ export const POLICY_CATEGORIES = [
   { value: 'REPAIR_WORKMANSHIP', label: 'Bảo hành sửa chữa' },
 ] as const
 
+// Cùng câu với hợp đồng và PDF (backend 97b8329, ContractPresentation.StartRule)
 export const START_RULES: Record<string, string> = {
-  INSTALLATION_ACCEPTANCE: 'Từ ngày khách nghiệm thu lắp đặt',
-  MANUFACTURER_ACTIVATION: 'Từ ngày kích hoạt với hãng',
-  HANDOVER: 'Từ ngày bàn giao công trình',
-  REPAIR_COMPLETION: 'Từ ngày hoàn thành sửa chữa',
+  INSTALLATION_ACCEPTANCE: 'Kể từ ngày nghiệm thu công trình',
+  MANUFACTURER_ACTIVATION: 'Kể từ ngày kích hoạt bảo hành của nhà sản xuất',
+  HANDOVER: 'Kể từ ngày bàn giao công trình',
+  REPAIR_COMPLETION: 'Kể từ ngày hoàn thành sửa chữa',
 }
 
 export const REMEDIES = [
@@ -47,6 +48,108 @@ export const remedyLabel = (remedy: string) => labelIn(REMEDIES, remedy)
 export const startRuleLabel = (rule: string | null) => (rule ? (START_RULES[rule] ?? UNKNOWN) : '—')
 export const remediesText = (remedies: readonly string[] | null | undefined) =>
   remedies && remedies.length > 0 ? remedies.map(remedyLabel).join(', ') : 'Không có'
+
+// ---- bảo hành và đổi mới miễn phí trên hợp đồng (backend 97b8329, MigraDocContractPdfRenderer mục 5): mọi giá trị lấy từ bản chụp
+// trong hợp đồng, chỉ ghi tên (không mã lỗi, mã / phiên bản chính sách, nguồn điều khoản). Không bao giờ suy đổi mới từ thời hạn bảo
+// hành hay danh mục, không tự đặt thời hạn đổi mới
+
+const CONTRACT_REMEDIES: Record<string, string> = {
+  REPAIR: 'Sửa chữa',
+  REPLACEMENT: 'Thay thế',
+  PARTS: 'Linh kiện, vật tư',
+  LABOR: 'Nhân công',
+  TRANSPORT: 'Vận chuyển',
+}
+
+type ContractTermsInput = {
+  category?: string | null
+  provider: string | null
+  durationMonths: number | null
+  startRule: string | null
+  conditions: string | null
+  exclusions: string | null
+  requiredEvidence: string | null
+  remedyScope: readonly string[]
+  covered: readonly { name: string }[]
+  excluded: readonly { name: string }[]
+  replacementTermsModel?: string | null
+  replacementDurationMonths?: number | null
+  replacementConditions?: string | null
+  replacementExclusions?: string | null
+  replaceable?: readonly { name: string }[]
+}
+
+type Row = { k: string; v: string }
+
+/** "120 tháng", "24 tháng", "02 tháng": ít nhất hai chữ số như PDF */
+export const contractMonths = (months: number) => `${String(months).padStart(2, '0')} tháng`
+
+/** "02 tháng kể từ ngày nghiệm thu công trình"; mốc lạ thì nói theo mốc bảo hành của thiết bị */
+export function periodFrom(months: number, startRule: string | null | undefined) {
+  const start = startRule ? START_RULES[startRule] : undefined
+  const from = start ? start.charAt(0).toLowerCase() + start.slice(1) : 'kể từ thời điểm bắt đầu bảo hành của thiết bị'
+  return `${contractMonths(months)} ${from}`
+}
+
+const names = (faults: readonly { name: string }[] | undefined) => (faults ?? []).map((f) => f.name).join('; ')
+
+/** Năm dòng "Chính sách bảo hành", đúng thứ tự PDF; dòng không có dữ liệu thì bỏ như PDF */
+export function contractWarrantyRows(t: ContractTermsInput): Row[] {
+  const scope = [
+    names(t.covered),
+    t.remedyScope.length > 0
+      ? `Phương thức khắc phục: ${t.remedyScope.map((r) => CONTRACT_REMEDIES[r] ?? UNKNOWN).join(', ')}`
+      : '',
+  ].filter(Boolean)
+  const conditions = [
+    t.conditions?.trim(),
+    t.requiredEvidence?.trim() ? `Hồ sơ cần có: ${t.requiredEvidence.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const excluded = [names(t.excluded), t.exclusions?.trim()].filter(Boolean).join('\n')
+  return [
+    { k: 'Thời hạn bảo hành', v: t.durationMonths ? contractMonths(t.durationMonths) : '-' },
+    { k: 'Thời điểm bắt đầu', v: t.startRule ? (START_RULES[t.startRule] ?? UNKNOWN) : '-' },
+    { k: 'Hạng mục bảo hành', v: scope.length > 0 ? scope.join('\n') : '-' },
+    ...(conditions ? [{ k: 'Điều kiện bảo hành', v: conditions }] : []),
+    ...(excluded ? [{ k: 'Trường hợp loại trừ', v: excluded }] : []),
+  ]
+}
+
+const isManufacturer = (t: ContractTermsInput) =>
+  t.category ? t.category === 'MANUFACTURER' : t.provider === 'MANUFACTURER'
+
+/**
+ * Dòng "Chính sách đổi mới miễn phí": chỉ dòng bảo hành của hãng (null với bảo hành thi công, sửa chữa). INDEPENDENT có thời hạn: thời
+ * hạn kể từ mốc bắt đầu, lỗi được đổi, điều kiện, loại trừ. INDEPENDENT không thời hạn: "Không áp dụng". LEGACY_REMEDY_SCOPE (và hợp
+ * đồng trước 12/12/2026 không có mô hình): không thời hạn, thay thế chỉ theo phương thức khắc phục "Thay thế" của bảo hành
+ */
+export function contractReplacementRows(t: ContractTermsInput): Row[] | null {
+  if (!isManufacturer(t)) return null
+  if (t.replacementTermsModel === 'INDEPENDENT') {
+    if (t.replacementDurationMonths == null) return [{ k: 'Đổi mới miễn phí', v: 'Không áp dụng' }]
+    return [
+      { k: 'Thời hạn đổi mới', v: periodFrom(t.replacementDurationMonths, t.startRule) },
+      { k: 'Hạng mục đổi mới', v: names(t.replaceable) || '-' },
+      {
+        k: 'Điều kiện đổi mới',
+        v:
+          t.replacementConditions?.trim() ||
+          'Lỗi do nhà sản xuất được xác nhận, có đủ bằng chứng và được SmartSolar phê duyệt.',
+      },
+      { k: 'Trường hợp loại trừ', v: t.replacementExclusions?.trim() || '-' },
+    ]
+  }
+  return [
+    {
+      k: 'Đổi mới miễn phí',
+      v: t.remedyScope.includes('REPLACEMENT')
+        ? 'Không có thời hạn đổi mới riêng. Việc thay thế thiết bị được thực hiện theo phương thức khắc phục "Thay thế" của chính sách bảo hành nêu trên.'
+        : 'Không áp dụng: chính sách bảo hành của thiết bị không có phương thức thay thế.',
+    },
+  ]
+}
 
 export function policyStatusMeta(status: string): Meta {
   if (status === 'DRAFT') return { label: 'Bản nháp', tone: 'warn' }

@@ -300,6 +300,37 @@ export const supplementPresentationRows = (supplement: unknown): SupplementRow[]
       }))
     : []
 
+// Phần các bên trên nội dung hợp đồng như PDF (backend 97b8329, ContractCustomerIdentity): ngoài họ tên lấy từ tài khoản, chỉ in số
+// định danh cá nhân / CCCD lấy từ thông tin bổ sung (khoá chuẩn trước, rồi các khoá cũ). Mục bổ sung khác (người đại diện…) không in
+export const IDENTITY_NUMBER_LABEL = 'Số định danh cá nhân/CCCD'
+const IDENTITY_NUMBER_KEYS = ['identityNumber', 'identityDocumentNumber', 'idNumber', 'citizenId', 'citizenIdNumber']
+
+export function contractIdentityNumber(supplement: unknown): string | null {
+  if (!supplement || typeof supplement !== 'object' || Array.isArray(supplement)) return null
+  const entries = Object.entries(supplement)
+  for (const key of IDENTITY_NUMBER_KEYS) {
+    const hit = entries.find(([k, v]) => k.toLowerCase() === key.toLowerCase() && typeof v === 'string' && v.trim())
+    if (hit) return (hit[1] as string).trim()
+  }
+  return null
+}
+
+// Chức danh người ký của Smart Solar hiện cho người đọc (ContractPresentation.SignatoryTitle): chức danh tiếng Anh đã biết thì ghi
+// tiếng Việt, chức danh khác ghi như đã nhập. Chỉ để hiển thị: chức danh lưu ở backend và vai trò không đổi
+const SIGNATORY_TITLES: Record<string, string> = {
+  'technical manager': 'Quản lý kỹ thuật',
+  manager: 'Quản lý',
+  director: 'Giám đốc',
+  'general director': 'Tổng giám đốc',
+  administrator: 'Quản trị viên',
+}
+
+export function signatoryTitleLabel(title: string | null | undefined): string | null {
+  const key = title?.trim().split(/\s+/).join(' ')
+  if (!key) return null
+  return SIGNATORY_TITLES[key.toLowerCase()] ?? title!.trim()
+}
+
 // Hạn trả của một đợt khi nội dung không có `dueText` (nội dung chốt trước backend eaea35b, hoặc bản chưa khoá để ký)
 export const PAYMENT_DUE_FALLBACK_SIGNED = 'Theo các điều khoản thanh toán trong phần điều khoản hợp đồng đã ký'
 export const PAYMENT_DUE_FALLBACK_DRAFT = 'Theo các điều khoản thanh toán trong phần điều khoản hợp đồng'

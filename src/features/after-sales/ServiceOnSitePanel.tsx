@@ -245,7 +245,7 @@ function QuotationBlock({
             onClick={() =>
               void run(
                 () => start.mutateAsync({ quotationId, method: 'CASH' }),
-                'Đã ghi khách trả tiền mặt. Nhận tiền rồi chụp phiếu thu gửi quản lý.',
+                'Đã ghi khách trả tiền mặt. Nhận tiền rồi xác nhận trên ứng dụng Smart Solar.',
               )
             }
           >

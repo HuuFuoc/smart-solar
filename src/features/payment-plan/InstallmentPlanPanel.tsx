@@ -193,7 +193,7 @@ export function InstallmentPlanPanel({
     <Panel id="installments" className="scroll-mt-6">
       <PanelHeader
         title="Thanh toán theo khoản (30% và 70%)"
-        description="Trả 30% sau khi khách và quản lý đã ký hợp đồng; khoản 70% mở khi khách nghiệm thu, hạn tối đa 72 giờ."
+        description="Trả 30% sau khi khách và quản lý đã ký hợp đồng; khoản 70% thanh toán sau khi khách nghiệm thu công trình."
       />
       <PanelBody className="space-y-4">
         {plan.termsPendingLegalReview && (

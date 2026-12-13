@@ -7,6 +7,7 @@ import {
   blockerText,
   finalDocumentMeta,
   openBlockers,
+  signatoryTitleLabel,
   signingStateMeta,
 } from '@/features/contract-review/reviewDisplay'
 import { Facts } from '@/features/pre-surveys/Facts'
@@ -68,7 +69,7 @@ export function SignaturesPanel({ p, viewer }: { p: SigningPackageView; viewer: 
                 <div className="min-w-0">
                   <p className="text-fg">
                     {party}
-                    {s.signatoryTitle && `, ${s.signatoryTitle}`}{' '}
+                    {s.signatoryTitle && `, ${signatoryTitleLabel(s.signatoryTitle)}`}{' '}
                     <Badge tone={valid ? 'ok' : 'neutral'}>{valid ? 'Có hiệu lực' : 'Đã rút'}</Badge>
                   </p>
                   <p className="tnum text-meta text-fg-2">

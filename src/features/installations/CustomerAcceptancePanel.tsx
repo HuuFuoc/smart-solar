@@ -23,7 +23,7 @@ import type { AcceptanceView, InstallationCustomerView } from '@/types/res/custo
 
 // Khách nghiệm thu báo cáo hoàn thành đang chờ (backend 7d27054): nghiệm thu, yêu cầu làm lại, hoặc không nghiệm thu (hai cách sau
 // bắt buộc lý do, kèm tối đa 10 ảnh / PDF ACCEPTANCE_EVIDENCE). Nghiệm thu hợp đồng 30/70 mở khoản 70% với hạn do backend ghi
-// (72 giờ sau lúc nghiệm thu); không báo thành công trước khi backend trả lời
+// (backend ghi); không báo thành công trước khi backend trả lời
 
 const PURPOSE = 'ACCEPTANCE_EVIDENCE'
 
@@ -136,8 +136,8 @@ function DecisionDialog({
             </p>
             {balance && balance.status !== 'PAID' && (
               <p className="text-fg">
-                Khoản 70% (<span className="tnum">{formatVnd(balance.amount)}</span>) đến hạn trong tối đa 72 giờ kể từ
-                lúc bạn nghiệm thu, theo điều khoản hợp đồng; hạn chính xác hiện ngay trên trang này sau khi gửi.
+                Khoản 70% (<span className="tnum">{formatVnd(balance.amount)}</span>) thanh toán sau khi bạn nghiệm thu
+                công trình; hạn trả hiện ngay trên trang này sau khi gửi.
               </p>
             )}
           </>

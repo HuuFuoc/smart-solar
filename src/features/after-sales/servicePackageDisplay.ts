@@ -110,6 +110,26 @@ export function purchaseBlockText(block: PurchaseBlock, kind: string) {
 }
 
 /**
+ * Lý do thật backend ghi (tiếng Anh) khi loại gói đang bị chặn (`blocker`, PanelCoverage.EligibilityAsync backend 97b8329). Câu lạ
+ * (bản backend sau) thì dùng câu chung của `purchaseBlockText`
+ */
+export function blockerText(blocker: string | null | undefined, kind: string): string {
+  const label = bundledKindLabel(kind).toLowerCase()
+  const b = blocker ?? ''
+  if (/installation-wide .* term .* is in force/i.test(b))
+    return `Công trình đang có ${label} áp dụng cho toàn bộ hệ thống, nên chưa mua thêm được lúc này.`
+  if (/not provisioned yet/i.test(b))
+    return `${bundledKindLabel(kind)} đi kèm hợp đồng đang chờ đối soát, nên chưa mua thêm được lúc này.`
+  const reconcile = /(\d+) eligible panel unit\(s\) are registered but the contract states (\d+)/i.exec(b)
+  if (reconcile)
+    return `Công trình có ${reconcile[1]} tấm pin đủ điều kiện nhưng hợp đồng ghi ${reconcile[2]} tấm. Smart Solar cần đối chiếu lại thiết bị đã lắp trước khi bán gói.`
+  const partly = /(\d+) of the (\d+) eligible panel unit\(s\) are already covered/i.exec(b)
+  if (partly)
+    return `${partly[1]}/${partly[2]} tấm pin đủ điều kiện đang có ${label} khác. Gói phủ toàn bộ hợp đồng: gia hạn kỳ đang có cho cả hợp đồng, hoặc mua khi kỳ đó hết.`
+  return purchaseBlockText('kind-blocked', kind)
+}
+
+/**
  * Lý do backend ghi (tiếng Anh) khi yêu cầu hỗ trợ thiên tai NOT_ELIGIBLE vì gói theo tấm pin (ServiceCustomerHandlers.NewClaimAsync).
  * Không nhận ra thì null để nơi gọi dùng câu sẵn có
  */

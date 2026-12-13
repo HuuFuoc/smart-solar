@@ -20,7 +20,11 @@ import {
 import { SiteFields } from '@/features/pre-surveys/SiteFields'
 import { SlotPicker } from '@/features/scheduling/SlotPicker'
 import { directBookingErrors, directBookingBody, type DirectBookingForm } from '@/features/scheduling/directBooking'
-import { formatAppointment, initialBookingDate } from '@/features/scheduling/schedulingDisplay'
+import {
+  SLOT_NO_LONGER_AVAILABLE,
+  formatAppointment,
+  initialBookingDate,
+} from '@/features/scheduling/schedulingDisplay'
 import { useDirectBookingMutation } from '@/hooks/useBooking'
 import { useCreatePropertySiteMutation, useMySitesQuery } from '@/hooks/usePreSurveys'
 import { ROUTES, withId } from '@/routes/paths'
@@ -98,12 +102,14 @@ export function CustomerDirectBookingPage() {
       const surveyRequestId = typeof requestId === 'string' ? requestId : null
       if (isApiError(e) && (e.fieldErrors.contactPhone || e.code === 'CONTACT_PHONE_REQUIRED'))
         setErrors((prev) => ({ ...prev, contactPhone: e.fieldErrors.contactPhone ?? errorMessage(e) }))
-      // Yêu cầu đã mở nhưng giờ vừa hết chỗ: chọn giờ khác trên chính yêu cầu đó, không đặt lại ở đây
+      // Yêu cầu đã mở nhưng giờ vừa hết chỗ: chọn giờ khác trên chính yêu cầu đó, không đặt lại ở đây. Giờ đã quá gần (400
+      // INVALID_BOOKING_TIME): giờ trống tải lại khi mutation xong, khách chọn giờ khác
+      const text = isApiError(e) && e.code === 'INVALID_BOOKING_TIME' ? `${SLOT_NO_LONGER_AVAILABLE}.` : errorMessage(e)
       setFailure({
         message:
           surveyRequestId && isApiError(e) && e.code !== 'SURVEY_REQUEST_ALREADY_OPEN'
-            ? `${errorMessage(e)} Yêu cầu khảo sát đã được tạo; chọn giờ khác trên trang yêu cầu.`
-            : errorMessage(e),
+            ? `${text} Yêu cầu khảo sát đã được tạo; chọn giờ khác trên trang yêu cầu.`
+            : text,
         surveyRequestId,
       })
       setSlot(null)

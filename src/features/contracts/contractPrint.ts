@@ -72,6 +72,13 @@ export function balanceDueHours(terms: string | null | undefined) {
   return m ? Number(m[1]) : null
 }
 
+/**
+ * Điều khoản lập từ backend 97b8329 ghi đợt 2 "thanh toán sau khi khách hàng nghiệm thu công trình", không số giờ, không câu trả chậm.
+ * Bản in theo đúng câu đó và không in hạn vận hành (`dueAt`) như điều khoản hợp đồng
+ */
+export const balanceAfterAcceptance = (terms: string | null | undefined) =>
+  /thanh toán sau khi khách hàng nghiệm thu công trình/i.test(terms ?? '')
+
 function vnParts(iso: string) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -185,11 +192,14 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
   const plan = c.paymentPlan ?? null
   const installments = plan ? [...plan.installments].sort((a, b) => a.sequence - b.sequence) : []
   const hours = balanceDueHours(c.terms)
+  const afterAcceptance = hours === null && balanceAfterAcceptance(c.terms)
   const installmentText = (i: (typeof installments)[number]) => {
     const when =
       i.kind === 'DEPOSIT'
         ? 'thanh toán trước khi hai bên ký hợp đồng giấy'
-        : `thanh toán ${hours ? `trong vòng ${hours} giờ` : 'trong thời hạn ghi tại điều khoản thanh toán ở Điều 12'} kể từ khi Bên A nghiệm thu công trình trên hệ thống${i.dueAt ? ` (hạn ${longDate(i.dueAt)})` : ''}`
+        : afterAcceptance
+          ? 'thanh toán sau khi Bên A nghiệm thu công trình'
+          : `thanh toán ${hours ? `trong vòng ${hours} giờ` : 'trong thời hạn ghi tại điều khoản thanh toán ở Điều 12'} kể từ khi Bên A nghiệm thu công trình trên hệ thống${i.dueAt ? ` (hạn ${longDate(i.dueAt)})` : ''}`
     const parts = i.allocation
       ? `; gồm chi phí lắp đặt ${money(i.allocation.installation)} đồng${
           i.allocation.maintenancePackages > 0 ? `, gói bảo trì ${money(i.allocation.maintenancePackages)} đồng` : ''

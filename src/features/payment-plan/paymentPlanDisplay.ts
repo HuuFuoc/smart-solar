@@ -171,7 +171,7 @@ export function planNextStep(plan: ContractPaymentPlanView, viewer: PlanViewer):
       return {
         tone: 'ok',
         title: 'Đã ký, đã nhận 30%, sẵn sàng thi công',
-        body: 'Thi công theo lịch đã hẹn. Khoản 70% mở khi khách nghiệm thu, hạn tối đa 72 giờ.',
+        body: 'Thi công theo lịch đã hẹn. Khoản 70% thanh toán sau khi khách nghiệm thu công trình.',
       }
     case 'BALANCE_DUE':
       return viewer === 'customer'

@@ -5,7 +5,13 @@ import { Field, Textarea } from '@/components/common/ui/field'
 import { Panel, PanelBody, PanelFooter, PanelHeader } from '@/components/common/ui/panel'
 import { Icon } from '@/components/common/stitch-ui/Icon'
 import { SlotPicker } from '@/features/scheduling/SlotPicker'
-import { formatAppointment, initialBookingDate, vnDate } from '@/features/scheduling/schedulingDisplay'
+import {
+  SLOT_NO_LONGER_AVAILABLE,
+  formatAppointment,
+  initialBookingDate,
+  isSlotNoLongerAvailable,
+  vnDate,
+} from '@/features/scheduling/schedulingDisplay'
 import { useBookAppointmentMutation, useRescheduleAppointmentMutation } from '@/hooks/useBooking'
 import { errorMessage, isApiError } from '@/services/api/errors'
 import type { CustomerAppointmentView } from '@/types/res/customerSurveyRequestsRes'
@@ -15,7 +21,8 @@ const NOTE_MAX = 500
 
 // Đặt / đổi giờ khảo sát của khách
 // 201 là đặt mới, 200 + created=false là lần trước đã thành công
-// 409 SURVEY_SLOT_UNAVAILABLE: giờ đó vừa bị lấy, bỏ chọn để khách chọn giờ khác
+// 409 SURVEY_SLOT_UNAVAILABLE (giờ vừa bị lấy) hoặc 400 INVALID_BOOKING_TIME (giờ đã quá gần): bỏ chọn, danh sách giờ tải lại
+// (mutation làm mới giờ trống khi xong) để khách chọn giờ khác
 export function BookingPanel({
   surveyRequestId,
   propertySiteId,
@@ -59,7 +66,8 @@ export function BookingPanel({
       else toast.success(`Lịch khảo sát ${when} đã được đặt trước đó.`)
       onDone?.()
     } catch (e) {
-      if (isApiError(e) && e.code === 'SURVEY_SLOT_UNAVAILABLE') setSlot(null)
+      const slotGone = isApiError(e) && e.code === 'INVALID_BOOKING_TIME'
+      if (isSlotNoLongerAvailable(e)) setSlot(null)
       const details = isApiError(e)
         ? (e.details as { dispatchAvailable?: unknown; coverageStatus?: unknown } | null)
         : null
@@ -69,7 +77,7 @@ export function BookingPanel({
       }
       if (isApiError(e) && e.status === 429 && e.retryAfter)
         setError(`Bạn thao tác quá nhanh. Thử lại sau ${e.retryAfter} giây.`)
-      else setError(errorMessage(e))
+      else setError(slotGone ? SLOT_NO_LONGER_AVAILABLE : errorMessage(e))
     }
   }
 

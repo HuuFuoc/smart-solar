@@ -13,7 +13,9 @@ import { useDisclosureGate } from '@/features/after-sales/useDisclosureGate'
 import {
   defaultPurchaseBody,
   defaultUnits,
+  eligiblePanels,
   hasSelectionErrors,
+  isFullContractKind,
   isSinglePanelKind,
   kindCapacity,
   panelAvailable,
@@ -29,6 +31,7 @@ import {
   type PanelSelection,
 } from '@/features/after-sales/panelCoverageRules'
 import {
+  blockerText,
   bundledKindLabel,
   formatUnitPrice,
   panelLabel,
@@ -49,7 +52,8 @@ import { formatMoney } from '@/utils/format'
 // chọn. Lô không serial mua nguyên lô. Số tiền thật là của lần thanh toán backend tạo. Backend eaea35b: tấm đang mang đi sửa vẫn mua được
 // nhưng khách phải đọc bản công bố và tự tick đồng ý; đổi lựa chọn hay tình trạng tấm đổi thì phải đồng ý lại. Backend a82c8bb: gói
 // gia hạn bảo hành mua cho đúng một tấm mỗi đơn (chọn một tấm, không có "tất cả tấm"); thời hạn do backend tính từ lúc bảo hành của
-// hãng hết, không trước lúc trả tiền
+// hãng hết, không trước lúc trả tiền. Backend 97b8329: gói bảo vệ thiên tai luôn phủ mọi tấm đủ điều kiện của hợp đồng, không chọn tấm,
+// không mua một phần: chỉ hiện danh sách tấm (chỉ đọc), số tấm, đơn giá, tổng; lý do chưa mua được là `blocker` của backend
 
 type Method = (typeof PURCHASE_METHODS)[number]['value']
 type Mode = 'DEFAULT' | 'PICK'
@@ -151,9 +155,12 @@ export function PanelPurchaseDialog({
   const kind = pkg?.kind ?? ''
   const block = view ? purchaseBlock(view, kind) : null
   const fallback = view ? defaultUnits(view, kind) : 0
-  // Gói một tấm (gia hạn bảo hành) luôn chọn tấm; không có số mặc định (backend yêu cầu chọn tấm) thì cũng chỉ còn cách chọn tấm
+  const capacity = view ? kindCapacity(view, kind) : null
+  // Gói một tấm (gia hạn bảo hành) luôn chọn tấm; không có số mặc định (backend yêu cầu chọn tấm) thì cũng chỉ còn cách chọn tấm.
+  // Gói thiên tai luôn là mọi tấm đủ điều kiện (không gửi tấm, không gửi số lượng)
   const single = isSinglePanelKind(kind)
-  const mode: Mode = !single && fallback > 0 ? pickedMode : 'PICK'
+  const full = isFullContractKind(kind)
+  const mode: Mode = full ? 'DEFAULT' : !single && fallback > 0 ? pickedMode : 'PICK'
   const errors = !view
     ? { rows: {}, total: null }
     : single
@@ -161,7 +168,8 @@ export function PanelPurchaseDialog({
       : selectionErrors(view, kind, selection)
   const singleAsset = single ? singlePanelOf(selection) : null
   const singlePanel = singleAsset ? view?.panels.find((p) => p.assetId === singleAsset) : undefined
-  const units = mode === 'DEFAULT' ? fallback : selectionUnits(selection)
+  const units = full ? (capacity?.availableUnits ?? 0) : mode === 'DEFAULT' ? fallback : selectionUnits(selection)
+  const covered = full && view ? eligiblePanels(view.panels, kind) : []
   const offSiteIds = view && !block ? offSiteSelection(view.panels, kind, mode, selection) : []
   const gate = useDisclosureGate(contractId, offSiteIds, pkg !== null)
   const busy = purchase.isPending || gate.acknowledging
@@ -217,8 +225,6 @@ export function PanelPurchaseDialog({
       }
     }
   }
-
-  const capacity = view ? kindCapacity(view, kind) : null
 
   return (
     <ModalDialog
@@ -287,30 +293,69 @@ export function PanelPurchaseDialog({
                 />
               ) : block ? (
                 <Notice tone="warn" title="Chưa mua được gói này cho công trình">
-                  {purchaseBlockText(block, kind)}
+                  {block === 'kind-blocked' ? blockerText(capacity?.blocker, kind) : purchaseBlockText(block, kind)}
                 </Notice>
               ) : (
                 <div className="space-y-3">
                   <KeyValueList
-                    items={[
-                      {
-                        k: 'Số tấm theo hợp đồng',
-                        v: <span className="tnum">{view.contractedPanelUnits ?? '—'}</span>,
-                      },
-                      { k: 'Tấm đủ điều kiện', v: <span className="tnum">{capacity?.activePanelUnits ?? 0}</span> },
-                      { k: 'Đã có gói loại này', v: <span className="tnum">{capacity?.heldUnits ?? 0}</span> },
-                      { k: 'Còn mua được', v: <span className="tnum">{capacity?.availableUnits ?? 0}</span> },
-                      { k: 'Đã chọn', v: <span className="tnum font-semibold">{units}</span> },
-                      ...(single
-                        ? [{ k: 'Tấm được gia hạn', v: singlePanel ? panelLabel(singlePanel) : 'Chưa chọn' }]
-                        : []),
-                      {
-                        k: 'Chi phí dự kiến',
-                        v: <span className="tnum font-semibold">{formatMoney(pkg.price * units, 'VND')}</span>,
-                      },
-                    ]}
+                    items={
+                      full
+                        ? [
+                            {
+                              k: 'Số tấm theo hợp đồng',
+                              v: <span className="tnum">{view.contractedPanelUnits ?? '—'}</span>,
+                            },
+                            {
+                              k: 'Tấm đủ điều kiện được bảo vệ',
+                              v: <span className="tnum font-semibold">{units}</span>,
+                            },
+                            { k: 'Đơn giá', v: formatUnitPrice(pkg.price, 'PER_PANEL') },
+                            {
+                              k: 'Tổng tiền dự kiến',
+                              v: <span className="tnum font-semibold">{formatMoney(pkg.price * units, 'VND')}</span>,
+                            },
+                          ]
+                        : [
+                            {
+                              k: 'Số tấm theo hợp đồng',
+                              v: <span className="tnum">{view.contractedPanelUnits ?? '—'}</span>,
+                            },
+                            {
+                              k: 'Tấm đủ điều kiện',
+                              v: <span className="tnum">{capacity?.activePanelUnits ?? 0}</span>,
+                            },
+                            { k: 'Đã có gói loại này', v: <span className="tnum">{capacity?.heldUnits ?? 0}</span> },
+                            { k: 'Còn mua được', v: <span className="tnum">{capacity?.availableUnits ?? 0}</span> },
+                            { k: 'Đã chọn', v: <span className="tnum font-semibold">{units}</span> },
+                            ...(single
+                              ? [{ k: 'Tấm được gia hạn', v: singlePanel ? panelLabel(singlePanel) : 'Chưa chọn' }]
+                              : []),
+                            {
+                              k: 'Chi phí dự kiến',
+                              v: <span className="tnum font-semibold">{formatMoney(pkg.price * units, 'VND')}</span>,
+                            },
+                          ]
+                    }
                   />
-                  {single ? (
+                  {full ? (
+                    <div>
+                      <p className="text-body text-fg-2">
+                        Gói bảo vệ toàn bộ tấm pin đủ điều kiện của hợp đồng, không chọn riêng từng tấm.
+                      </p>
+                      <ul className="mt-2 divide-y divide-line border-y border-line">
+                        {covered.map((panel) => (
+                          <li key={panel.assetId} className="py-2 text-body">
+                            <span className="text-fg">{panelLabel(panel)}</span>
+                            {panel.offSite && (
+                              <p className="text-meta text-fg-2">
+                                Đang mang đi sửa: {offSiteSummary(panel.offSite).toLocaleLowerCase('vi')}.
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : single ? (
                     <Notice tone="info">
                       Mỗi đơn gia hạn bảo hành cho đúng một tấm pin. Muốn gia hạn nhiều tấm thì tạo từng đơn cho mỗi
                       tấm. Thời hạn bắt đầu khi bảo hành của hãng cho tấm đó hết và không trước lúc bạn trả tiền.

@@ -185,6 +185,9 @@ export function SlotPicker({
   const morning = list.filter((s) => formatTime(s.startsAt) < '12:00')
   const afternoon = list.filter((s) => formatTime(s.startsAt) >= '12:00')
   const note = noteText(slots.data?.note)
+  // Backend trả SCHEDULE_CONFLICT cả khi kỹ thuật viên bận lẫn khi mọi giờ bắt đầu của ngày đã qua (phải sau bây giờ + thời gian đặt
+  // trước tối thiểu, CustomerBookingHandlers / WorkingCalendar.Bookable). Hôm nay thì gần như luôn là lý do sau: không gọi là kín lịch
+  const todayPassed = date === today && slots.data?.coverageStatus === 'SCHEDULE_CONFLICT'
 
   // Dùng container query vì khối nằm trong cột 2/3
   return (
@@ -222,6 +225,11 @@ export function SlotPicker({
                   ? undefined
                   : () => slots.refetch()
               }
+            />
+          ) : todayPassed ? (
+            <EmptyState
+              title="Hôm nay không còn giờ đặt được"
+              description="Giờ hẹn phải cách bây giờ một khoảng tối thiểu nên các giờ còn lại của hôm nay đã qua. Chọn từ ngày mai."
             />
           ) : slots.data && coverageText(slots.data.coverageStatus) ? (
             // Khu vực của công trình chưa có kỹ thuật viên nhận lịch: báo lý do, khách nhờ Smart Solar xếp người

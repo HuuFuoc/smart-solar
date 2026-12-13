@@ -319,6 +319,15 @@ export function schedulingErrorMessage(error: unknown) {
   return errorMessage(error)
 }
 
+/**
+ * Khách chọn giờ trong danh sách backend trả mà backend từ chối 400 INVALID_BOOKING_TIME (giờ đã quá gần bây giờ, backend 97b8329
+ * tính theo cả hạn nhận việc): danh sách giờ được tải lại, khách chọn giờ khác. Web không tự tính khoảng đặt trước
+ */
+export const SLOT_NO_LONGER_AVAILABLE = 'Khung giờ này không còn khả dụng, vui lòng chọn giờ khác'
+
+export const isSlotNoLongerAvailable = (error: unknown) =>
+  isApiError(error) && (error.code === 'INVALID_BOOKING_TIME' || error.code === 'SURVEY_SLOT_UNAVAILABLE')
+
 export function weekDayLabel(day: string) {
   return WEEK_DAYS.find((d) => d.value === day)?.label ?? day
 }

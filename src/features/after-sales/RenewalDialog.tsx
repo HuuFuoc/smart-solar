@@ -8,20 +8,29 @@ import { Segmented } from '@/components/common/ui/segmented'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { formatDurationMonths } from '@/features/after-sales/afterSalesDisplay'
 import { DisclosureBlock } from '@/features/after-sales/OffSiteDisclosure'
-import { isRenewable, perPanelPackagesOfKind, renewalBody } from '@/features/after-sales/panelCoverageRules'
+import {
+  isFullContractKind,
+  isRenewable,
+  kindCapacity,
+  perPanelPackagesOfKind,
+  renewalBody,
+} from '@/features/after-sales/panelCoverageRules'
 import {
   bundledKindLabel,
   coveredPanelLabel,
   formatUnitPrice,
+  panelLabel,
   panelPurchaseErrorMessage,
 } from '@/features/after-sales/servicePackageDisplay'
 import { useDisclosureGate } from '@/features/after-sales/useDisclosureGate'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { usePanelCoverageQuery, usePurchaseMutation } from '@/hooks/useCustomerAfterSales'
 import type { PaymentAttemptView, SubscriptionView } from '@/types/res/customerAfterSalesRes'
+import { formatMoney } from '@/utils/format'
 
-// Gia hạn một kỳ gói theo tấm pin (backend 763cb0b, `renewsSubscriptionId`): kỳ mới bảo vệ đúng các tấm của kỳ cũ, bắt đầu khi kỳ cũ
-// hết (liền kỳ, không chờ lại). Gia hạn được hay không theo `renewableSubscriptionIds` của backend, không tự suy theo ngày. Trả 100%
+// Gia hạn một kỳ gói theo tấm pin (`renewsSubscriptionId`), kỳ mới bắt đầu đúng lúc kỳ cũ hết (liền kỳ, không chờ lại). Backend
+// 97b8329: gia hạn bảo vệ thiên tai phủ toàn bộ tấm đủ điều kiện hiện tại của hợp đồng (kể cả tấm thay mới kỳ cũ chưa có); gia hạn bảo
+// hành mở rộng cho đúng một tấm của kỳ cũ. Trả sau lúc kỳ cũ hết thì backend tính kỳ mới từ lúc trả (ngày thật xem ở Gói của bạn). Gia hạn được hay không theo `renewableSubscriptionIds` của backend, không tự suy theo ngày. Trả 100%
 // trước bằng một link riêng; số tiền là số của link backend trả về. Kỳ có tấm đang mang đi sửa (backend eaea35b) thì khách đọc công bố và
 // tự tick đồng ý trước khi gia hạn, như khi mua mới
 
@@ -50,12 +59,14 @@ export function RenewalDialog({
     packages.find((p) => p.name === s?.packageName) ??
     (packages.length === 1 ? packages[0] : undefined)
   const renewable = view && s ? isRenewable(view, s.kind, s.subscriptionId) : false
-  // Tấm đang mang đi sửa trong các tấm kỳ này: backend gia hạn các phân bổ còn hiệu lực của kỳ cũ và đòi công bố cho đúng các tấm đó
+  const full = s ? isFullContractKind(s.kind) : false
+  // Tấm kỳ mới bảo vệ: thiên tai là mọi tấm đủ điều kiện hiện tại của hợp đồng; gia hạn bảo hành là tấm của kỳ cũ
   const covered = new Set((s?.coveredPanels ?? []).map((a) => a.assetId))
+  const targets = view ? (full ? view.panels : view.panels.filter((p) => covered.has(p.assetId))) : []
   const offSiteIds =
     view && renewable
-      ? view.panels
-          .filter((p) => p.offSite && covered.has(p.assetId))
+      ? targets
+          .filter((p) => p.offSite)
           .map((p) => p.assetId)
           .sort()
       : []
@@ -103,10 +114,13 @@ export function RenewalDialog({
     }
   }
 
-  // Backend gia hạn các tấm còn hoạt động của kỳ cũ; tấm đã thay chỉ còn là lịch sử nên không liệt kê
+  // Gia hạn bảo hành: tấm còn hoạt động của kỳ cũ (một tấm). Thiên tai: số tấm đủ điều kiện backend đếm
   const panels = (s?.coveredPanels ?? []).filter((a) => a.assetStatus === 'ACTIVE')
-  const units = panels.reduce((sum, a) => sum + a.unitCount, 0)
-  const dropped = (s?.coveredPanels ?? []).length - panels.length
+  const units = full
+    ? view && s
+      ? (kindCapacity(view, s.kind)?.activePanelUnits ?? 0)
+      : 0
+    : panels.reduce((sum, a) => sum + a.unitCount, 0)
 
   return (
     <ModalDialog
@@ -120,17 +134,34 @@ export function RenewalDialog({
         <>
           <DialogTitle>Gia hạn {s.packageName}</DialogTitle>
           <p className="mt-2 text-body text-fg-2">
-            {bundledKindLabel(s.kind)} cho <span className="tnum">{units}</span> tấm pin còn hoạt động của kỳ hiện tại.
-            Kỳ mới bắt đầu khi kỳ này hết{s.endsAt ? ` (${formatMoment(s.endsAt)})` : ''}.
-            {dropped > 0 && ' Tấm đã thay không được gia hạn theo kỳ này; mua gói riêng cho tấm thay mới.'}
+            {full ? (
+              <>
+                {bundledKindLabel(s.kind)} cho toàn bộ <span className="tnum">{units}</span> tấm pin đủ điều kiện hiện
+                tại của hợp đồng, kể cả tấm thay mới.
+              </>
+            ) : (
+              'Gia hạn bảo hành mở rộng cho đúng tấm pin của kỳ hiện tại. Mỗi đơn gia hạn một tấm.'
+            )}{' '}
+            Kỳ mới {chosen ? `${formatDurationMonths(chosen.durationMonths)} ` : ''}bắt đầu khi kỳ này hết
+            {s.endsAt ? ` (${formatMoment(s.endsAt)})` : ''}, không có thời gian chờ mới. Trả tiền sau lúc kỳ này hết
+            thì không còn là gia hạn liền kỳ.
           </p>
-          {panels.length > 0 && (
-            <ul className="mt-3 space-y-1 text-meta text-fg">
-              {panels.map((a) => (
-                <li key={a.allocationId}>{coveredPanelLabel(a)}</li>
-              ))}
-            </ul>
-          )}
+          {full
+            ? view &&
+              view.panels.length > 0 && (
+                <ul className="mt-3 space-y-1 text-meta text-fg">
+                  {view.panels.map((p) => (
+                    <li key={p.assetId}>{panelLabel(p)}</li>
+                  ))}
+                </ul>
+              )
+            : panels.length > 0 && (
+                <ul className="mt-3 space-y-1 text-meta text-fg">
+                  {panels.map((a) => (
+                    <li key={a.allocationId}>{coveredPanelLabel(a)}</li>
+                  ))}
+                </ul>
+              )}
 
           <div className="mt-4 space-y-4">
             {coverage.isPending ? (
@@ -167,6 +198,13 @@ export function RenewalDialog({
                     ))}
                   </Select>
                 </Field>
+                {chosen && (
+                  <p className="text-body text-fg-2">
+                    {formatUnitPrice(chosen.price, 'PER_PANEL')} × <span className="tnum">{units}</span> tấm, dự kiến{' '}
+                    <span className="tnum font-semibold text-fg">{formatMoney(chosen.price * units, 'VND')}</span>. Số
+                    tiền phải trả là số trên đơn thanh toán Smart Solar tạo.
+                  </p>
+                )}
                 <Field label="Cách trả">
                   <Segmented
                     label="Cách trả"

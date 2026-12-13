@@ -47,7 +47,11 @@ function Outcome({ attempt }: { attempt: PaymentAttemptView }) {
       )
     case 'REVIEW_REQUIRED':
     case 'REFUND_REQUIRED':
-      return <Notice tone="warn">SmartSolar đã nhận khoản tiền, đang được đối soát.</Notice>
+      return (
+        <Notice tone="warn">
+          SmartSolar đã nhận khoản tiền, đang được đối soát. Gói chưa có hiệu lực cho tới khi đối soát xong.
+        </Notice>
+      )
     default:
       return null
   }
@@ -96,8 +100,8 @@ function CashPending({ checking, onCheck }: { checking: boolean; onCheck: () => 
   return (
     <div className="mt-4 space-y-4">
       <p className="text-body text-fg-2">
-        Trả tiền mặt cho nhân viên Smart Solar và giữ phiếu thu. Trạng thái tự cập nhật khi Smart Solar xác nhận đã thu
-        tiền.
+        Trả tiền mặt cho kỹ thuật viên Smart Solar phụ trách. Trạng thái tự cập nhật khi kỹ thuật viên xác nhận đã nhận
+        tiền trên ứng dụng.
       </p>
       <Button variant="secondary" icon="refresh" disabled={checking} onClick={onCheck}>
         {checking ? 'Đang kiểm tra…' : 'Kiểm tra lại'}
@@ -107,9 +111,8 @@ function CashPending({ checking, onCheck }: { checking: boolean; onCheck: () => 
 }
 
 /**
- * Đơn mua gói riêng trả tiền mặt (backend 1cc8805): kỹ thuật viên thu tiền và gửi phiếu thu, nhân viên kinh doanh xác nhận. Khách
- * thấy gói trong đơn, số tiền và trạng thái do backend trả; không thấy số phiếu, ảnh hay ghi chú xét duyệt. Phiếu thu bị trả lại thì
- * khách không phải trả tiền lần nữa
+ * Đơn mua gói riêng trả tiền mặt: kỹ thuật viên phụ trách nhận tiền và xác nhận trên ứng dụng (backend a82c8bb bỏ phiếu thu và bước
+ * duyệt). Khách thấy gói trong đơn, số tiền và trạng thái do backend trả
  */
 function PackageCashOrder({
   order,
@@ -203,7 +206,7 @@ export function PaymentDialog({
   const query = usePaymentQuery(attemptId)
   const attempt = query.data
   const cash = attempt?.method === 'CASH'
-  // Đơn chỉ gồm gói, trả tiền mặt: đọc thêm trạng thái phiếu thu. Máy chủ chưa có đường này thì giữ cách hiện cũ
+  // Đơn chỉ gồm gói, trả tiền mặt: đọc thêm trạng thái đơn. Máy chủ chưa có đường này thì giữ cách hiện cũ
   const packageCash = isPackageCashAttempt(attempt)
   const order = usePackagePaymentQuery(attemptId, { enabled: packageCash })
   const title = cash ? 'Trả tiền mặt' : 'Thanh toán qua PayOS'

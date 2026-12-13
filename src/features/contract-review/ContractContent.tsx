@@ -7,9 +7,10 @@ import { PreSurveyEstimateFacts } from '@/features/contract-review/PreSurveyEsti
 import { SurveyConclusion } from '@/features/contract-review/SurveyConclusion'
 import { WarrantySchedule } from '@/features/contract-review/WarrantySchedule'
 import {
+  IDENTITY_NUMBER_LABEL,
+  contractIdentityNumber,
   paymentDueText,
   paymentObligationLabel,
-  supplementPresentationRows,
 } from '@/features/contract-review/reviewDisplay'
 import { readContractSnapshot } from '@/features/payment-plan/contractSnapshot'
 import { Facts } from '@/features/pre-surveys/Facts'
@@ -69,7 +70,7 @@ export const contentOfSigning = (c: SigningContentView): ContractContentData => 
 export function ContractContent({ content: c }: { content: ContractContentData }) {
   const s = readContractSnapshot(c.pricing, c.customer)
   const money = (amount: number | null) => (amount === null ? '—' : formatMoney(amount, c.currency))
-  const supplement = supplementPresentationRows(c.supplement)
+  const identity = contractIdentityNumber(c.supplement)
   return (
     <div className="space-y-6">
       <Panel>
@@ -77,10 +78,10 @@ export function ContractContent({ content: c }: { content: ContractContentData }
         <Facts
           items={[
             { k: 'Khách hàng', v: s.customer.name ?? '—' },
+            ...(identity ? [{ k: IDENTITY_NUMBER_LABEL, v: <span className="tnum">{identity}</span> }] : []),
             { k: 'Điện thoại', v: s.customer.phone ?? '—' },
             { k: 'Công trình', v: s.customer.propertyName ?? '—' },
             { k: 'Địa chỉ', v: s.customer.address ?? '—' },
-            ...supplement.map((r) => ({ k: r.label, v: r.value })),
           ]}
         />
       </Panel>
