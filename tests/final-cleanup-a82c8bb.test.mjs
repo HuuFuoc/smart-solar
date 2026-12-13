@@ -5,8 +5,12 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import {
+  canRenewKind,
+  isRenewable,
   isSinglePanelKind,
+  mayRenew,
   panelPurchaseBody,
+  renewalBody,
   pickSinglePanel,
   singlePanelError,
   singlePanelOf,
@@ -14,6 +18,7 @@ import {
 } from '../src/features/after-sales/panelCoverageRules.ts'
 import { cartPackageKinds, isSelectableBundledKind } from '../src/features/quotations/bundledPackageRules.ts'
 import { RATE_LIMIT_BACKOFF_MS, pollWithBackoff } from '../src/features/payment-plan/pollBackoff.ts'
+import { financeKpis } from '../src/features/admin-dashboard/financeMapping.ts'
 
 const root = new URL('..', import.meta.url)
 const read = (path) => readFileSync(new URL(path, root), 'utf8')
@@ -145,8 +150,129 @@ describe('dashboard', () => {
 
   test('báo cáo tài chính quản trị hiện ba chỉ số quá hạn của backend, không còn biểu đồ hồ sơ công nợ', () => {
     const section = read('src/features/admin-dashboard/AdminFinanceSection.tsx')
-    for (const label of ['Khoản thanh toán quá hạn', 'Tổng tiền quá hạn', 'Khách hàng quá hạn đã được thông báo'])
+    for (const label of ['Khoản thanh toán quá hạn', 'Tổng tiền quá hạn', 'Khoản quá hạn đã được thông báo'])
       assert.ok(section.includes(label), label)
     assert.doesNotMatch(section, /COLLECTION_STATUSES|Công nợ đang theo dõi/)
+  })
+})
+
+describe('đợt sửa tiếp theo trên a82c8bb', () => {
+  const bucket = (key, count = 0, amount = 0) => ({ key, count, amount })
+  const finance = (over = {}) => ({
+    paymentPlanContracts: bucket('P'),
+    legacyContracts: bucket('L'),
+    outstanding: bucket('O'),
+    outstandingDueNow: bucket('N'),
+    balancesOverdue: bucket('BO'),
+    fullyPaid: bucket('F'),
+    depositsCollected: bucket('D'),
+    balancesCollected: bucket('B'),
+    legacyContractPaymentsCollected: bucket('LC'),
+    unapplied: bucket('U'),
+    overdueInstallments: bucket('OVERDUE_INSTALLMENTS', 4, 280_000_000),
+    overdueCustomersNotified: 3,
+    ...over,
+  })
+
+  test('chỉ số đã thông báo là số KHOẢN (FinanceOverviewQueries), nhãn không gọi là khách hàng', () => {
+    const k = financeKpis(finance())
+    assert.deepEqual(
+      [k.overdueInstallments.count, k.overdueInstallments.amount, k.overdueNotified],
+      [4, 280_000_000, 3],
+    )
+    const section = read('src/features/admin-dashboard/AdminFinanceSection.tsx')
+    assert.doesNotMatch(
+      section + read('src/features/admin-dashboard/FinanceOverview.tsx'),
+      /Khách hàng quá hạn|khoản khách hàng quá hạn/,
+    )
+    assert.match(section, /Khoản quá hạn đã được thông báo/)
+  })
+
+  test('máy chủ thiếu số liệu quá hạn thì là chưa có (null), không phải 0', () => {
+    const k = financeKpis(finance({ overdueInstallments: undefined, overdueCustomersNotified: undefined }))
+    assert.equal(k.overdueInstallments, null)
+    assert.equal(k.overdueNotified, null)
+  })
+
+  test('gia hạn bảo hành: không mở gia hạn vì backend luôn từ chối warrantyExtensionPackageId + renewsSubscriptionId', () => {
+    assert.equal(canRenewKind('WARRANTY_EXTENSION'), false)
+    const term = {
+      kind: 'WARRANTY_EXTENSION',
+      coverageScope: 'PANEL',
+      status: 'ACTIVE',
+      endsAt: '2099-01-01T00:00:00+07:00',
+    }
+    assert.equal(mayRenew(term), false)
+    const view = { kinds: [{ kind: 'WARRANTY_EXTENSION', renewableSubscriptionIds: ['s1'] }] }
+    assert.equal(isRenewable(view, 'WARRANTY_EXTENSION', 's1'), false)
+    assert.throws(() =>
+      renewalBody({
+        contractId: 'k',
+        kind: 'WARRANTY_EXTENSION',
+        packageId: 'p',
+        renewsSubscriptionId: 's1',
+        paymentMethod: 'ONLINE',
+      }),
+    )
+  })
+
+  test('gia hạn gói thiên tai vẫn chạy như cũ', () => {
+    const term = {
+      kind: 'DISASTER_PROTECTION',
+      coverageScope: 'PANEL',
+      status: 'ACTIVE',
+      endsAt: '2099-01-01T00:00:00+07:00',
+    }
+    assert.equal(mayRenew(term), true)
+    const view = { kinds: [{ kind: 'DISASTER_PROTECTION', renewableSubscriptionIds: ['s1'] }] }
+    assert.equal(isRenewable(view, 'DISASTER_PROTECTION', 's1'), true)
+    const body = renewalBody({
+      contractId: 'k',
+      kind: 'DISASTER_PROTECTION',
+      packageId: 'p',
+      renewsSubscriptionId: 's1',
+      paymentMethod: 'ONLINE',
+    })
+    assert.deepEqual(body, {
+      contractId: 'k',
+      disasterPackageId: 'p',
+      includeContract: false,
+      paymentMethod: 'ONLINE',
+      renewsSubscriptionId: 's1',
+    })
+  })
+
+  test('đơn gia hạn bảo hành: một tấm, units 1, quantity 1, không gộp hợp đồng, không kèm gói thiên tai', () => {
+    const body = panelPurchaseBody({
+      contractId: 'k',
+      kind: 'WARRANTY_EXTENSION',
+      packageId: 'we',
+      selection: pickSinglePanel('A'),
+      paymentMethod: 'CASH',
+    })
+    assert.deepEqual(body, {
+      contractId: 'k',
+      disasterPackageId: null,
+      warrantyExtensionPackageId: 'we',
+      includeContract: false,
+      paymentMethod: 'CASH',
+      quantity: 1,
+      targetAssets: [{ assetId: 'A', units: 1 }],
+    })
+    // Lô chưa định danh từng tấm không chọn riêng một tấm được
+    assert.ok(read('src/features/after-sales/PanelPurchaseDialog.tsx').includes('available === 0 || panel.isLot'))
+  })
+
+  test('điều kiện thi công còn nguyên: hợp đồng đủ chữ ký và đã nhận cọc, khảo sát lắp được, không còn checklist', () => {
+    const panel = read('src/features/installation-projects/ChecklistPanel.tsx')
+    for (const part of ['project.startConditions', 'contractReady', 'surveyFeasible', '<SurveyFeasibility'])
+      assert.ok(panel.includes(part), part)
+    assert.ok(!panel.includes('project.checklist'))
+    assert.ok(read('src/features/installations/StartInstallation.tsx').includes('view.canStart'))
+    assert.ok(
+      read('src/services/api/endpoints.ts').includes(
+        '/customers/me/installation-projects/${encode(projectId)}/acceptance',
+      ),
+    )
   })
 })

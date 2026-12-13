@@ -11,10 +11,13 @@ export type FinanceKpis = {
   outstanding: MoneyBucket
   outstandingDueNow: MoneyBucket
   overdue: MoneyBucket
-  /** Mọi khoản DUE đã qua hạn (backend a82c8bb): số khoản và tổng tiền */
-  overdueInstallments: MoneyBucket
-  /** Số khoản quá hạn khách đã được báo (overdue_notified_at), không suy từ số khoản */
-  overdueNotified: number
+  /** Mọi khoản DUE đã qua hạn (backend a82c8bb): số khoản và tổng tiền. null khi máy chủ không trả (không coi là 0) */
+  overdueInstallments: MoneyBucket | null
+  /**
+   * Số KHOẢN quá hạn đã được báo khách (FinanceOverviewQueries: installments.Count(i => Overdue(i) && i.OverdueNotifiedAt != null)).
+   * Trường backend tên `overdueCustomersNotified` nhưng không phải số khách riêng biệt. null khi máy chủ không trả
+   */
+  overdueNotified: number | null
   fullyPaid: MoneyBucket
   planContracts: MoneyBucket
   collected: { count: number; amount: number }
@@ -34,8 +37,8 @@ export function financeKpis(v: FinanceOverviewView): FinanceKpis {
     outstanding: v.outstanding,
     outstandingDueNow: v.outstandingDueNow,
     overdue: v.balancesOverdue,
-    overdueInstallments: v.overdueInstallments,
-    overdueNotified: v.overdueCustomersNotified,
+    overdueInstallments: v.overdueInstallments ?? null,
+    overdueNotified: typeof v.overdueCustomersNotified === 'number' ? v.overdueCustomersNotified : null,
     fullyPaid: v.fullyPaid,
     planContracts: v.paymentPlanContracts,
     collected: collectedInPeriod(v),

@@ -264,7 +264,7 @@ export type FinanceOverviewView = {
   contractsByStage: MoneyBucket[]
   /** Mọi khoản DUE đã qua hạn: số khoản và tổng tiền (backend a82c8bb) */
   overdueInstallments: MoneyBucket
-  /** Trong các khoản quá hạn đó, bao nhiêu khoản khách đã được báo (overdue_notified_at) */
+  /** Số KHOẢN quá hạn đã được báo khách (overdue_notified_at), không phải số khách riêng biệt dù tên trường là "customers" */
   overdueCustomersNotified: number
   depositsCollected: MoneyBucket
   balancesCollected: MoneyBucket

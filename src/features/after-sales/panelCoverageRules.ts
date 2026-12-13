@@ -184,6 +184,7 @@ export function defaultPurchaseBody(input: {
 }
 
 /** Body gia hạn một kỳ PANEL: backend lấy các tấm của kỳ đó (không gửi `targetAssets`), kỳ mới bắt đầu khi kỳ cũ hết */
+/** Body gia hạn một kỳ PANEL. Gọi chỉ với loại `canRenewKind`; gia hạn bảo hành thì ném lỗi thay vì gửi đơn backend chắc chắn từ chối */
 export function renewalBody(input: {
   contractId: string
   kind: string
@@ -191,6 +192,7 @@ export function renewalBody(input: {
   renewsSubscriptionId: string
   paymentMethod: 'ONLINE' | 'CASH'
 }): PurchaseRequest {
+  if (!canRenewKind(input.kind)) throw new Error('Gói gia hạn bảo hành chưa gia hạn tiếp được trên hệ thống.')
   return {
     contractId: input.contractId,
     ...packageIds(input.kind, input.packageId),
@@ -224,17 +226,29 @@ export function purchaseBlock(
 const HOLDS_TERM = ['PAID', 'ACTIVE', 'CANCELLATION_REQUESTED']
 
 /**
- * Có nên hiện nút gia hạn cho kỳ này: kỳ PANEL đang giữ quyền lợi và còn ngày kết thúc phía trước (đúng điều kiện backend dùng để
- * liệt kê kỳ gia hạn được). Gia hạn được thật hay không vẫn theo `renewableSubscriptionIds` của backend lúc mở hộp gia hạn
+ * Loại gói gia hạn được bằng `renewsSubscriptionId`. Gia hạn bảo hành thì không: backend a82c8bb (ServicePackageHandlers.PurchaseAsync)
+ * luôn trả 400 cho đơn có cả `warrantyExtensionPackageId` và `renewsSubscriptionId`, dù phần tính kỳ có nhánh nối kỳ. Không có lệnh
+ * gia hạn nào khác cho loại này, nên web không mở hộp gia hạn (không gửi một yêu cầu chắc chắn bị từ chối, không tự bỏ
+ * `renewsSubscriptionId` để thành đơn mua mới)
  */
-export function mayRenew(s: Pick<SubscriptionView, 'coverageScope' | 'status' | 'endsAt'>, now = Date.now()): boolean {
+export const canRenewKind = (kind: string | null | undefined) => kind !== 'WARRANTY_EXTENSION'
+
+/**
+ * Có nên hiện nút gia hạn cho kỳ này: kỳ PANEL đang giữ quyền lợi, còn ngày kết thúc phía trước (đúng điều kiện backend dùng để
+ * liệt kê kỳ gia hạn được) và loại gói gia hạn được. Gia hạn được thật hay không vẫn theo `renewableSubscriptionIds` của backend
+ */
+export function mayRenew(
+  s: Pick<SubscriptionView, 'coverageScope' | 'status' | 'endsAt'> & { kind?: string },
+  now = Date.now(),
+): boolean {
+  if (!canRenewKind(s.kind)) return false
   if (s.coverageScope !== 'PANEL' || !HOLDS_TERM.includes(s.status) || !s.endsAt) return false
   return Date.parse(s.endsAt) > now
 }
 
 /** Kỳ này có trong danh sách gia hạn được của loại gói đó không */
 export const isRenewable = (view: Pick<PanelEligibilityView, 'kinds'>, kind: string, subscriptionId: string) =>
-  kindCapacity(view, kind)?.renewableSubscriptionIds.includes(subscriptionId) ?? false
+  canRenewKind(kind) && (kindCapacity(view, kind)?.renewableSubscriptionIds.includes(subscriptionId) ?? false)
 
 /** Gói PER_PANEL đang bán của một loại, để gia hạn / mua thêm */
 export const perPanelPackagesOfKind = (view: Pick<PanelEligibilityView, 'perPanelPackages'>, kind: string) =>

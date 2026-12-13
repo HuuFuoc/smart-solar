@@ -86,7 +86,11 @@ function PanelRow({
         ? `Còn ${available}/${panel.quantity} tấm mua được${held > 0 ? `, ${held} tấm đã có gói` : ''}`
         : 'Chưa có gói loại này'
   const description = [
-    panel.isLot && available > 0 ? `${status}. Lô không serial chỉ mua nguyên lô.` : status,
+    single && panel.isLot
+      ? 'Lô chưa ghi serial từng tấm: cần định danh từng tấm trước khi gia hạn bảo hành.'
+      : panel.isLot && available > 0
+        ? `${status}. Lô không serial chỉ mua nguyên lô.`
+        : status,
     panel.offSite && `Đang mang đi sửa: ${offSiteSummary(panel.offSite).toLocaleLowerCase('vi')}.`,
   ]
     .filter(Boolean)
@@ -97,7 +101,8 @@ function PanelRow({
         <Radio
           name="panel-purchase-single"
           checked={units > 0}
-          disabled={disabled || available === 0}
+          // Lô chưa định danh từng tấm không chọn riêng một tấm được (backend bắt định danh thiết bị trước)
+          disabled={disabled || available === 0 || panel.isLot}
           onChange={(e) => e.target.checked && onChange(1)}
           label={panelLabel(panel)}
           description={description}

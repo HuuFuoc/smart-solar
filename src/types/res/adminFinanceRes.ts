@@ -26,7 +26,7 @@ export type FinanceOverviewView = {
   fullyPaid?: MoneyBucket
   contractsByStage?: MoneyBucket[] | null
   overdueInstallments?: MoneyBucket
-  /** Format: int32 */
+  /** Format: int32. Số khoản quá hạn đã được báo khách, không phải số khách riêng biệt */
   overdueCustomersNotified?: number
   depositsCollected?: MoneyBucket
   balancesCollected?: MoneyBucket

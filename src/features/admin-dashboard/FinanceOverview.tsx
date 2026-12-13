@@ -91,11 +91,19 @@ export function FinanceOverview({ view: v }: { view: FinanceOverviewView }) {
               { label: 'Chờ khách nghiệm thu', bucket: v.awaitingAcceptance },
               { label: 'Đã nghiệm thu, chưa trả 70%', bucket: v.acceptedUnpaid },
               { label: 'Đã trả đủ 100%', bucket: v.fullyPaid },
-              {
-                label: 'Khoản thanh toán quá hạn',
-                hint: `Tổng tiền quá hạn ở cột số tiền; ${v.overdueCustomersNotified.toLocaleString('vi-VN')} khoản khách hàng quá hạn đã được thông báo`,
-                bucket: v.overdueInstallments,
-              },
+              // Số đã báo là số KHOẢN quá hạn đã báo khách (backend đặt tên trường overdueCustomersNotified), không phải số khách
+              ...(v.overdueInstallments
+                ? [
+                    {
+                      label: 'Khoản thanh toán quá hạn',
+                      hint:
+                        typeof v.overdueCustomersNotified === 'number'
+                          ? `Tổng tiền quá hạn ở cột số tiền; ${v.overdueCustomersNotified.toLocaleString('vi-VN')} khoản quá hạn đã được thông báo`
+                          : 'Tổng tiền quá hạn ở cột số tiền',
+                      bucket: v.overdueInstallments,
+                    },
+                  ]
+                : []),
             ]}
           />
           <Breakdown

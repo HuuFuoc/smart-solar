@@ -203,11 +203,11 @@ export function AdminFinanceSection({
                 hint="Khoản đến hạn đã qua hạn trả, vẫn trả được và được ghi trả muộn"
               />
             }
-            value={formatCount(k.overdueInstallments.count)}
-            unit="khoản"
-            tone={k.overdueInstallments.count > 0 ? 'danger' : 'default'}
+            value={k.overdueInstallments ? formatCount(k.overdueInstallments.count) : '—'}
+            unit={k.overdueInstallments ? 'khoản' : undefined}
+            tone={(k.overdueInstallments?.count ?? 0) > 0 ? 'danger' : 'default'}
             note={
-              k.overdueInstallments.count > 0 && linkable ? (
+              (k.overdueInstallments?.count ?? 0) > 0 && linkable ? (
                 <Link className="ui-link" to={`${ROUTES.admin.contracts}?goi=${PLAN}&qua-han=1`}>
                   Xem hợp đồng quá hạn
                 </Link>
@@ -216,20 +216,20 @@ export function AdminFinanceSection({
           />
           <Stat
             label="Tổng tiền quá hạn"
-            value={formatVndCompact(k.overdueInstallments.amount)}
-            tone={k.overdueInstallments.amount > 0 ? 'danger' : 'default'}
-            note={formatVndFull(k.overdueInstallments.amount)}
+            value={k.overdueInstallments ? formatVndCompact(k.overdueInstallments.amount) : '—'}
+            tone={(k.overdueInstallments?.amount ?? 0) > 0 ? 'danger' : 'default'}
+            note={k.overdueInstallments ? formatVndFull(k.overdueInstallments.amount) : 'Máy chủ chưa trả số liệu này'}
           />
           <Stat
             label={
               <KpiLabel
-                label="Khách hàng quá hạn đã được thông báo"
-                hint="Hệ thống báo khách một lần khi khoản quá hạn; việc nhắc tiếp làm ngoài ứng dụng"
+                label="Khoản quá hạn đã được thông báo"
+                hint="Số khoản quá hạn hệ thống đã báo khách (một lần mỗi khoản), không phải số khách; việc nhắc tiếp làm ngoài ứng dụng"
               />
             }
-            value={formatCount(k.overdueNotified)}
-            unit="khoản"
-            note={`trên ${formatCount(k.overdueInstallments.count)} khoản quá hạn`}
+            value={k.overdueNotified === null ? '—' : formatCount(k.overdueNotified)}
+            unit={k.overdueNotified === null ? undefined : 'khoản'}
+            note={k.overdueInstallments ? `trên ${formatCount(k.overdueInstallments.count)} khoản quá hạn` : undefined}
           />
         </StatRow>
       </section>
