@@ -258,9 +258,10 @@ const REASONS: Record<string, string> = {
   REPAIR_WARRANTY_IN_FORCE: 'Bảo hành sửa chữa đang hiệu lực',
   FAULT_OUTSIDE_REPAIR_SCOPE: 'Lỗi khác với phần đã sửa trước đó',
   LEGACY_REPAIR_WARRANTY_WITHOUT_SCOPE: 'Bảo hành sửa chữa cũ không ghi phạm vi',
-  DISASTER_CLAIM_APPROVED: 'Yêu cầu hỗ trợ thiên tai đã duyệt',
-  DISASTER_CLAIM_PENDING: 'Yêu cầu hỗ trợ thiên tai đang chờ duyệt',
-  DISASTER_CLAIM_NOT_APPROVED: 'Yêu cầu hỗ trợ thiên tai không được duyệt',
+  // Hỗ trợ thiên tai tự xét (f302d0d)
+  DISASTER_CLAIM_APPROVED: 'Đủ điều kiện hỗ trợ của gói thiên tai',
+  DISASTER_CLAIM_PENDING: 'Chờ ảnh hiện trạng thiệt hại của kỹ thuật viên',
+  DISASTER_CLAIM_NOT_APPROVED: 'Không đủ điều kiện hỗ trợ của gói thiên tai',
   NO_APPLICABLE_WARRANTY: 'Không có bảo hành nào áp dụng',
 }
 

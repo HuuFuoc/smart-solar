@@ -217,9 +217,10 @@ export const SALES_TASK_QUEUE_STATUSES: Record<string, { label: string; tone: To
  */
 export const DISASTER_CLAIM_STATUSES: Record<string, { label: string; tone: Tone }> = {
   NOT_ELIGIBLE: { label: 'Không đủ điều kiện', tone: 'neutral' },
-  SUBMITTED: { label: 'Chờ quản lý xét', tone: 'info' },
+  // f302d0d: hệ thống tự xét khi có ảnh hiện trạng thiệt hại; REJECTED chỉ còn ở quyết định cũ của quản lý
+  SUBMITTED: { label: 'Chờ xét tự động', tone: 'info' },
   APPROVED: { label: 'Đã duyệt', tone: 'ok' },
-  REJECTED: { label: 'Đã từ chối', tone: 'neutral' },
+  REJECTED: { label: 'Đã từ chối (quyết định cũ)', tone: 'neutral' },
   RECONSIDERATION_REQUESTED: { label: 'Khách xin xét lại', tone: 'info' },
 }
 
@@ -302,6 +303,7 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   // Đổi mới miễn phí do hệ thống tự xét (9b9a1c5)
   FREE_REPLACEMENT_ENTITLED: 'Thiết bị được đổi mới miễn phí theo bảo hành',
   FREE_REPLACEMENT_NOT_ELIGIBLE: 'Thiết bị không thuộc diện đổi mới miễn phí',
+  // Kết quả tự xét (f302d0d)
   CLAIM_DECIDED: 'Đã có kết quả xét hỗ trợ thiên tai',
   QUOTATION_ISSUED: 'Có báo giá mới chờ bạn duyệt',
   QUOTATION_PAID: 'Đã nhận tiền báo giá',

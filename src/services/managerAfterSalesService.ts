@@ -3,7 +3,6 @@ import type {
   AssignTaskRequest,
   CancellationDecisionRequest,
   CoverageRequest,
-  DecisionRequest,
   DisputeReviewRequest,
   DuplicateRequest,
   OffSiteOutcomeRequest,
@@ -63,14 +62,6 @@ export function reviewDispute(requestId: string, body: DisputeReviewRequest) {
 /** Khách xin huỷ việc đã trả tiền: đồng ý hoặc từ chối */
 export function decideCancellation(requestId: string, body: CancellationDecisionRequest) {
   return post<ServiceRequestView>(api.cancellationDecision(requestId), body)
-}
-
-/**
- * Duyệt / từ chối hỗ trợ của gói thiên tai (claim SUBMITTED hoặc RECONSIDERATION_REQUESTED). Từ chối bắt buộc lý do. Không
- * có revision: hai người cùng quyết định thì người sau nhận AFTER_SALES_INVALID_STATE
- */
-export function decideClaim(requestId: string, body: DecisionRequest) {
-  return post<ServiceRequestView>(api.claimDecision(requestId), body)
 }
 
 /** Đóng yêu cầu thành CLOSED_DUPLICATE, gắn với yêu cầu gốc cùng công trình (backend kiểm cùng công trình, chưa trả tiền) */

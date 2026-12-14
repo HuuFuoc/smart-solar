@@ -9,7 +9,6 @@ import type {
   AssignTaskRequest,
   CancellationDecisionRequest,
   CoverageRequest,
-  DecisionRequest,
   DisputeReviewRequest,
   DuplicateRequest,
   ScheduleVisitRequest,
@@ -99,10 +98,6 @@ export function useReviewDisputeMutation() {
 
 export function useDecideCancellationMutation() {
   return useRequestMutation<CancellationDecisionRequest>(managerService.decideCancellation)
-}
-
-export function useDecideClaimMutation() {
-  return useRequestMutation<DecisionRequest>(managerService.decideClaim)
 }
 
 export function useMarkDuplicateMutation() {

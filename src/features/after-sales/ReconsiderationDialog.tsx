@@ -69,7 +69,7 @@ export function ReconsiderationDialog({ requestId, onClose }: { requestId: strin
     setProgress(null)
     try {
       await send.mutateAsync({ requestId, body: { note: note.trim(), evidenceFileIds: ids } })
-      toast.success('Đã gửi yêu cầu xét lại. Quản lý sẽ xem và báo kết quả.')
+      toast.success('Đã gửi yêu cầu xét lại. Hệ thống xét lại ngay theo ảnh hiện trạng thiệt hại.')
       onClose()
     } catch (e) {
       // Ảnh không hợp lệ (đã gắn ở yêu cầu khác, quá số ảnh): bỏ hết để khách chọn lại

@@ -218,7 +218,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
                           {disasterCoverageAllowed(request)
                             ? ''
                             : request.claim
-                              ? ' (chưa duyệt hỗ trợ)'
+                              ? ' (chưa đủ điều kiện hỗ trợ)'
                               : ' (không có)'}
                         </option>
                         <option value="CHARGEABLE">Khách trả tiền</option>

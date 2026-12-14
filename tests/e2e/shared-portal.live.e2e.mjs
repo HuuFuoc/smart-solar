@@ -40,39 +40,10 @@ describe('backend thật: danh mục hành chính (công khai)', async () => {
     assert.deepEqual(hcm, { code: '79', name: 'Thành phố Hồ Chí Minh', unitType: 'MUNICIPALITY' })
   })
 
-  test(
-    'legacy-lookup: candidate.code là mã phường MỚI (Phường 9, Quận 10 → 27190), luôn requiresConfirmation',
-    { skip },
-    async () => {
-      const { status, body } = await getJson(
-        `/administrative-units/legacy-lookup?q=${encodeURIComponent('phuong 9')}&provinceCode=79`,
-      )
-      assert.equal(status, 200)
-      assert.equal(body.data.requiresConfirmation, true)
-      const q10 = body.data.matches.find((m) => m.legacyDistrict.name === 'Quận 10')
-      assert.equal(q10.legacyCommune.code, '27181')
-      assert.deepEqual(
-        q10.candidates.map((c) => [c.code, c.name]),
-        [['27190', 'Phường Vườn Lài']],
-      )
-      for (const m of body.data.matches) assert.ok(m.candidates.every((c) => c.provinceCode === '79'))
-    },
-  )
-
-  test(
-    'legacy-lookup: tối đa 50 kết quả kèm truncated; q dưới 2 ký tự là 400 VALIDATION_FAILED ở ô q',
-    { skip },
-    async () => {
-      const many = await getJson('/administrative-units/legacy-lookup?q=phuong&provinceCode=79')
-      assert.equal(many.status, 200)
-      assert.equal(many.body.data.matches.length, 50)
-      assert.equal(many.body.data.truncated, true)
-      const short = await getJson('/administrative-units/legacy-lookup?q=a&provinceCode=79')
-      assert.equal(short.status, 400)
-      assert.equal(short.body.error.code, 'VALIDATION_FAILED')
-      assert.ok(short.body.error.details.q)
-    },
-  )
+  test('legacy-lookup đã bỏ (backend f302d0d): 404, chỉ dùng danh mục hiện hành', { skip }, async () => {
+    const { status } = await getJson('/administrative-units/legacy-lookup?q=phuong%209&provinceCode=79')
+    assert.equal(status, 404)
+  })
 
   for (const [method, path] of [
     ['POST', '/chat/messages'],

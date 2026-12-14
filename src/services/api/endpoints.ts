@@ -44,7 +44,6 @@ export const ENDPOINTS = {
   administrativeUnits: {
     provinces: '/administrative-units/provinces',
     communes: '/administrative-units/communes',
-    legacyLookup: '/administrative-units/legacy-lookup',
   },
   preSurveys: {
     base: '/pre-surveys',
@@ -375,7 +374,6 @@ export const ENDPOINTS = {
     disputeReview: (requestId: string) => `/manager/after-sales/requests/${encode(requestId)}/dispute-review`,
     cancellationDecision: (requestId: string) =>
       `/manager/after-sales/requests/${encode(requestId)}/cancellation-decision`,
-    claimDecision: (requestId: string) => `/manager/after-sales/requests/${encode(requestId)}/claim-decision`,
     duplicate: (requestId: string) => `/manager/after-sales/requests/${encode(requestId)}/duplicate`,
     stop: (requestId: string) => `/manager/after-sales/requests/${encode(requestId)}/stop`,
     notFulfilled: (requestId: string) => `/manager/after-sales/requests/${encode(requestId)}/not-fulfilled`,

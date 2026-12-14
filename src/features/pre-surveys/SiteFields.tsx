@@ -8,7 +8,6 @@ import { HCM_PROVINCE } from '@/services/administrativeUnitService'
 import { errorMessage } from '@/services/api/errors'
 import type { FormErrors, SiteForm } from '@/features/pre-surveys/assessmentForm'
 import { SITE_LIMITS } from '@/features/pre-surveys/assessmentLimits'
-import { LegacyWardLookup } from '@/features/pre-surveys/LegacyWardLookup'
 import { SURFACE_TYPES } from '@/common/preSurvey'
 import { cx } from '@/utils/cx'
 
@@ -52,10 +51,6 @@ export function SiteFields({ value, errors, onChange }: Props) {
           <ProvinceField />
 
           <WardField value={value.ward} error={errors.ward ?? errors.communeCode} onChange={onChange} />
-
-          <div className="sm:col-span-2">
-            <LegacyWardLookup returnFocusTo="ward" onPick={(pick) => onChange(pick)} />
-          </div>
 
           <Field
             label="Số nhà, tên đường"

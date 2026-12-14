@@ -26,7 +26,7 @@ import type { InstalledAssetView, SubscriptionView } from '@/types/res/customerA
 // Khách báo lỗi trên công trình đã bàn giao. Gửi xong mở trang yêu cầu để theo dõi. Lỗi do thiên tai không bắt chọn tấm pin bị hư
 // hại: kỹ thuật viên xác định thiết bị khi kiểm tra; thiết bị nghi bị lỗi (nếu khách chọn) gửi làm `suspectedAssetId`. Backend xét hỗ
 // trợ: gói cả công trình và gói bảo vệ toàn bộ tấm pin (1cc8805) không cần tấm pin; gói cũ chỉ bảo vệ một số tấm mà không có tấm thì
-// yêu cầu hỗ trợ là không đủ điều kiện. Gửi báo lỗi không phải là đã được duyệt hỗ trợ
+// yêu cầu hỗ trợ là không đủ điều kiện. Hệ thống tự xét hỗ trợ sau khi kỹ thuật viên kiểm tra; gửi báo lỗi không phải là đã được hỗ trợ
 
 export function ReportFaultDialog({
   open,
@@ -187,7 +187,7 @@ function FaultForm({
             htmlFor="fault-incident-date"
             required
             error={incidentError ?? undefined}
-            hint="Smart Solar xét hỗ trợ của gói sau khi kỹ thuật viên kiểm tra; gửi báo lỗi chưa phải là đã được duyệt hỗ trợ."
+            hint="Hệ thống tự xét hỗ trợ theo gói sau khi kỹ thuật viên kiểm tra; gửi báo lỗi chưa phải là đã được hỗ trợ."
           >
             <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
               <DateField

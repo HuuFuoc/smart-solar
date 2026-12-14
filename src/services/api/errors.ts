@@ -330,7 +330,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   AFTER_SALES_REPLACEMENT_FUNDING_UNRESOLVED:
     'Hạng mục này không thuộc bảo hành nên chưa đăng ký thiết bị thay thế được (chưa có quy định ai trả).',
   AFTER_SALES_LOT_IDENTIFICATION_INVALID: 'Chọn một lô đang dùng, chưa có serial, của công trình này.',
-  DISASTER_CLAIM_NOT_APPROVED: 'Hỗ trợ của gói thiên tai chưa được duyệt. Xét hỗ trợ trước rồi mới chọn gói thiên tai.',
+  DISASTER_CLAIM_NOT_APPROVED:
+    'Hỗ trợ của gói thiên tai chưa đủ điều kiện (hệ thống tự xét theo ảnh hiện trạng thiệt hại) nên chưa chọn gói thiên tai được.',
   DISASTER_RECONSIDERATION_USED: 'Yêu cầu này đã được xét lại một lần.',
   // Báo giá lắp đặt
   QUOTATION_NOT_FOUND: 'Không tìm thấy báo giá.',

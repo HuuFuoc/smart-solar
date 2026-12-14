@@ -56,7 +56,7 @@ describe('4. Sau bán', { skip }, () => {
     state.coverageStartsAt = active.d.coverageStartsAt
   })
 
-  test('M01 + C08 + M05: từ chối hỗ trợ (thiếu lý do bị chặn) → khách xin xét lại kèm ảnh → duyệt; sửa serial thiết bị', async () => {
+  test('hỗ trợ thiên tai tự xét (f302d0d, không còn M01 claim-decision) + M05: sửa serial thiết bị', async () => {
     // Sự cố xảy ra sau khi gói bắt đầu bảo vệ
     await F.sleep(Math.max(0, Date.parse(state.coverageStartsAt) + 2000 - Date.now()))
     const claim = await F.reportFault(state.projectId, `Bão làm tốc 2 tấm pin (${tag})`, {
@@ -67,45 +67,16 @@ describe('4. Sau bán', { skip }, () => {
     state.claimRequestId = claim.requestId
     const page = await as('MANAGER', `/manage/after-sales/${claim.requestId}`)
     const panel = page.locator('#claim')
-    let t = mark()
-    await panel.getByRole('button', { name: 'Từ chối' }).click()
-    await panel.getByText('Ghi lý do từ chối để khách biết.').waitFor()
-    assert.equal(evidence.slice(t).filter((e) => e.id === 'M01').length, 0)
-    await page.locator('#claim-reason').fill('Ảnh chưa cho thấy hư hại do bão')
-    await panel.getByRole('button', { name: 'Từ chối' }).click()
-    await expectCall('M01', t)
-    await panel.getByText('Đã từ chối').waitFor()
-
-    const customer = await as('CUSTOMER', `/customer/after-sales/${claim.requestId}`)
-    await customer.getByRole('button', { name: 'Xin xét lại' }).click()
-    const dialog = customer.getByRole('dialog', { name: 'Xin xét lại hỗ trợ thiên tai' })
-    await dialog.getByLabel(/Thông tin bổ sung/).fill('Ảnh chụp mái tôn bị tốc sau bão')
-    await dialog
-      .locator('input[type=file]')
-      .setInputFiles({ name: 'mai-toc.png', mimeType: 'image/png', buffer: S.tinyPng() })
-    t = mark()
-    await dialog.getByRole('button', { name: 'Gửi yêu cầu xét lại' }).click()
-    await expectCall('C08', t)
-    await until(
-      async () => (await customer.getByRole('button', { name: 'Xin xét lại' }).count()) === 0,
-      'hết nút xin xét lại',
-    )
-    const twice = await S.call(
-      'CUSTOMER',
-      'POST',
-      `/customers/me/after-sales/requests/${claim.requestId}/reconsideration`,
-      { note: 'Lần hai', evidenceFileIds: [] },
-    )
-    assert.equal(twice.error?.code, 'AFTER_SALES_INVALID_STATE')
-
-    await page.reload()
-    t = mark()
-    await panel.getByRole('button', { name: 'Duyệt hỗ trợ' }).click()
-    await expectCall('M01', t)
-    await panel.getByText('Đã duyệt').waitFor()
-    const decided = await request(claim.requestId)
-    assert.equal(decided.claim.status, 'APPROVED')
-    assert.ok(decided.claim.reconsiderationRequestedAt)
+    await panel.waitFor()
+    // Không còn nút duyệt / từ chối: hệ thống tự xét khi kỹ thuật viên gửi kết quả kiểm tra có ảnh hiện trạng
+    assert.equal(await panel.getByRole('button', { name: 'Duyệt hỗ trợ' }).count(), 0)
+    assert.equal(await panel.getByRole('button', { name: 'Từ chối' }).count(), 0)
+    const retired = await S.call('MANAGER', 'POST', `/manager/after-sales/requests/${claim.requestId}/claim-decision`, {
+      approve: true,
+      reason: null,
+    })
+    assert.equal(retired.status, 404)
+    let t
 
     // M05 trên cùng trang: thiếu lý do bị chặn, rồi đổi serial inverter
     const item = page

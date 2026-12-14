@@ -26,7 +26,9 @@ const FACT_REASONS = [
   'WARRANTY_START_NOT_DETERMINED',
   'ASSET_NOT_ACTIVE',
   'POLICY_MISSING_AT_CONTRACT',
+  // f302d0d: chờ ảnh hiện trạng thiệt hại của buổi
   'DISASTER_CLAIM_PENDING',
+  // Ba mã dưới chỉ còn trong đánh giá cũ (c8fd08f không tạo nữa)
   'CONDITIONS_UNCONFIRMED',
   'EXCLUSIONS_UNCONFIRMED',
   'EVIDENCE_UNCONFIRMED',
@@ -65,7 +67,7 @@ export function coverageCheck(evaluation: WarrantyEvaluationView | null, coverag
   if (free) return no('đang có bảo hành miễn phí')
   const disaster = candidates.find((c) => c.warrantyType === 'DISASTER_PROTECTION')?.result === 'ELIGIBLE'
   if (coverage === 'DISASTER_PROTECTION')
-    return disaster && request.claim?.status === 'APPROVED' ? open : no('chưa duyệt hỗ trợ')
+    return disaster && request.claim?.status === 'APPROVED' ? open : no('chưa đủ điều kiện hỗ trợ')
   if (disaster) return no('đã duyệt gói thiên tai')
   const review = candidates.filter((c) => c.result === 'REQUIRES_REVIEW')
   if (review.some((c) => !isLegacyOnly(c))) return no('còn thiếu thông tin')
@@ -133,6 +135,7 @@ const MISSING_SENTENCES: [RegExp, string][] = [
     /^the original warranty start is not recorded yet/i,
     'Chưa có ngày bắt đầu bảo hành gốc (nghiệm thu lắp đặt hoặc ngày kích hoạt của hãng)',
   ],
+  [/visit evidence \(photos\) of the damage/i, 'Chưa có ảnh hiện trạng thiệt hại của buổi kiểm tra'],
   [/visit evidence/i, 'Buổi kiểm tra chưa có ảnh của lỗi'],
 ]
 
@@ -291,7 +294,11 @@ const ENTITLEMENT_OUTCOMES: Record<string, { label: string; who: string }> = {
     who: 'Còn thiếu dữ liệu (ảnh của buổi, cách sửa hoặc ngày bắt đầu bảo hành). Bổ sung rồi xét lại; trong lúc chờ không tính tiền khách.',
   },
   DIAGNOSIS_UNRESOLVED: { label: 'Chưa xác định được lỗi', who: 'Kỹ thuật viên chẩn đoán lại bằng mã lỗi đã đăng ký.' },
-  AWAITING_CLAIM_DECISION: { label: 'Chờ xét hỗ trợ thiên tai', who: 'Quản lý xét hỗ trợ của gói thiên tai.' },
+  // Chỉ còn trong kết quả cũ (f302d0d không tạo nữa: hỗ trợ thiên tai tự xét)
+  AWAITING_CLAIM_DECISION: {
+    label: 'Chờ xét hỗ trợ thiên tai (kết quả cũ)',
+    who: 'Kết quả cũ. Bấm Xét lại để hệ thống xét theo luật hiện tại.',
+  },
   LEGACY_DECISION_REQUIRED: {
     label: 'Hợp đồng cũ, quản lý quyết định',
     who: 'Hợp đồng ký trước khi có lịch bảo hành: quản lý quyết định chi phí kèm lý do.',
@@ -334,6 +341,7 @@ export function missingInformationText(line: string) {
   const warranty = parts[0] ? WARRANTY_PREFIX[parts[0]] : undefined
   if (!warranty || parts.length < 2) return MISSING_SENTENCES.find(([re]) => re.test(line))?.[1] ?? line
   const fact = parts[1] ? FACT_PREFIX[parts[1]] : undefined
-  const rest = translateSuffix(parts.slice(fact ? 2 : 1).join(': '))
+  const raw = parts.slice(fact ? 2 : 1).join(': ')
+  const rest = MISSING_SENTENCES.find(([re]) => re.test(raw))?.[1] ?? translateSuffix(raw)
   return fact ? `${warranty}, ${fact}: ${rest}` : `${warranty}: ${rest}`
 }

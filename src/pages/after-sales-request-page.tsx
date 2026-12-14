@@ -16,7 +16,6 @@ import { CancellationDecisionForm, CoverageForm, DisputeReviewForm } from '@/fea
 import { ManagerPickupPanel } from '@/features/after-sales/ManagerPickupPanel'
 import { destinationLabel, managerPickupTodo } from '@/features/after-sales/pickupRules'
 import { DuplicateOfNotice, RequestClosePanel } from '@/features/after-sales/RequestClosePanel'
-import { canDecideClaim } from '@/features/after-sales/managerAfterSalesRules'
 import { PurchasedPackagesPanel } from '@/features/after-sales/PurchasedPackagesPanel'
 import { entitlementOutcomeMeta, legacyDecisionItems } from '@/features/after-sales/structuredRules'
 import { RepairWarranties } from '@/features/after-sales/RepairWarranties'
@@ -50,7 +49,6 @@ type Role = 'manager' | 'admin'
 const OWNER: Record<string, Role> = {
   schedule: 'admin',
   pickups: 'manager',
-  claim: 'manager',
   coverage: 'manager',
   dispute: 'manager',
 }
@@ -107,17 +105,7 @@ function nextStep(r: ServiceRequestView): TrackerNext {
       action: { label: 'Xếp lịch', icon: 'event_available', target: 'schedule' },
     }
   }
-  // Hạng mục chỉ xét "gói thiên tai" sau khi hỗ trợ được duyệt, nên quyết định này đứng trước xét bảo hành
-  if (canDecideClaim(r) && visit?.status !== 'SCHEDULED')
-    return {
-      tone: 'danger',
-      title:
-        r.claim?.status === 'RECONSIDERATION_REQUESTED'
-          ? 'Khách xin xét lại hỗ trợ của gói thiên tai'
-          : 'Xét hỗ trợ của gói thiên tai',
-      body: 'Duyệt hoặc từ chối dựa trên ảnh và báo cáo của kỹ thuật viên.',
-      action: { label: 'Xét hỗ trợ', icon: 'gavel', target: 'claim' },
-    }
+  // Hỗ trợ của gói thiên tai do hệ thống tự xét (backend f302d0d): không còn bước quản lý duyệt / từ chối
   if (visit?.status === 'SCHEDULED') {
     const when = formatAppointment(visit.startsAt, visit.endsAt)
     if (visit.assignmentStatus === 'PENDING')
@@ -237,8 +225,8 @@ function SchedulePanel({ request, zoneId }: { request: ServiceRequestView; zoneI
   )
 }
 
-// Chi tiết yêu cầu. Quản trị xếp lịch, đóng vì trùng, theo dõi thiết bị mang đi; quản lý xét hỗ trợ thiên tai, bảo
-// hành, khiếu nại, kết quả sửa ngoài, dừng việc. Cả hai xét yêu cầu huỷ, sửa thông tin thiết bị
+// Chi tiết yêu cầu. Quản trị xếp lịch, đóng vì trùng, theo dõi thiết bị mang đi; quản lý xét lại bảo hành tự động, quyết định
+// chi phí hợp đồng cũ, khiếu nại, kết quả sửa ngoài, dừng việc. Hỗ trợ thiên tai do hệ thống tự xét, chỉ để xem. Cả hai xét yêu cầu huỷ, sửa thông tin thiết bị
 function AfterSalesRequestPage({
   installationPattern,
   detailPattern,
@@ -311,7 +299,7 @@ function AfterSalesRequestPage({
                 </div>
               )}
               <div className="sv-card">
-                <ClaimDecisionPanel request={r} canDecide={role === 'manager'} />
+                <ClaimDecisionPanel request={r} />
               </div>
               {open && pendingItems(r).length > 0 && (
                 <div className="sv-card">

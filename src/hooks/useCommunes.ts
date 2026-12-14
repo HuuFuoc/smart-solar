@@ -1,18 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { legacyQueryProblem, legacySearchKey } from '@/features/pre-surveys/legacyLookup'
-import { HCM_PROVINCE, getCommunes, getProvinces, lookupLegacyUnits } from '@/services/administrativeUnitService'
+import { HCM_PROVINCE, getCommunes, getProvinces } from '@/services/administrativeUnitService'
 import type { ApiError } from '@/services/api/errors'
-import type { LegacyLookupView, ProvinceView } from '@/types/res/administrativeUnitsRes'
+import type { ProvinceView } from '@/types/res/administrativeUnitsRes'
 
 // Danh mục hành chính, công khai và gần như không đổi (backend cho cache 1 giờ). Mọi cổng dùng chung khoá nên chỉ tải một lần
-// mỗi phiên. Danh mục lỗi thì báo lỗi, không thay bằng danh sách viết sẵn
+// mỗi phiên. Danh mục lỗi thì báo lỗi, không thay bằng danh sách viết sẵn. Chỉ danh mục hiện hành: backend f302d0d bỏ tra địa chỉ
+// cũ (legacy-lookup trả 404)
 
 export const administrativeUnitKeys = {
   all: ['administrative-units'] as const,
   provinces: ['administrative-units', 'provinces'] as const,
   communes: (provinceCode: string) => ['administrative-units', 'communes', provinceCode] as const,
-  legacy: (provinceCode: string, searchKey: string) =>
-    ['administrative-units', 'legacy-lookup', provinceCode, searchKey] as const,
 }
 
 // 4xx (kể cả 429 của giới hạn 60 lần / phút) thử lại cũng vậy
@@ -40,22 +38,6 @@ export function useServiceProvinceQuery() {
     select: (list) => list.find((p) => p.code === HCM_PROVINCE.code) ?? null,
     staleTime: Infinity,
     gcTime: Infinity,
-    retry: retryServerErrors,
-  })
-}
-
-/**
- * Tra địa chỉ cũ trong TP.HCM. Chỉ gọi khi từ khoá hợp lệ (nơi gọi đã chờ người dùng ngừng gõ); khoá theo từ khoá đã bỏ dấu.
- * Đổi từ khoá thì lời gọi cũ bị huỷ (signal) và kết quả cũ không hiện cho từ khoá mới
- */
-export function useLegacyLookupQuery(q: string) {
-  const searchKey = legacySearchKey(q)
-  return useQuery<LegacyLookupView, ApiError>({
-    queryKey: administrativeUnitKeys.legacy(HCM_PROVINCE.code, searchKey),
-    queryFn: ({ signal }) => lookupLegacyUnits(q.trim(), HCM_PROVINCE.code, signal),
-    enabled: legacyQueryProblem(q) === null,
-    staleTime: 60 * 60_000,
-    gcTime: 10 * 60_000,
     retry: retryServerErrors,
   })
 }

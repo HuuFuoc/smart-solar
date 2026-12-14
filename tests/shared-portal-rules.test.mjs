@@ -1,8 +1,7 @@
-// Luật dùng chung mọi cổng: chatbot (ChatController, ChatService) và tra địa chỉ cũ (AdministrativeUnitQueries) của backend
-// `main` (7c79fa8). Kết quả tra cứu là response THẬT của image c43e1cada345 (tests/fixtures/administrative-units.json).
+// Luật dùng chung mọi cổng: chatbot (ChatController, ChatService) của backend `main` (7c79fa8). Tra địa chỉ cũ đã bỏ (backend
+// f302d0d, legacy-lookup trả 404).
 // Chạy: npm test
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import {
   activeBlock,
@@ -18,14 +17,7 @@ import {
   nextAttempt,
   sortSessions,
 } from '../src/features/chat/chatRules.ts'
-import {
-  legacyGroups,
-  legacyQueryProblem,
-  legacySearchKey,
-  verifiedChoice,
-} from '../src/features/pre-surveys/legacyLookup.ts'
 
-const fixture = JSON.parse(readFileSync(new URL('./fixtures/administrative-units.json', import.meta.url), 'utf8'))
 const S1 = '11111111-1111-4111-8111-111111111111'
 const S2 = '22222222-2222-4222-8222-222222222222'
 
@@ -200,60 +192,5 @@ describe('chat: lịch sử', () => {
       ['mới', 'cũ'],
     )
     assert.equal(list[0].title, 'cũ')
-  })
-})
-
-describe('tra địa chỉ cũ: từ khoá', () => {
-  test('chuẩn hoá như backend: bỏ dấu, đ → d, chữ thường, gộp khoảng trắng', () => {
-    assert.equal(legacySearchKey('  Gò   Vấp '), 'go vap')
-    assert.equal(legacySearchKey('Phường Đa Kao'), 'phuong da kao')
-  })
-  test('quy tắc: dưới 2 ký tự (sau khi bỏ khoảng trắng) hoặc quá 100 ký tự thì không gọi API', () => {
-    assert.match(legacyQueryProblem('a'), /ít nhất 2/)
-    assert.match(legacyQueryProblem('  đ  '), /ít nhất 2/)
-    assert.match(legacyQueryProblem('x'.repeat(101)), /Tối đa 100/)
-    assert.equal(legacyQueryProblem('q9'), null)
-    assert.equal(legacyQueryProblem('760'), null)
-  })
-})
-
-describe('tra địa chỉ cũ: kết quả thật của backend', () => {
-  test('mã đổ vào form là mã phường MỚI: "Phường 9, Quận 10" → Phường Vườn Lài 27190, không phải mã cũ 27181', () => {
-    const groups = legacyGroups(fixture.legacy['phuong 9'], '79')
-    const q10 = groups.find((g) => g.title === 'Phường 9, Quận 10')
-    assert.deepEqual(
-      q10.choices.map((c) => [c.code, c.name]),
-      [['27190', 'Phường Vườn Lài']],
-    )
-    // Quận 3: mã cũ trùng số với mã mới, vẫn lấy theo candidate.code
-    assert.equal(groups.find((g) => g.title === 'Phường 9, Quận 3').choices[0].code, '27142')
-    assert.equal(fixture.legacy['phuong 9'].requiresConfirmation, true)
-  })
-  test('tra theo quận cũ: gộp phường mới lặp lại, giữ danh sách phường cũ', () => {
-    const [district] = legacyGroups(fixture.legacy['go vap'], '79')
-    assert.equal(district.title, 'Quận Gò Vấp')
-    const raw = fixture.legacy['go vap'].matches[0].candidates
-    assert.ok(raw.length > district.choices.length, 'backend trả mỗi phường cũ một dòng')
-    const codes = district.choices.map((c) => c.code)
-    assert.equal(new Set(codes).size, codes.length)
-    const anHoiTay = district.choices.find((c) => c.code === '26882')
-    assert.deepEqual(anHoiTay.fromLegacy, ['Phường 12', 'Phường 14'])
-  })
-  test('địa bàn bị chia (PARTIAL) ở tỉnh cũ khác được đánh dấu; truncated của backend giữ nguyên', () => {
-    const groups = legacyGroups(fixture.legacy['hiep thanh'], '79')
-    const tdm = groups.find((g) => g.province === 'Tỉnh Bình Dương')
-    assert.ok(tdm.choices.length >= 2)
-    assert.ok(tdm.choices.every((c) => c.partial))
-    assert.equal(groups.find((g) => g.province === null).choices[0].partial, false)
-    assert.equal(fixture.legacy.phuong.truncated, true)
-    assert.equal(fixture.legacy.phuong.matches.length, 50)
-  })
-  test('lỗi: chỉ đổ vào form khi mã mới có trong danh mục phường, xã đang hiệu lực', () => {
-    assert.deepEqual(verifiedChoice({ code: '27190' }, fixture.communes), {
-      ward: 'Phường Vườn Lài',
-      communeCode: '27190',
-    })
-    assert.equal(verifiedChoice({ code: '27181' }, fixture.communes), null, 'mã cũ không phải mã phường mới')
-    assert.equal(verifiedChoice({ code: '27190' }, undefined), null, 'danh mục chưa tải / lỗi')
   })
 })

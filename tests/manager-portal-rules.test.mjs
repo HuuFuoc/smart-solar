@@ -9,11 +9,9 @@ import {
   assetDraftOf,
   assignTaskErrors,
   canAssignTask,
-  canDecideClaim,
   canMarkNotFulfilled,
   canStopWork,
   changedAssetFields,
-  claimReasonError,
   coverageDecisionAhead,
   disasterCoverageAllowed,
   duplicateBlocker,
@@ -44,21 +42,7 @@ const request = (over = {}) => ({
   ...over,
 })
 
-describe('hỗ trợ của gói thiên tai (claim-decision)', () => {
-  test('chỉ quyết định khi chờ lần đầu hoặc khách xin xét lại', () => {
-    assert.equal(canDecideClaim(claim('SUBMITTED')), true)
-    assert.equal(canDecideClaim(claim('RECONSIDERATION_REQUESTED')), true)
-  })
-  test('chuyển không hợp lệ: đã duyệt, đã từ chối, không đủ điều kiện, không có claim', () => {
-    for (const s of ['APPROVED', 'REJECTED', 'NOT_ELIGIBLE']) assert.equal(canDecideClaim(claim(s)), false, s)
-    assert.equal(canDecideClaim({ claim: null }), false)
-  })
-  test('từ chối bắt buộc lý do, duyệt thì không; lý do tối đa 1000 ký tự', () => {
-    assert.equal(claimReasonError(false, '  '), 'Ghi lý do từ chối để khách biết.')
-    assert.equal(claimReasonError(true, ''), undefined)
-    assert.equal(claimReasonError(false, 'Ảnh không cho thấy hư hại do bão'), undefined)
-    assert.match(claimReasonError(true, 'x'.repeat(1001)), /1000/)
-  })
+describe('hỗ trợ của gói thiên tai (tự xét, f302d0d)', () => {
   test('chỉ nhắc chọn "gói thiên tai" khi còn việc xét bảo hành trên yêu cầu đang mở', () => {
     const item = (coverage) => ({ coverage })
     assert.equal(coverageDecisionAhead(request({ items: [] })), true)

@@ -2,13 +2,12 @@ import type { AssetCorrectionRequest, StopWorkRequest } from '@/types/req/manage
 import type { InstalledAssetView, ServiceRequestSummary, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { SalesTaskView } from '@/types/res/salesAfterSalesRes'
 
-// Luật các quyết định của quản lý / quản trị sau bán: hỗ trợ gói thiên tai, đóng vì trùng, dừng việc, không thực hiện được,
+// Luật các quyết định của quản lý / quản trị sau bán: hỗ trợ gói thiên tai (chỉ đọc), đóng vì trùng, dừng việc, không thực hiện được,
 // sửa thiết bị, giao việc kinh doanh. Bám ServiceManagerHandlers, SalesTaskHandlers.AssignAsync của backend `main` (7c79fa8).
 // Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/" để chạy được bằng
 // node --test
 
 /** Text.Trim của backend: lý do dài hơn bị cắt, nên chặn ở ô nhập */
-export const CLAIM_REASON_MAX = 1000
 export const DUPLICATE_REASON_MAX = 500
 export const STOP_REASON_MAX = 1000
 export const NOT_FULFILLED_REASON_MAX = 1000
@@ -31,25 +30,9 @@ const tooLong = (text: string, max: number) => (text.trim().length > max ? `Tố
 
 type ClaimHolder = Pick<ServiceRequestView, 'claim'>
 
-/** Quyết định được khi đang chờ: lần đầu (SUBMITTED) hoặc khách xin xét lại (RECONSIDERATION_REQUESTED) */
-export const canDecideClaim = (r: ClaimHolder) =>
-  r.claim?.status === 'SUBMITTED' || r.claim?.status === 'RECONSIDERATION_REQUESTED'
+// Không còn quản lý duyệt / từ chối hỗ trợ (backend f302d0d bỏ POST .../claim-decision): hệ thống tự xét theo ảnh hiện trạng
 
-/**
- * Kỹ thuật viên đã gửi báo cáo đầu tiên của yêu cầu: chỉ khi đó quản lý mới duyệt / từ chối hỗ trợ thiên tai, vì quyết định dựa
- * trên ảnh và báo cáo của kỹ thuật viên. Buổi kiểm tra gửi kèm "ở lại sửa luôn" chỉ có `report`, chưa có `reportedAt` (backend
- * ghi giờ khi đóng buổi), nên xét cả hai; đã có hạng mục chẩn đoán cũng là đã báo cáo
- */
-export const technicianReported = (r: Pick<ServiceRequestView, 'visits' | 'items'>) =>
-  r.items.length > 0 || r.visits.some((v) => Boolean(v.reportedAt) || Boolean(v.report?.trim()))
-
-/** Từ chối bắt buộc lý do (khách đọc được) */
-export function claimReasonError(approve: boolean, reason: string) {
-  if (!approve && !reason.trim()) return 'Ghi lý do từ chối để khách biết.'
-  return tooLong(reason, CLAIM_REASON_MAX)
-}
-
-/** Hạng mục chỉ chọn "Gói bảo vệ thiên tai" khi hỗ trợ đã được duyệt */
+/** Hạng mục chỉ chọn "Gói bảo vệ thiên tai" khi hỗ trợ đã được duyệt (tự động) */
 export const disasterCoverageAllowed = (r: ClaimHolder) => r.claim?.status === 'APPROVED'
 
 /** Còn việc xét bảo hành: yêu cầu đang mở, chưa có hạng mục (chưa kiểm tra) hoặc còn hạng mục chưa xét */

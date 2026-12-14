@@ -5,7 +5,6 @@ import { Combobox } from '@/components/common/ui/combobox'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, fieldMessageId } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
-import { LegacyWardLookup } from '@/features/pre-surveys/LegacyWardLookup'
 import { coverageText } from '@/features/scheduling/schedulingDisplay'
 import { useHcmCommunesQuery } from '@/hooks/useCommunes'
 import { useSetSiteLocationMutation } from '@/hooks/usePreSurveys'
@@ -79,16 +78,6 @@ export function SiteLocationDialog({ siteId, onClose }: { siteId: string; onClos
           describedBy={fieldMessageId('site-ward')}
         />
       </Field>
-      <div className="mt-3">
-        <LegacyWardLookup
-          returnFocusTo="site-ward"
-          disabled={save.isPending}
-          onPick={(pick) => {
-            setWard(pick.ward)
-            setFieldError(null)
-          }}
-        />
-      </div>
       {communes.isError && (
         <Notice tone="danger" className="mt-4">
           Không tải được danh sách phường, xã.{' '}

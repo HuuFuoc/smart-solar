@@ -414,14 +414,6 @@ describe('8. Ca không hợp lệ của lệnh ghi (API thật)', { skip }, () =
       'lịch đã có người nhận',
     )
     await reject('G03', 'CUSTOMER2', 'GET', `/chat/sessions/${state.chatSession}`, undefined, 'phiên của người khác')
-    await reject(
-      'G05',
-      null,
-      'GET',
-      '/administrative-units/legacy-lookup?q=a&provinceCode=79',
-      undefined,
-      'từ khoá 1 ký tự',
-    )
     await reject('A04', 'MANAGER', 'GET', '/admin/after-sales/dashboard', undefined, 'sai vai trò')
     await reject('A11', 'SALES', 'GET', '/admin/operational-zones/coverage?provinceCode=79', undefined, 'sai vai trò')
     await reject(

@@ -34,11 +34,6 @@ export type CoverageRequest = {
   expectedRevision?: number | null
 }
 
-export type DecisionRequest = {
-  approve?: boolean
-  reason?: string | null
-}
-
 export type DisputeReviewRequest = {
   requireRework?: boolean
   note?: string | null
