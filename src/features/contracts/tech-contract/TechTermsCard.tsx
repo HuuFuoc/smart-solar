@@ -69,7 +69,7 @@ export function TechTermsCard({ contract: c }: { contract: ContractView }) {
             {sections.length === 0 ? (
               <p className="text-body text-fg-2">Chưa có điều khoản.</p>
             ) : (
-              <div className="space-y-5 text-body text-fg-2">
+              <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-2 text-body text-fg-2 [overflow-wrap:anywhere]">
                 {sections.map((s, i) => (
                   <section key={`${i}-${s.heading ?? ''}`} className="space-y-4">
                     {s.heading && <h3 className="text-body font-bold text-fg">{s.heading}</h3>}

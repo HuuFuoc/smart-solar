@@ -8,7 +8,6 @@ import { ErrorLine } from '@/features/installation-projects/formParts'
 import { contractErrorMessage, contractTitle, warrantyText } from '@/features/contracts/contractDisplay'
 import {
   activeWarrantyOptions,
-  CONTRACT_TERMS_MAX,
   defaultWarrantyOption,
   termsError,
   warrantyMonthsToSend,
@@ -185,14 +184,14 @@ export function ContractTermsDialog({
           error={fieldError ?? undefined}
           hint={
             target.mode === 'edit'
-              ? `Tối đa ${CONTRACT_TERMS_MAX} ký tự. Để trống là hợp đồng không có điều khoản.`
-              : `Tối đa ${CONTRACT_TERMS_MAX} ký tự. Để trống thì dùng điều khoản của ${target.mode === 'create' ? 'báo giá' : 'phiên bản hiện tại'}.`
+              ? 'Không giới hạn độ dài; giữ nguyên xuống dòng. Để trống là hợp đồng không có điều khoản.'
+              : `Không giới hạn độ dài; giữ nguyên xuống dòng. Để trống thì dùng điều khoản của ${target.mode === 'create' ? 'báo giá' : 'phiên bản hiện tại'}.`
           }
         >
           <Textarea
             id="contract-terms"
-            rows={8}
-            maxLength={CONTRACT_TERMS_MAX}
+            rows={12}
+            className="max-h-[60vh] overflow-y-auto"
             value={terms}
             disabled={busy}
             aria-invalid={fieldError ? true : undefined}

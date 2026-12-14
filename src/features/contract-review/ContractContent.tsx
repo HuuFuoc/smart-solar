@@ -25,6 +25,7 @@ import type {
 import type { ContractServicePackageView } from '@/types/res/paymentPlanRes'
 import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 import { formatMoney } from '@/utils/format'
+import { TermsText } from '@/features/contracts/TermsText'
 
 // Nội dung hợp đồng để duyệt và để ký: vẽ đúng dữ liệu backend trả, không tự dựng lại hay tự tính. Khi có nội dung đã khoá để ký thì
 // dùng nội dung đó. Tách riêng khách hàng, thiết bị, bảo hành, điều khoản thanh toán; hạn trả từng đợt là câu backend soạn (`dueText`,
@@ -210,7 +211,8 @@ export function ContractContent({
       <Panel>
         <PanelHeader title="Điều khoản" />
         {c.terms ? (
-          <div className="max-h-96 overflow-y-auto text-body whitespace-pre-line text-fg-2">{c.terms}</div>
+          // Toàn văn hợp đồng do máy chủ soạn (ĐIỀU 1–10), không giới hạn độ dài; hiện đúng chữ, không tự soạn lại
+          <TermsText text={c.terms} />
         ) : (
           <Notice>Hợp đồng không ghi điều khoản riêng.</Notice>
         )}

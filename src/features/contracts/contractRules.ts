@@ -12,8 +12,13 @@ import type { ContractPaymentView } from '@/types/res/staffPaymentsRes'
 // doanh, quản lý chỉ đọc. Chỉ để bật / tắt nút và báo lỗi trước khi gửi; backend vẫn kiểm lại. Không import giá trị qua "@/" để
 // chạy được bằng node --test
 
-/** Điều khoản dài hơn bị backend cắt (Trim 8000) */
-export const CONTRACT_TERMS_MAX = 8000
+/**
+ * Điều khoản hợp đồng không giới hạn ký tự (backend 9a1b0f6, cột PostgreSQL text, không bao giờ cắt). Ba lệnh nhận điều khoản
+ * (POST /api/quotations/{id}/contracts, PUT /api/contracts/{id}, POST /api/contracts/{id}/amendments) chỉ nhận thân request tới
+ * 1 MiB, quá thì máy chủ trả 413. Kiểm trước để báo rõ thay vì chờ 413; chừa 4 KB cho các trường khác của request
+ */
+export const CONTRACT_TERMS_BODY_MAX_BYTES = 1024 * 1024
+const BODY_RESERVE_BYTES = 4 * 1024
 /** Cột rejection_reason */
 export const REJECTION_REASON_MAX = 2000
 
@@ -125,9 +130,12 @@ export function amendBlocker(c: ContractView, versions: ContractView[]): string 
   return draft ? `Đang có phụ lục nháp (phiên bản ${draft.version}); phát hành bản đó trước.` : null
 }
 
-/** Ô điều khoản */
+/** Ô điều khoản: không giới hạn ký tự, chỉ chặn khi thân request vượt giới hạn 1 MiB của máy chủ (đếm byte UTF-8 sau khi mã JSON) */
 export function termsError(text: string) {
-  return text.trim().length > CONTRACT_TERMS_MAX ? `Điều khoản tối đa ${CONTRACT_TERMS_MAX} ký tự.` : null
+  const bytes = new TextEncoder().encode(JSON.stringify(text.trim())).length
+  return bytes > CONTRACT_TERMS_BODY_MAX_BYTES - BODY_RESERVE_BYTES
+    ? 'Điều khoản quá lớn để gửi (vượt giới hạn 1 MB của máy chủ). Rút gọn rồi lưu lại.'
+    : null
 }
 
 /** Lý do từ chối bản ký (backend: CONTRACT_REJECTION_REASON_REQUIRED) */

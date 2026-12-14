@@ -150,6 +150,28 @@ const warranty = (months: number | null) =>
 
 const dots = '<span class="dots"></span>'
 
+/**
+ * Dòng chỉ mẫu hợp đồng chính thức hiện hành của backend mới có (ContractTemplate.Marker, 9a1b0f6). Khi điều khoản có dòng này thì
+ * `terms` đã là toàn văn hợp đồng (căn cứ pháp lý, ĐIỀU 1–10, Bên A là Smart Solar, Bên B là khách hàng): bản in chỉ in đúng văn bản
+ * đó, không ghép thêm các điều do giao diện tự soạn. Hợp đồng ký trước đó giữ bản in cũ
+ */
+export const FORMAL_TERMS_MARKER = 'ĐIỀU 7. QUYỀN VÀ NGHĨA VỤ CỦA BÊN A'
+export const isFormalTerms = (terms: string | null | undefined) => (terms ?? '').includes(FORMAL_TERMS_MARKER)
+
+/** Toàn văn của máy chủ: dòng "ĐIỀU n." và dòng IN HOA thành tiêu đề, còn lại mỗi dòng một đoạn; không đổi chữ nào */
+function formalTermsHtml(terms: string) {
+  return terms
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) =>
+      /^ĐIỀU \d+\./.test(line) || (/\p{Lu}/u.test(line) && !/\p{Ll}/u.test(line) && !/^\d/.test(line))
+        ? `<h2>${esc(line)}</h2>`
+        : `<p>${esc(line)}</p>`,
+    )
+    .join('\n  ')
+}
+
 export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: ContractPrintInput) {
   const p = (c.pricingSnapshot ?? {}) as PricingSnapshot
   const cus = (c.customerSnapshot ?? {}) as CustomerSnapshot
@@ -255,7 +277,58 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
         .join('')
     : '<p>Không có.</p>'
 
-  const body = `
+  // Hợp đồng theo mẫu chính thức hiện hành: chỉ in văn bản máy chủ đã soạn. Bản có giá trị là PDF hợp đồng đã ký trên hệ thống
+  const formalBody = `
+  <header class="motto">
+    <div class="nation">CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+    <div class="slogan">Độc lập - Tự do - Hạnh phúc</div>
+  </header>
+
+  <h1>HỢP ĐỒNG<br>CUNG CẤP VÀ LẮP ĐẶT HỆ THỐNG ĐIỆN MẶT TRỜI</h1>
+  <p class="number">Số: ${esc(c.contractNumber)}, phiên bản ${c.version}${c.previousContractId ? ' (phụ lục)' : ''}</p>
+
+  <div class="code">
+    <div><b>Mã nội dung</b> (hệ thống Smart Solar cấp khi phát hành hợp đồng):</div>
+    <div class="hash">${esc(hash || 'chưa phát hành')}</div>
+    <div class="code-note">Bản in để tham khảo. Bản có giá trị là bản PDF hợp đồng đã ký trên hệ thống Smart Solar.</div>
+  </div>
+
+  <section class="party">
+    <p class="party-title">BÊN A: SMART SOLAR (ĐƠN VỊ CUNG CẤP VÀ LẮP ĐẶT)</p>
+    <p>Theo thông tin pháp lý của Smart Solar ghi trên bản PDF hợp đồng.</p>
+  </section>
+
+  <section class="party">
+    <p class="party-title">BÊN B: KHÁCH HÀNG</p>
+    <table>
+      <tr><td>Họ và tên</td><td>${esc(customerName) || dots}</td></tr>
+      <tr><td>Điện thoại</td><td>${esc(cus.customerPhone) || dots}</td></tr>
+      <tr><td>Email</td><td>${esc(customerEmail) || dots}</td></tr>
+      <tr><td>Công trình</td><td>${esc(cus.propertyName) || dots}</td></tr>
+      <tr><td>Địa chỉ công trình</td><td>${esc(addressText) || dots}</td></tr>
+    </table>
+  </section>
+
+  <div class="terms formal">
+  ${formalTermsHtml(c.terms ?? '')}
+  </div>
+
+  <section class="sign">
+    <div>
+      <p class="role">ĐẠI DIỆN BÊN A</p>
+      <p class="hint">(Ký, ghi rõ họ tên, đóng dấu)</p>
+      <div class="space"></div>
+      <p class="name">&nbsp;</p>
+    </div>
+    <div>
+      <p class="role">ĐẠI DIỆN BÊN B</p>
+      <p class="hint">(Ký, ghi rõ họ tên)</p>
+      <div class="space"></div>
+      <p class="name">${esc(customerName)}</p>
+    </div>
+  </section>`
+
+  const legacyBody = `
   <header class="motto">
     <div class="nation">CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
     <div class="slogan">Độc lập - Tự do - Hạnh phúc</div>
@@ -418,6 +491,7 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
     </div>
   </section>`
 
+  const body = isFormalTerms(c.terms) ? formalBody : legacyBody
   const title = `Hợp đồng ${c.contractNumber}`
   // Chân trang bằng ô lề của @page (Chrome, Edge 131+); trình duyệt không hỗ trợ thì vẫn còn mã ở khung đầu trang
   const footerLeft = `${cssText(`Hợp đồng số ${c.contractNumber}, phiên bản ${c.version}`)} "\\A" ${cssText(`Mã nội dung: ${hash}`)}`
@@ -437,6 +511,10 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
   @media screen { body { max-width: 165mm; margin: 0 auto; padding: 16px; } }
   p { margin: 0 0 4pt; text-align: justify; }
   .terms p { text-align: left; }
+  /* Điều khoản dài (không giới hạn, backend 9a1b0f6) chảy sang nhiều trang: không chặn ngắt trang, không cắt chữ */
+  .terms { overflow: visible; }
+  .terms p { overflow-wrap: anywhere; orphans: 2; widows: 2; }
+  .terms.formal h2 { break-after: avoid; }
   b { font-weight: bold; }
   .motto { text-align: center; font-weight: bold; }
   .motto .slogan { display: inline-block; padding-bottom: 2pt; border-bottom: 0.75pt solid #000; }

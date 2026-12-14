@@ -124,7 +124,9 @@ describe('thời hạn bảo hành và điều khoản', () => {
 
   test('điều khoản tối đa 8000 ký tự', () => {
     assert.equal(termsError('Điều 1'), null)
-    assert.match(termsError('x'.repeat(8001)), /8000/)
+    // 9a1b0f6: không giới hạn ký tự; chỉ chặn khi thân request vượt 1 MiB
+    assert.equal(termsError('x'.repeat(8001)), null)
+    assert.match(termsError('x'.repeat(1024 * 1024)), /1 MB/)
   })
 })
 

@@ -112,8 +112,7 @@ export const CONTRACT_DOCUMENT_LINKS = import.meta.env?.VITE_CONTRACT_DOCUMENT_L
 
 /** Giới hạn của backend (cột trong DB, Trim của ContractHandlers) */
 export const CONTRACT_LIMITS = {
-  /** Điều khoản dài hơn bị backend cắt */
-  termsLength: 8000,
+  // Điều khoản không còn giới hạn ký tự (backend 9a1b0f6: cột text, không cắt); chỉ thân request bị giới hạn 1 MiB (413)
   /** Lý do từ chối bản ký */
   rejectionReasonLength: 2000,
   /** Mỗi người 10 lệnh ghi / phút, 60 lệnh đọc / phút */

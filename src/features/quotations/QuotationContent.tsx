@@ -10,6 +10,7 @@ import {
 } from '@/features/quotations/quotationDisplay'
 import type { QuotationLineView, QuotationView } from '@/types/res/quotationsRes'
 import { cx } from '@/utils/cx'
+import { TermsText } from '@/features/contracts/TermsText'
 
 // Các khối chỉ để xem của một báo giá lắp đặt: dòng hàng, tổng tiền, điều khoản. Nhân viên và khách dùng chung
 
@@ -133,7 +134,8 @@ export function QuotationTerms({ quotation }: { quotation: QuotationView }) {
       {quotation.terms && (
         <div>
           <h3 className="text-body font-semibold text-fg">Điều khoản</h3>
-          <p className="mt-1 max-w-[72ch] text-body whitespace-pre-line text-fg-2">{quotation.terms}</p>
+          {/* Không giới hạn độ dài (backend 9a1b0f6): khung cuộn, giữ xuống dòng, không cắt */}
+          <TermsText text={quotation.terms} className="mt-1 max-w-[72ch]" />
         </div>
       )}
       {quotation.notes && (

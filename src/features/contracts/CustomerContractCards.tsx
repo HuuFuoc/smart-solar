@@ -244,7 +244,8 @@ export function ContractTerms({ terms }: { terms: string | null }) {
       {sections.length === 0 ? (
         <p className="mt-1">Chưa có điều khoản.</p>
       ) : (
-        <div className="mt-1">
+        // Toàn văn hợp đồng có khi trên 20.000 ký tự (backend 9a1b0f6): khung cuộn, không cắt
+        <div className="mt-1 max-h-[70vh] overflow-y-auto pr-2 [overflow-wrap:anywhere]">
           {sections.map((s, i) => (
             <section key={`${i}-${s.heading ?? ''}`}>
               {s.heading && <h4>{s.heading}</h4>}

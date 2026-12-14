@@ -629,6 +629,8 @@ const STATUS_MESSAGES: Record<number, string> = {
   404: 'Nội dung có thể đã bị xoá, hoặc đường dẫn không đúng.',
   409: 'Dữ liệu đã tồn tại trên hệ thống.',
   410: 'Chức năng này đã đổi cách làm. Tải lại trang để dùng cách mới.',
+  // Thân request quá lớn (vd. điều khoản hợp đồng vượt 1 MiB); máy chủ có thể trả 413 không kèm ApiResponse
+  413: 'Nội dung gửi lên quá lớn (vượt giới hạn 1 MB của máy chủ). Rút gọn rồi gửi lại.',
   422: 'Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra lại.',
   429: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
   500: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',

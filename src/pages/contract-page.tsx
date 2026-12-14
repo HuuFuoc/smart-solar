@@ -79,6 +79,7 @@ import { EquipmentLookup } from '@/features/equipment-lookup/EquipmentLookup'
 import { ROUTES, withId } from '@/routes/paths'
 import { isFeatureUnavailable, pendingMigrationsOf } from '@/services/api/errors'
 import type { ContractView } from '@/types/res/customerContractsRes'
+import { TermsText } from '@/features/contracts/TermsText'
 
 // Chi tiết một phiên bản hợp đồng lắp đặt, dùng chung kinh doanh, quản lý, quản trị theo quyền của backend: bản nháp tự lập khi
 // khách đồng ý báo giá; quản lý / quản trị soạn, phát hành, gắn PDF, gửi ký, duyệt bản ký, lập phụ lục, xác nhận tiền mặt; kinh
@@ -307,7 +308,11 @@ function ContentPanel({ contract: c }: { contract: ContractView }) {
         />
         <section>
           <h3 className="text-body font-medium text-fg">Điều khoản</h3>
-          <p className="mt-1 text-body whitespace-pre-line text-fg-2">{c.terms || 'Chưa có điều khoản.'}</p>
+          {c.terms ? (
+            <TermsText text={c.terms} className="mt-1" />
+          ) : (
+            <p className="mt-1 text-body text-fg-2">Chưa có điều khoản.</p>
+          )}
         </section>
         {c.discard && (
           <Notice title={`Bản nháp đã huỷ lúc ${formatMoment(c.discard.discardedAt)}`}>
