@@ -130,7 +130,6 @@ export function TechJobPage() {
         const sim = job.selectedSimulation
         const map = addressMapUrl(formatAddress(p))
         const progress = technicianProgressMeta(job, now)
-        const upcoming = now < new Date(job.startsAt).getTime()
 
         const w = weekdayOf(job.startsAt)
         const dayStyle = DAY_STYLES[w]
@@ -169,7 +168,7 @@ export function TechJobPage() {
           },
           { label: 'Hoàn thành biên bản', state: isSurveyCompleted ? 'done' : 'todo' },
         ]
-        const next: TrackerNext = isSurveyCompleted
+        const next: TrackerNext | null = isSurveyCompleted
           ? { tone: 'ok', title: 'Đã hoàn thành khảo sát', body: 'Lập báo giá cho khách ở khối Báo giá bên dưới.' }
           : isSurveyStarted
             ? {
@@ -177,12 +176,13 @@ export function TechJobPage() {
                 title: 'Nhập số đo, chụp ảnh mái rồi hoàn thành khảo sát',
                 action: { label: 'Tới biên bản', icon: 'edit_note', target: 'survey-section' },
               }
-            : {
-                tone: upcoming ? 'info' : 'danger',
-                title: overdue ? 'Đã qua giờ hẹn mà chưa bắt đầu khảo sát' : 'Tới công trình và bắt đầu khảo sát',
-                body: 'Gọi khách trước khi tới ít nhất 15 phút và mang theo số liệu khách khai để đối chiếu.',
-                action: { label: 'Tới khối khảo sát', icon: 'play_arrow', target: 'survey-section' },
-              }
+            : overdue
+              ? {
+                  tone: 'danger',
+                  title: 'Đã qua giờ hẹn mà chưa bắt đầu khảo sát',
+                  action: { label: 'Tới khối khảo sát', icon: 'play_arrow', target: 'survey-section' },
+                }
+              : null
 
         return (
           <div className="space-y-6">
