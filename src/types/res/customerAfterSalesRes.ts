@@ -383,6 +383,36 @@ export type InstalledAssetView = {
   offSiteStatus?: string | null
   /** "Đang bảo hành" / "Đang sửa chữa" đi cùng offSiteStatus */
   offSiteLabel?: string | null
+  /** Thiết bị được ghi hỏng, không hoạt động từ lúc này (tách với trạng thái vòng đời: thiết bị ACTIVE vẫn có thể hỏng) */
+  nonOperationalSince?: string | null
+  nonOperationalReason?: string | null
+  /** Thiết bị mới đã thay thiết bị này (backend 9bff5a9) */
+  replacedByAssetId?: string | null
+  /** Lần mua thiết bị thay thế gần nhất của thiết bị này (backend 9bff5a9); không có là chưa từng mở */
+  replacementPurchase?: AssetReplacementPurchaseView | null
+}
+
+/**
+ * Mua thiết bị thay thế gần nhất của một thiết bị (AssetReplacementPurchaseView, backend 9bff5a9). ON_SITE: kỹ thuật viên mở trong buổi
+ * hẹn (không có phiếu nhận); OFF_SITE: thiết bị mang về xưởng không sửa được. `isOpen` là còn đang xử lý
+ */
+export type AssetReplacementPurchaseView = {
+  surveyRequestId: string
+  origin: 'ON_SITE' | 'OFF_SITE' | (string & {})
+  /** Trạng thái yêu cầu khảo sát, viết như backend (vd. Scheduled) */
+  status: string
+  isOpen: boolean
+  originServiceRequestId: string
+  originPickupItemId: string | null
+  originServiceItemId: string | null
+  appointmentId: string | null
+  appointmentStatus: string | null
+  quotationId: string | null
+  quotationStatus: string | null
+  contractId: string | null
+  contractNumber: string | null
+  contractStatus: string | null
+  openedAt: string
 }
 
 /** GET .../installations/{projectId}/warranty: bảo hành lắp đặt của một công trình */

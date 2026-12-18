@@ -147,6 +147,25 @@ export function groupEquipmentWarranty(assets: InstalledAssetView[]) {
   return [...groups.values()]
 }
 
+/** Trạng thái vòng đời của thiết bị (InstalledAssetStatuses); tách với hỏng (nonOperationalSince) và bảo hành */
+export const ASSET_LIFECYCLE_STATUSES: Record<string, { label: string; tone: Tone }> = {
+  ACTIVE: { label: 'Đang lắp tại công trình', tone: 'ok' },
+  PENDING_ACCEPTANCE: { label: 'Chờ nghiệm thu', tone: 'info' },
+  REPLACED: { label: 'Đã thay ra', tone: 'neutral' },
+}
+export const assetLifecycleMeta = (status: string) =>
+  ASSET_LIFECYCLE_STATUSES[status] ?? { label: 'Không xác định', tone: 'neutral' as Tone }
+
+/**
+ * Thiết bị cần nói riêng với khách (backend 9bff5a9): đang hỏng, có lần mua thiết bị thay thế, hoặc đã được thay bằng thiết bị mới.
+ * Thiết bị ACTIVE vẫn có thể hỏng; bảo hành của thiết bị cũ không chuyển sang thiết bị mua mới
+ */
+export const assetsNeedingNotice = <
+  T extends Pick<InstalledAssetView, 'nonOperationalSince' | 'replacementPurchase' | 'replacedByAssetId'>,
+>(
+  assets: T[],
+) => assets.filter((a) => a.nonOperationalSince || a.replacementPurchase || a.replacedByAssetId)
+
 /** "Còn hạn (đến 10/10/2036)". Backend chỉ ghi hạn bảo hành lắp đặt cho yêu cầu báo lỗi */
 export function installationWarrantyText(r: ServiceRequestView) {
   if (!r.installationWarrantyEndsAt) return 'Hợp đồng không ghi thời hạn'

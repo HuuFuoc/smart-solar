@@ -202,7 +202,7 @@ export function repairTimeWarning(v: TechnicianVisitView, now = Date.now()): str
  * Tình hình các hạng mục theo AfterSalesWorkflow.NextStatus: còn đang đánh giá bảo hành (backend tự quyết, 9b9a1c5), chờ báo giá, chờ khách đồng ý và
  * trả tiền, hay đã có việc được phép làm. Chỉ để kỹ thuật viên biết đang chờ gì; nút Bắt đầu làm vẫn để backend quyết định
  */
-export type Readiness = 'decision' | 'quotation' | 'payment' | 'ready' | 'none'
+export type Readiness = 'decision' | 'quotation' | 'payment' | 'ready' | 'purchase' | 'none'
 
 /** Khách phải trả: cả hạng mục, hoặc phần bảo hành không chịu của hạng mục được bảo hành một phần */
 export const needsQuotation = (i: Pick<ServiceItemView, 'coverage' | 'payableRemedies'>) =>
@@ -224,16 +224,23 @@ export function coveredCharges(i: Pick<ServiceItemView, 'payableRemedies'>, kind
   return payable ? [...new Set(kinds)].filter((k) => !payable.includes(k)) : []
 }
 
-export function readiness(items: ServiceItemView[]): { state: Readiness; count: number } {
+export function readiness(
+  items: ServiceItemView[],
+  repairMethods: Record<string, string | null> = {},
+): { state: Readiness; count: number } {
   const count = (test: (i: ServiceItemView) => boolean) => items.filter(test).length
   const undecided = count((i) => i.coverage === 'PENDING' && i.status === 'OPEN')
   if (undecided > 0) return { state: 'decision', count: undecided }
-  const toQuote = count((i) => needsQuotation(i) && i.status === 'OPEN')
+  const toQuote = count(
+    (i) => needsQuotation(i) && i.status === 'OPEN' && !isReplacementSale(i, repairMethods[i.itemId]),
+  )
   if (toQuote > 0) return { state: 'quotation', count: toQuote }
   const quoted = count((i) => i.status === 'QUOTED')
   if (quoted > 0) return { state: 'payment', count: quoted }
   const authorized = count((i) => i.status === 'AUTHORIZED')
   if (authorized > 0) return { state: 'ready', count: authorized }
+  const purchase = replacementSaleItems(items, repairMethods).length
+  if (purchase > 0) return { state: 'purchase', count: purchase }
   return { state: 'none', count: 0 }
 }
 
@@ -288,15 +295,86 @@ export const REPAIR_QUOTE_NOTE_MAX = 1000
 export const REPAIR_QUOTE_CUSTOM_NAME_MAX = 200
 
 /** Hạng mục khách phải trả (quản lý đã xét là CHARGEABLE / DISASTER_PROTECTION) và chưa được duyệt làm: phải có trong báo giá */
-export const quotableItems = <T extends Pick<ServiceItemView, 'coverage' | 'status' | 'payableRemedies'>>(items: T[]) =>
-  items.filter((i) => needsQuotation(i) && (i.status === 'OPEN' || i.status === 'QUOTED'))
+/**
+ * Hạng mục thay thiết bị mới khách tự trả (ItemCoverages.IsReplacementSale, backend 9bff5a9): cách sửa là thay thiết bị và hạng mục
+ * tính tiền (hay hỗ trợ thiên tai cũ) không có phần bảo hành, hoặc bảo hành một phần để lại tiền thiết bị (REPLACEMENT phải trả).
+ * View hạng mục không có cách sửa: truyền `repairMethod` khi đọc được từ chẩn đoán (kỹ thuật viên, quản lý). Thiếu cách sửa thì chỉ
+ * nhận ra trường hợp bảo hành một phần; còn lại backend từ chối báo giá (AFTER_SALES_REPLACEMENT_REQUIRES_PURCHASE)
+ */
+export function isReplacementSale(
+  i: Pick<ServiceItemView, 'coverage' | 'payableRemedies'>,
+  repairMethod?: string | null,
+): boolean {
+  if (i.payableRemedies?.includes('REPLACEMENT')) return true
+  return (
+    repairMethod === 'REPLACEMENT' &&
+    (i.coverage === 'CHARGEABLE' || i.coverage === 'DISASTER_PROTECTION') &&
+    !(i.payableRemedies?.length ?? 0)
+  )
+}
+
+/** Cách sửa theo mã hạng mục, lấy từ danh sách chẩn đoán (bối cảnh bảo hành của buổi hẹn, chẩn đoán của quản lý) */
+export const repairMethodsOf = (items: Pick<ServiceItemDiagnosisView, 'itemId' | 'repairMethod'>[] | undefined) =>
+  Object.fromEntries((items ?? []).map((i) => [i.itemId, i.repairMethod])) as Record<string, string | null>
+
+/**
+ * Hạng mục cần báo giá: khách phải trả, đang mở hoặc đã báo giá. Hạng mục thay thiết bị mới khách trả còn mở thì không báo giá ở
+ * đây mà kỹ thuật viên mời khách mua thiết bị thay thế (Flow 2); hạng mục đã báo giá từ trước giữ nguyên
+ */
+export const quotableItems = <T extends Pick<ServiceItemView, 'itemId' | 'coverage' | 'status' | 'payableRemedies'>>(
+  items: T[],
+  repairMethods: Record<string, string | null> = {},
+) =>
+  items.filter(
+    (i) =>
+      needsQuotation(i) &&
+      (i.status === 'QUOTED' || (i.status === 'OPEN' && !isReplacementSale(i, repairMethods[i.itemId]))),
+  )
+
+/** Hạng mục thay thiết bị mới đang mở, chờ khách quyết định mua thiết bị thay thế */
+export const replacementSaleItems = <
+  T extends Pick<ServiceItemView, 'itemId' | 'coverage' | 'status' | 'payableRemedies'>,
+>(
+  items: T[],
+  repairMethods: Record<string, string | null> = {},
+) => items.filter((i) => i.status === 'OPEN' && isReplacementSale(i, repairMethods[i.itemId]))
 
 /** Báo giá được khi yêu cầu không phải bảo trì của gói, buổi hẹn chưa bị từ chối và còn hạng mục khách phải trả */
-export const canQuoteRepair = (v: Pick<TechnicianVisitView, 'requestKind' | 'status' | 'items'>) =>
-  v.requestKind !== 'MAINTENANCE' && v.status !== 'DECLINED' && quotableItems(v.items).length > 0
+export const canQuoteRepair = (
+  v: Pick<TechnicianVisitView, 'requestKind' | 'status' | 'items'>,
+  repairMethods: Record<string, string | null> = {},
+) => v.requestKind !== 'MAINTENANCE' && v.status !== 'DECLINED' && quotableItems(v.items, repairMethods).length > 0
 
-export const CUSTOM_COMPONENT_KINDS = ['PARTS', 'LABOR', 'TRANSPORT'] as const
+/**
+ * Loại của dòng tự nhập (backend 9bff5a9): chỉ nhân công, vận chuyển. Vật tư luôn chọn từ danh mục để backend phân loại theo loại
+ * sản phẩm; dòng vật tư tự nhập ở bản cũ chỉ để xem, không gửi lại
+ */
+export const CUSTOM_COMPONENT_KINDS = ['LABOR', 'TRANSPORT'] as const
 export type CustomComponentKind = (typeof CUSTOM_COMPONENT_KINDS)[number]
+
+/** Thiết bị theo dõi theo từng máy (ProductTypes.TrackedEquipmentTypes): không bán như vật tư sửa chữa */
+export const WHOLE_DEVICE_TYPES = ['SOLAR_PANEL', 'INVERTER', 'BATTERY', 'METER'] as const
+
+/** Sản phẩm là cả thiết bị (theo mã loại sản phẩm, không theo tên) */
+export const isWholeDeviceType = (productType: string | null | undefined) =>
+  (WHOLE_DEVICE_TYPES as readonly string[]).includes(productType?.trim().toUpperCase() ?? '')
+
+/** Sản phẩm danh mục dùng được trong báo giá sửa chữa: mọi loại trừ thiết bị nguyên chiếc */
+export const repairCatalogProducts = <T extends { productType?: string | null }>(products: T[]) =>
+  products.filter((p) => !isWholeDeviceType(p.productType))
+
+/** Loại tiền backend gán cho sản phẩm danh mục (ServiceQuotationTechnicianPricing): vận chuyển, dịch vụ khác là nhân công, còn lại vật tư */
+export function catalogComponentKind(productType: string | null | undefined): 'PARTS' | 'LABOR' | 'TRANSPORT' {
+  const type = productType?.trim().toUpperCase() ?? ''
+  if (type === 'TRANSPORT') return 'TRANSPORT'
+  return type === 'INSTALLATION_LABOR' || type === 'OTHER_SERVICE' ? 'LABOR' : 'PARTS'
+}
+
+/** Dòng của bản báo giá cũ không gửi lại được: vật tư tự nhập (backend chỉ nhận LABOR / TRANSPORT) và thiết bị nguyên chiếc */
+export const isHistoricalOnlyComponent = (c: { source?: string | null; kind: string; productType: string | null }) =>
+  c.source === 'CUSTOM'
+    ? !(CUSTOM_COMPONENT_KINDS as readonly string[]).includes(c.kind)
+    : isWholeDeviceType(c.productType)
 
 /**
  * Dòng kỹ thuật viên tự nhập ngoài danh mục (backend 5c63168): không có sản phẩm, không tạo sản phẩm danh mục. Số lượng, đơn giá giữ
@@ -403,6 +481,23 @@ export const repairQuoteBody = (lines: RepairQuoteLine[], note: string) => ({
   repairWarrantyMonths: null,
   note: note.trim() || null,
 })
+
+/**
+ * Câu báo lỗi theo trường của 400 AFTER_SALES_VALIDATION_FAILED khi gửi báo giá kỹ thuật viên: `customComponents` là dòng tự nhập
+ * không hợp lệ (từ 9bff5a9 chỉ nhận nhân công, vận chuyển). null thì dùng câu chung của mã lỗi
+ */
+export function repairQuoteServerError(error: {
+  code?: string | null
+  fieldErrors?: Record<string, string>
+}): string | null {
+  if (error.code !== 'AFTER_SALES_VALIDATION_FAILED') return null
+  const fields = Object.keys(error.fieldErrors ?? {}).map((f) => f.toLowerCase())
+  if (fields.includes('customcomponents'))
+    return 'Dòng tự nhập chỉ là nhân công hoặc vận chuyển, có tên, số lượng và đơn giá VND nguyên dương. Vật tư chọn từ danh mục.'
+  if (fields.includes('lines'))
+    return 'Mỗi hạng mục khách phải trả cần một dòng báo giá, mỗi sản phẩm chỉ một dòng, số lượng lớn hơn 0.'
+  return null
+}
 
 /** Thêm sản phẩm vào dòng báo giá; đã có thì cộng số lượng (backend không nhận hai dòng một sản phẩm trong một hạng mục) */
 export function addComponent(components: RepairQuoteLine['components'], productId: string, quantity: number) {

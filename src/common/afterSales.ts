@@ -124,6 +124,8 @@ export const SERVICE_OUTCOMES: Record<string, string> = {
   REPAIRED: 'Đã sửa xong',
   MAINTENANCE_DONE: 'Đã bảo trì xong',
   CUSTOMER_ABSENT: 'Khách vắng nhà',
+  // Backend 9bff5a9: thiết bị hỏng không sửa, khách mua thiết bị mới theo hợp đồng riêng (yêu cầu kết thúc NOT_COMPLETED)
+  REPLACEMENT_PURCHASE: 'Không sửa, khách mua thiết bị thay thế',
 }
 
 /** ItemCoverages: ai chịu chi phí của một hạng mục */
@@ -332,6 +334,8 @@ export const CUSTOMER_NOTIFICATION_TYPES: Record<string, string> = {
   EQUIPMENT_NOT_REPAIRED: 'Thiết bị không sửa được',
   EQUIPMENT_RETURN_RECEIPT_REQUESTED: 'Thiết bị đã trả lại, mời bạn xác nhận đã nhận',
   UNREPAIRED_RETURN_AUTHORIZED: 'Smart Solar sẽ trả lại thiết bị chưa sửa được',
+  // Mua thiết bị thay thế tại công trình (backend 9bff5a9): yêu cầu khảo sát mua thiết bị mới, hợp đồng riêng
+  REPLACEMENT_PURCHASE_OPENED: 'Đã mở yêu cầu mua thiết bị mới thay thiết bị hỏng',
   // Trước khi lắp đặt (CustomerNotificationTypes): không có requestId / subscriptionId, trang thông báo dẫn theo loại
   SURVEY_APPOINTMENT_BOOKED: 'Đã đặt lịch khảo sát',
   SURVEY_APPOINTMENT_CONFIRMED: 'Đã có kỹ thuật viên nhận lịch khảo sát',

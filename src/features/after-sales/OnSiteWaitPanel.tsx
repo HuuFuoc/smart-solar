@@ -12,10 +12,12 @@ import {
   FINISH_NOTE_MAX,
   onSiteBlock,
   readiness,
+  repairMethodsOf,
   repairTimeWarning,
   type Readiness,
 } from '@/features/after-sales/technicianVisitRules'
 import { useNow } from '@/hooks/useNow'
+import { useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
 import { useContinueRepairMutation, useFinishOnSiteMutation } from '@/hooks/useTechnicianAfterSales'
 import { isApiError, rateLimitedMessage } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
@@ -30,6 +32,8 @@ const READINESS_TEXT: Record<Readiness, (count: number) => string> = {
     `Còn ${n} hạng mục khách phải trả tiền chưa có báo giá. Bấm "Lập báo giá cho khách" ở khối Hạng mục.`,
   payment: (n) => `Còn ${n} hạng mục đã báo giá, chờ khách đồng ý và thanh toán.`,
   ready: (n) => `${n} hạng mục đã được phép làm. Bấm Bắt đầu làm.`,
+  purchase: (n) =>
+    `Còn ${n} hạng mục thay thiết bị mới khách tự trả, không báo giá sửa chữa. Mời khách mua thiết bị thay thế; khách không mua thì kết thúc buổi.`,
   none: () => 'Không còn hạng mục nào được làm. Kết thúc buổi bảo hành, bảo trì.',
 }
 
@@ -51,7 +55,8 @@ export function OnSiteWaitPanel({ visit }: { visit: TechnicianVisitView }) {
   const [finishing, setFinishing] = useState(false)
   const now = useNow()
   const busy = proceed.isPending || finish.isPending
-  const status = readiness(visit.items)
+  const context = useWarrantyContextQuery(visit.visitId)
+  const status = readiness(visit.items, repairMethodsOf(context.data?.items))
   const warning = repairTimeWarning(visit, now)
 
   async function continueRepair() {

@@ -67,9 +67,12 @@ type Choice = { coverage: string; reason: string; repairMethod: string }
 function StructuredOptions({
   request,
   diagnosis,
+  repairMethod,
 }: {
   request: ServiceRequestView
   diagnosis: ServiceItemDiagnosisView
+  /** Cách sửa đang chọn: thay thiết bị thì không chọn được gói thiên tai (AFTER_SALES_DISASTER_REPLACEMENT_EXCLUDED, 9bff5a9) */
+  repairMethod: string
 }) {
   return (
     <>
@@ -77,7 +80,10 @@ function StructuredOptions({
         Chưa chốt được
       </option>
       {STRUCTURED_COVERAGES.map((coverage) => {
-        const { blocked } = coverageCheck(diagnosis.evaluation, coverage, request)
+        const blocked =
+          coverage === 'DISASTER_PROTECTION' && repairMethod === 'REPLACEMENT'
+            ? 'không hỗ trợ thay thiết bị mới'
+            : coverageCheck(diagnosis.evaluation, coverage, request).blocked
         const label = COVERAGE_LABELS[coverage]!
         return (
           <option key={coverage} value={coverage} disabled={blocked !== null}>
@@ -145,6 +151,8 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
     const check = choice.coverage ? coverageCheck(structured.evaluation, choice.coverage, request) : null
     if (!check || check.blocked) return 'Chưa chốt được chi phí: xác nhận các điều khoản còn thiếu trước.'
     if (!choice.repairMethod) return 'Chọn cách sửa.'
+    if (choice.coverage === 'DISASTER_PROTECTION' && choice.repairMethod === 'REPLACEMENT')
+      return 'Gói bảo vệ thiên tai không hỗ trợ mua thiết bị mới: chọn khách trả tiền hoặc đổi cách sửa.'
     if (check.reasonRequired && !choice.reason.trim())
       return 'Hợp đồng cũ không ghi điều khoản bảo hành: ghi căn cứ vào ô ghi chú.'
     return null
@@ -186,7 +194,11 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
                     onChange={(e) => setChoice(item, { coverage: e.target.value })}
                   >
                     {structuredOf(item) ? (
-                      <StructuredOptions request={request} diagnosis={structuredOf(item)!} />
+                      <StructuredOptions
+                        request={request}
+                        diagnosis={structuredOf(item)!}
+                        repairMethod={choiceOf(item).repairMethod}
+                      />
                     ) : (
                       <>
                         <option value="INSTALLATION_WARRANTY" disabled={!request.withinInstallationWarranty}>
@@ -250,6 +262,14 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
                     onChange={(e) => setChoice(item, { reason: e.target.value })}
                   />
                 </Field>
+                {structuredOf(item) &&
+                  choiceOf(item).coverage === 'CHARGEABLE' &&
+                  choiceOf(item).repairMethod === 'REPLACEMENT' && (
+                    <p className="text-meta text-fg-2 sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                      Thay thiết bị khách trả tiền không báo giá sửa chữa: kỹ thuật viên mời khách mua thiết bị thay thế
+                      theo hợp đồng riêng.
+                    </p>
+                  )}
                 {checked && problemOf(item) && (
                   <p role="alert" className="text-meta text-danger sm:col-span-2 lg:col-span-1 xl:col-span-2">
                     {problemOf(item)}

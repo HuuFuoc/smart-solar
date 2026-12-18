@@ -30,6 +30,7 @@ import {
   canReportInspection,
   canReportWork,
   quotableItems,
+  repairMethodsOf,
 } from '@/features/after-sales/technicianVisitRules'
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
 import { ServiceQuotationsOnSite } from '@/features/after-sales/ServiceOnSitePanel'
@@ -49,6 +50,7 @@ import {
   useRespondVisitMutation,
   useStartVisitMutation,
 } from '@/hooks/useTechnicianAfterSales'
+import { useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
 import { errorMessage } from '@/services/api/errors'
 import { getEvidenceUrl } from '@/services/technicianAfterSalesService'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
@@ -208,6 +210,9 @@ export function TechAfterSalesVisitPage() {
   const { id } = useParams()
   const query = useMyVisitQuery(id)
   const pickups = usePickupReceiptsQuery(id)
+  // Cách sửa của hạng mục (view buổi hẹn không có): hạng mục thay thiết bị mới khách tự trả không báo giá ở đây
+  const context = useWarrantyContextQuery(id)
+  const methods = repairMethodsOf(context.data?.items)
   const receipts = pickups.data ?? []
   const respond = useRespondVisitMutation()
   const absence = useAbsenceMutation()
@@ -270,13 +275,13 @@ export function TechAfterSalesVisitPage() {
                         <PanelHeader title="Hạng mục" description={`${v.items.length} hạng mục`} />
                         <PanelBody className="space-y-4">
                           <ServiceItemList items={v.items} assets={v.assets} />
-                          {canQuoteRepair(v) && (
+                          {canQuoteRepair(v, methods) && (
                             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
                               <Button icon="request_quote" variant="soft" onClick={() => setDialog('quote')}>
                                 Lập báo giá cho khách
                               </Button>
                               <span className="text-body text-fg-2">
-                                {quotableItems(v.items).length} hạng mục khách phải trả
+                                {quotableItems(v.items, methods).length} hạng mục khách phải trả
                               </span>
                             </div>
                           )}

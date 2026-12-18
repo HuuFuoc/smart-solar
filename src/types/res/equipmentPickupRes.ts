@@ -91,7 +91,8 @@ export type PickupItemView = {
  */
 export type ReplacementPurchaseFact = {
   surveyRequestId: string
-  pickupItemId: string
+  /** null khi mở tại công trình (backend 9bff5a9); không dùng làm khoá hay tham số đường dẫn */
+  pickupItemId: string | null
   serviceRequestId: string
   /** Trạng thái yêu cầu khảo sát, viết như backend (vd. Scheduled) */
   surveyRequestStatus: string | null
@@ -104,6 +105,9 @@ export type ReplacementPurchaseFact = {
   contractNumber: string | null
   contractStatus: string | null
   openedAt: string
+  /** Thiết bị và hạng mục của lần mua (backend 9bff5a9); bản cũ không có */
+  assetId?: string | null
+  serviceItemId?: string | null
 }
 
 /** Phiếu nhận thiết bị: GET của khách / kỹ thuật viên / quản lý và mọi lệnh ghi trên phiếu đều trả view này */

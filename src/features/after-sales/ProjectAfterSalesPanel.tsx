@@ -4,7 +4,10 @@ import { Button, ButtonLink } from '@/components/common/ui/button'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
 import { MaintenanceDialog } from '@/features/after-sales/MaintenanceDialog'
+import { ReplacementPurchaseFacts } from '@/features/after-sales/ReplacementPurchaseFacts'
 import {
+  assetLifecycleMeta,
+  assetsNeedingNotice,
   byRequestRank,
   groupEquipmentWarranty,
   isFinalRequest,
@@ -16,7 +19,7 @@ import { assetTypeLabel, formatDateOnly, formatWarrantyMonths } from '@/features
 import { formatMoment, vnDate } from '@/features/scheduling/schedulingDisplay'
 import { useMyServiceRequestsQuery, useWarrantyQuery } from '@/hooks/useCustomerServiceRequests'
 import { ROUTES, withId } from '@/routes/paths'
-import type { WarrantyView } from '@/types/res/customerAfterSalesRes'
+import type { InstalledAssetView, WarrantyView } from '@/types/res/customerAfterSalesRes'
 
 // Khối bảo hành trên trang công trình đã bàn giao: hạn bảo hành, báo lỗi, đặt bảo trì lẻ, các yêu cầu đang mở, bảo hành của hãng
 // theo thiết bị. Kiểu thẻ của trang công trình phía khách (contract-detail.css)
@@ -34,6 +37,67 @@ function warrantyText(w: WarrantyView) {
   return 'Công trình chưa bàn giao.'
 }
 
+const assetName = (a: InstalledAssetView) => `${assetTypeLabel(a.assetType)} ${a.manufacturer} ${a.model}`
+
+/**
+ * Một thiết bị hỏng hoặc có lần mua thiết bị thay thế (backend 9bff5a9): serial, trạng thái vòng đời, hỏng từ lúc nào, thiết bị mới đã
+ * thay, và tiến độ mua (khảo sát, báo giá, hợp đồng riêng). Chỉ dẫn link tới trang khách có quyền xem (yêu cầu gốc, lịch khảo sát,
+ * hợp đồng mới). Bảo hành của thiết bị cũ không chuyển sang thiết bị mới
+ */
+function DamagedAssetCard({ asset, assets }: { asset: InstalledAssetView; assets: InstalledAssetView[] }) {
+  const lifecycle = assetLifecycleMeta(asset.status)
+  const replacement = asset.replacedByAssetId ? assets.find((a) => a.assetId === asset.replacedByAssetId) : undefined
+  const purchase = asset.replacementPurchase
+  return (
+    <li className="ct-box min-w-0 space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-body font-semibold wrap-break-word text-fg">{assetName(asset)}</p>
+        <Badge tone={lifecycle.tone}>{lifecycle.label}</Badge>
+      </div>
+      {asset.serialNumber && <p className="tnum text-meta text-fg-2">Serial: {asset.serialNumber}</p>}
+      {asset.nonOperationalSince && (
+        <p className="text-meta text-fg-2">
+          Không hoạt động từ <span className="tnum">{formatDateOnly(vnDate(asset.nonOperationalSince))}</span>
+          {asset.nonOperationalReason ? `: ${asset.nonOperationalReason}` : ''}
+        </p>
+      )}
+      {asset.replacedByAssetId && (
+        <p className="text-meta text-fg-2">
+          Đã thay bằng thiết bị mới
+          {replacement
+            ? `: ${assetName(replacement)}${replacement.serialNumber ? `, serial ${replacement.serialNumber}` : ''}`
+            : ''}
+          . Bảo hành của thiết bị cũ không chuyển sang thiết bị mới.
+        </p>
+      )}
+      {purchase && (
+        <>
+          <ReplacementPurchaseFacts
+            purchase={purchase}
+            viewer="customer"
+            contractHref={(id) => withId(ROUTES.customer.contract, id)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink
+              icon="visibility"
+              size="sm"
+              variant="info"
+              to={withId(ROUTES.customer.afterSalesRequest, purchase.originServiceRequestId)}
+            >
+              Xem yêu cầu gốc
+            </ButtonLink>
+            {purchase.isOpen && purchase.appointmentId && (
+              <ButtonLink icon="calendar_month" size="sm" variant="soft" to={ROUTES.customer.requests}>
+                Xem lịch khảo sát
+              </ButtonLink>
+            )}
+          </div>
+        </>
+      )}
+    </li>
+  )
+}
+
 // Màu nhãn loại thiết bị trên thẻ: tấm pin vàng nắng, inverter xanh, pin lưu trữ xanh dương
 const ASSET_TONES: Record<string, Tone> = { PANEL: 'warn', INVERTER: 'ok', BATTERY: 'info' }
 
@@ -44,6 +108,7 @@ export function ProjectAfterSalesPanel({ projectId }: { projectId: string }) {
   const mine = (requests.data ?? []).filter((r) => r.projectId === projectId).sort(byRequestRank('customer'))
   const open = mine.filter((r) => !isFinalRequest(r.status))
   const groups = warranty.data ? groupEquipmentWarranty(warranty.data.assets) : []
+  const damaged = warranty.data ? assetsNeedingNotice(warranty.data.assets) : []
 
   return (
     <Panel>
@@ -113,6 +178,19 @@ export function ProjectAfterSalesPanel({ projectId }: { projectId: string }) {
               )
             })}
           </ul>
+        )}
+
+        {damaged.length > 0 && (
+          <section aria-labelledby="damaged-equipment">
+            <h3 id="damaged-equipment" className="ct-eyebrow text-fg">
+              Thiết bị hỏng, mua thiết bị thay thế
+            </h3>
+            <ul className="mt-3 grid gap-3">
+              {damaged.map((a) => (
+                <DamagedAssetCard key={a.assetId} asset={a} assets={warranty.data?.assets ?? []} />
+              ))}
+            </ul>
+          </section>
         )}
 
         {groups.length > 0 && (

@@ -127,6 +127,8 @@ function PackageForm({
   const [imageFile, setImageFile] = useState<File | null>(null)
   // Tệp đã tải và xác minh: lưu gói lỗi thì lần sau chỉ lưu, không tải lại
   const [uploadedId, setUploadedId] = useState<string | null>(null)
+  // Gói vừa lưu khi máy chủ đổi mô tả: hiện mô tả đã lưu thay cho form
+  const [saved, setSaved] = useState<PackageView | null>(null)
   const image = { url: values.imageUrl, file: imageFile }
   const errors: PackageErrors = checked ? validatePackage(values) : {}
   const imageError = checked ? imageSourceError(image, IMAGE_PURPOSE, false) : undefined
@@ -176,11 +178,29 @@ function PackageForm({
           },
         )
       else toast.success(pkg ? `Đã lưu ${view.name}` : `Đã thêm ${view.name}`)
-      onDone()
+      // Backend 9bff5a9 thêm câu loại trừ vào mô tả gói thiên tai khi lưu: cho quản trị xem nguyên văn mô tả đã lưu
+      if ((view.description ?? '').trim() !== values.description.trim()) setSaved(view)
+      else onDone()
     } catch (error) {
       setRootError(submitError(error))
     }
   }
+
+  if (saved)
+    return (
+      <div className="space-y-4">
+        <DialogTitle>Đã lưu {saved.name}</DialogTitle>
+        <Notice tone="info">
+          Hệ thống đã bổ sung mô tả khi lưu. Khách, báo giá và hợp đồng dùng nguyên văn mô tả dưới đây.
+        </Notice>
+        <p className="max-w-[72ch] text-body whitespace-pre-line text-fg">{saved.description}</p>
+        <DialogFooter>
+          <Button icon="close" variant="secondary" onClick={onDone}>
+            Đóng
+          </Button>
+        </DialogFooter>
+      </div>
+    )
 
   return (
     <form

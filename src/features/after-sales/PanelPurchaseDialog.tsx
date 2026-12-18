@@ -241,6 +241,10 @@ export function PanelPurchaseDialog({
             {bundledKindLabel(kind)} tính theo tấm pin: {formatUnitPrice(pkg.price, 'PER_PANEL')}. Trả trước toàn bộ,
             không gộp với hợp đồng lắp đặt.
           </p>
+          {/* Điều khoản của gói đúng nguyên văn máy chủ trả (gói thiên tai có câu không hỗ trợ mua thiết bị mới, 9bff5a9) */}
+          {pkg.description && (
+            <p className="mt-2 max-w-[72ch] text-meta whitespace-pre-line text-fg-2">{pkg.description}</p>
+          )}
           <PackageFacts pkg={pkg} className="mt-4" />
 
           <div className="mt-4 space-y-4">

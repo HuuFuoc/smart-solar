@@ -5,11 +5,13 @@ import { QUOTATION_STATUSES } from '@/common/quotation'
 import { Badge, type Tone } from '@/components/common/ui/badge'
 import { KeyValueList, type KV } from '@/components/common/ui/lists'
 import { appointmentStatusMeta, formatMoment } from '@/features/scheduling/schedulingDisplay'
+import type { AssetReplacementPurchaseView } from '@/types/res/customerAfterSalesRes'
 import type { ReplacementPurchaseFact } from '@/types/res/equipmentPickupRes'
 
 // Theo dõi mua thiết bị thay thế (backend eaea35b, `replacementPurchase` của thiết bị mang đi sửa). Chỉ đọc, không có nút: kỹ thuật
 // viên mở ở buổi trả thiết bị không sửa được và đi theo quy trình hợp đồng lắp đặt mới. Thiết bị cũ ở lại hợp đồng gốc; thiết bị
-// mua mới thuộc hợp đồng mới với báo giá, thanh toán và bảo hành riêng, không tính vào tiền sửa chữa. Bước chưa tới thì ghi chưa có
+// mua mới thuộc hợp đồng mới với báo giá, thanh toán và bảo hành riêng, không tính vào tiền sửa chữa. Bước chưa tới thì ghi chưa có.
+// Backend 9bff5a9: cũng nhận lần mua gần nhất của một thiết bị (`replacementPurchase` của thiết bị, mở tại công trình hoặc từ xưởng)
 
 type Viewer = 'staff' | 'customer'
 type Meta = { label: string; tone: Tone }
@@ -43,14 +45,15 @@ export function ReplacementPurchaseFacts({
   viewer,
   contractHref,
 }: {
-  purchase: ReplacementPurchaseFact
+  purchase: ReplacementPurchaseFact | AssetReplacementPurchaseView
   viewer: Viewer
   /** Link tới chi tiết hợp đồng mới theo vai trò đang xem; không truyền thì chỉ hiện số hợp đồng */
   contractHref?: (contractId: string) => string
 }) {
+  const surveyStatus = 'surveyRequestStatus' in p ? p.surveyRequestStatus : p.status
   const facts: KV[] = [
     { k: 'Mở yêu cầu lúc', v: <span className="tnum">{formatMoment(p.openedAt)}</span> },
-    { k: 'Trạng thái khảo sát', v: p.surveyRequestStatus ? badge(surveyMeta(p.surveyRequestStatus)) : none('Chưa có') },
+    { k: 'Trạng thái khảo sát', v: surveyStatus ? badge(surveyMeta(surveyStatus)) : none('Chưa có') },
     {
       k: 'Lịch khảo sát',
       v: p.appointmentStatus ? badge(appointmentMeta(p.appointmentStatus, viewer)) : none('Chưa có lịch'),

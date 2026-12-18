@@ -41,7 +41,9 @@ function customerFamilies(e: RealtimeEnvelope): Family[] {
   // Đánh dấu đã đọc chỉ đổi danh sách thông báo (đồng bộ tab khác)
   if (e.eventType === 'NotificationRead') return out
   const type = e.notificationType
-  if (type.startsWith('SURVEY_')) out.push('customer.bookings', 'customer.dispatch')
+  // Mua thiết bị thay thế (9bff5a9) mở một yêu cầu khảo sát mới: lịch khảo sát cũng đổi
+  if (type.startsWith('SURVEY_') || type === 'REPLACEMENT_PURCHASE_OPENED')
+    out.push('customer.bookings', 'customer.dispatch')
   if (type.startsWith('CONTRACT_'))
     out.push('customer.contracts', 'customer.paymentPlan', 'customer.installations', 'customer.installationSchedules')
   if (type.startsWith('INSTALLATION_') || type === 'EQUIPMENT_SUBSTITUTION_RECORDED') {
@@ -53,7 +55,8 @@ function customerFamilies(e: RealtimeEnvelope): Family[] {
     e.resourceType === 'ServiceRequest' ||
     type.startsWith('EQUIPMENT_') ||
     type.startsWith('FREE_REPLACEMENT_') ||
-    type === 'UNREPAIRED_RETURN_AUTHORIZED'
+    type === 'UNREPAIRED_RETURN_AUTHORIZED' ||
+    type === 'REPLACEMENT_PURCHASE_OPENED'
   )
     out.push('customer.serviceRequests')
   if (e.resourceType === 'ServiceSubscription' || SUBSCRIPTION_TYPES.test(type)) out.push('customer.subscriptions')

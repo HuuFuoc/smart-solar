@@ -318,6 +318,13 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Thiết bị trả lại khi chưa sửa được cần khách xác nhận đã nhận lại, không phải nghiệm thu sửa chữa.',
   WARRANTY_REPLACEMENT_NOT_ELIGIBLE:
     'Thiết bị chưa được đổi mới miễn phí (chưa ghi không sửa được, hoặc hệ thống xét không đủ điều kiện). Thông tin đã được tải lại.',
+  // Mua thiết bị thay thế tại công trình (backend 9bff5a9)
+  AFTER_SALES_PARTS_REQUIRE_CATALOG_PRICING:
+    'Báo giá của kinh doanh chỉ tính nhân công và vận chuyển. Vật tư do kỹ thuật viên của yêu cầu chọn từ danh mục; thiết bị mới khách tự trả thì kỹ thuật viên mời khách mua thiết bị thay thế.',
+  AFTER_SALES_REPLACEMENT_REQUIRES_PURCHASE:
+    'Có hạng mục thay thiết bị mới khách tự trả, hoặc dòng báo giá là thiết bị nguyên chiếc (tấm pin, inverter, pin lưu trữ, đồng hồ). Thiết bị mới không báo giá ở đây: kỹ thuật viên mời khách mua thiết bị thay thế trong buổi hẹn. Bỏ dòng thiết bị rồi gửi lại.',
+  AFTER_SALES_DISASTER_REPLACEMENT_EXCLUDED:
+    'Gói bảo vệ thiên tai không hỗ trợ mua thiết bị mới. Hạng mục thay thiết bị chọn Khách trả tiền, hoặc đổi cách sửa thành sửa chữa.',
   // Đổi mới miễn phí và đăng ký thiết bị thay thế (backend 9b9a1c5)
   AFTER_SALES_REPLACEMENT_PRODUCT_INCOMPATIBLE:
     'Thiết bị thay thế không khớp: đổi mới miễn phí phải đúng sản phẩm của thiết bị gốc; thay đã trả tiền phải cùng loại thiết bị; hãng, model phải đúng danh mục.',

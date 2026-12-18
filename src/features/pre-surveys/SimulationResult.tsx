@@ -31,13 +31,12 @@ import {
   shadingMissingText,
   shadingSummary,
   simulationStatusMeta,
-  warningText,
 } from '@/features/pre-surveys/simulationDisplay'
 import type { SimulationDetail } from '@/types/res/simulationsRes'
 
 // Kết quả một lần mô phỏng (khách hàng và sales dùng chung, chỉ đọc).
 // Thứ tự theo điều người xem cần trước: lắp được bao nhiêu tấm, bao nhiêu kWp, ra bao nhiêu điện,
-// rồi bố trí (mặt bằng / 3D), sản lượng theo tháng, cảnh báo kỹ thuật, cuối cùng là các mục chi tiết gập lại.
+// rồi bố trí (mặt bằng / 3D), sản lượng theo tháng, cuối cùng là các mục chi tiết gập lại.
 // Sản lượng null thì hiện "chưa có dữ liệu", không bao giờ hiện 0 kWh.
 
 // three.js chỉ tải khi mở góc nhìn 3D
@@ -58,15 +57,6 @@ const SCENE_ANGLES: SegmentedOption<SceneView>[] = [
 ]
 
 const NO_3D = 'Không vẽ được 3D trên trình duyệt này. Mặt bằng và số liệu vẫn đúng.'
-
-// Ghi chú về danh mục hoặc nguồn số liệu, không phải việc kỹ sư cần kiểm tra tại công trình.
-// FLUSH_MOUNT_THERMAL_ASSUMPTION đã nói ở phần sản lượng theo tháng
-const HIDDEN_WARNINGS = new Set([
-  'MOUNTING_SYSTEM_REQUIREMENTS_UNAVAILABLE',
-  'MANUFACTURER_VALUES_NOT_INDEPENDENTLY_VERIFIED',
-  'PRODUCT_INSTALLATION_SPEC_INVALID',
-  'FLUSH_MOUNT_THERMAL_ASSUMPTION',
-])
 
 /** Địa điểm chưa có toạ độ thì cảnh 3D lấy mặt trời ở giữa TP.HCM, chỉ để vẽ bóng minh hoạ; không dùng tính sản lượng */
 const HCM_CENTER = { latitude: 10.78, longitude: 106.7 }
@@ -119,11 +109,6 @@ function resultSummary(detail: SimulationDetail) {
 export function SimulationResult({ detail, staleNote }: { detail: SimulationDetail; staleNote?: ReactNode }) {
   const location = surfaceLocation(detail)
   const summary = resultSummary(detail)
-  // Lý do chưa trừ bóng che đã nói riêng ở ResultNotices
-  const shadingNoted = shadingMissingText(detail.shading) !== null
-  const warnings = detail.warnings.filter(
-    (warning) => !HIDDEN_WARNINGS.has(warning.code) && !(shadingNoted && warning.code === 'SHADING_NOT_APPLIED'),
-  )
   return (
     <div className="space-y-6">
       <ResultHeader detail={detail} staleNote={staleNote} />
@@ -137,15 +122,6 @@ export function SimulationResult({ detail, staleNote }: { detail: SimulationDeta
       <ResultNotices detail={detail} location={location} />
       <LayoutSection detail={detail} summary={summary} />
       <EnergySection detail={detail} />
-      {warnings.length > 0 && (
-        <Notice tone="warn" title="Cần kỹ sư kiểm tra trước khi lắp">
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            {warnings.map((warning) => (
-              <li key={warning.code}>{warningText(warning, isRegionalBasis(detail.estimateBasis))}</li>
-            ))}
-          </ul>
-        </Notice>
-      )}
       <SimulationDetails detail={detail} location={location} />
     </div>
   )

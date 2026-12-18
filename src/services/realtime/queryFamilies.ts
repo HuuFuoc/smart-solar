@@ -34,7 +34,8 @@ export const FAMILY_KEYS: Record<Family, readonly Key[]> = {
     [...customerInstallationKeys.all, 'handover'],
   ],
   'customer.installationSchedules': [installationScheduleKeys.customer()],
-  'customer.serviceRequests': [customerServiceKeys.requests()],
+  // Thiết bị của công trình (hỏng, mua thiết bị thay thế, 9bff5a9) đổi theo yêu cầu bảo hành, sửa chữa
+  'customer.serviceRequests': [customerServiceKeys.requests(), [...customerServiceKeys.all, 'warranty']],
   'customer.subscriptions': [customerAfterSalesKeys.subscriptions(), [...customerAfterSalesKeys.all, 'panel-coverage']],
   'technician.jobs': [technicianJobKeys.all],
   // visits() gồm cả visit(visitId); mã yêu cầu dịch vụ không phải mã lượt hẹn
