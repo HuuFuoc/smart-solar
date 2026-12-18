@@ -113,9 +113,9 @@ function warningWithNumbers(warning: SimulationWarning): string | null {
     return `Khoảng cách hàng ${gap} mm nhỏ hơn mức ước tính để tránh bóng đổ ${estimate} mm (ngày hạ chí và đông chí, 9 giờ đến 15 giờ).`
   }
   if (warning.code === 'ENERGY_PROVIDER_FAILED') {
-    return 'PVGIS chưa trả sản lượng cho ít nhất một kịch bản; chạy lại sau ít phút.'
+    return 'Chưa tính xong sản lượng cho một cách lắp; chạy lại sau ít phút.'
   }
-  if (warning.code === 'CLIMATE_PROVIDER_FAILED') return 'Chưa lấy được số liệu khí hậu từ NASA POWER.'
+  if (warning.code === 'CLIMATE_PROVIDER_FAILED') return 'Chưa lấy được số liệu khí hậu; chạy lại sau ít phút.'
   return null
 }
 

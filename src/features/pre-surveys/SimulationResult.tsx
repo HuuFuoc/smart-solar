@@ -59,6 +59,15 @@ const SCENE_ANGLES: SegmentedOption<SceneView>[] = [
 
 const NO_3D = 'Không vẽ được 3D trên trình duyệt này. Mặt bằng và số liệu vẫn đúng.'
 
+// Ghi chú về danh mục hoặc nguồn số liệu, không phải việc kỹ sư cần kiểm tra tại công trình.
+// FLUSH_MOUNT_THERMAL_ASSUMPTION đã nói ở phần sản lượng theo tháng
+const HIDDEN_WARNINGS = new Set([
+  'MOUNTING_SYSTEM_REQUIREMENTS_UNAVAILABLE',
+  'MANUFACTURER_VALUES_NOT_INDEPENDENTLY_VERIFIED',
+  'PRODUCT_INSTALLATION_SPEC_INVALID',
+  'FLUSH_MOUNT_THERMAL_ASSUMPTION',
+])
+
 /** Địa điểm chưa có toạ độ thì cảnh 3D lấy mặt trời ở giữa TP.HCM, chỉ để vẽ bóng minh hoạ; không dùng tính sản lượng */
 const HCM_CENTER = { latitude: 10.78, longitude: 106.7 }
 
@@ -111,9 +120,10 @@ export function SimulationResult({ detail, staleNote }: { detail: SimulationDeta
   const location = surfaceLocation(detail)
   const summary = resultSummary(detail)
   // Lý do chưa trừ bóng che đã nói riêng ở ResultNotices
-  const warnings = shadingMissingText(detail.shading)
-    ? detail.warnings.filter((warning) => warning.code !== 'SHADING_NOT_APPLIED')
-    : detail.warnings
+  const shadingNoted = shadingMissingText(detail.shading) !== null
+  const warnings = detail.warnings.filter(
+    (warning) => !HIDDEN_WARNINGS.has(warning.code) && !(shadingNoted && warning.code === 'SHADING_NOT_APPLIED'),
+  )
   return (
     <div className="space-y-6">
       <ResultHeader detail={detail} staleNote={staleNote} />
