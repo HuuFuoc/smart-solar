@@ -225,9 +225,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           run={() => send.mutateAsync({ visitId: visit.visitId, body })}
           onClose={() => setConfirming(false)}
         >
-          <p>
-            {noFault ? 'Không phát hiện lỗi.' : `${body.items?.length ?? 0} hạng mục hỏng.`} Gửi rồi không sửa được.
-          </p>
+          <p>{noFault ? 'Không phát hiện lỗi.' : `${body.items?.length ?? 0} hạng mục hỏng.`}</p>
         </ContractConfirmDialog>
       )}
     </div>
@@ -352,7 +350,7 @@ export function WorkReportForm({
         <ul className="divide-y divide-line">
           {authorized.map((item) => (
             <li key={item.itemId} className="space-y-3 py-4 first:pt-0">
-              <p className="text-body font-medium text-fg">{item.description}</p>
+              <p className="text-title font-semibold text-fg">{item.description}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Kết quả" htmlFor={`result-${item.itemId}`}>
                   <Input
@@ -532,12 +530,9 @@ export function WorkReportForm({
           run={submit}
           onClose={() => setConfirming(false)}
         >
-          <p>
-            {replacements.length > 0
-              ? `${replacements.length} thiết bị thay thế, chờ khách nghiệm thu mới hoạt động. `
-              : ''}
-            Gửi rồi không sửa được.
-          </p>
+          {replacements.length > 0 && (
+            <p>{replacements.length} thiết bị thay thế, chờ khách nghiệm thu mới hoạt động.</p>
+          )}
         </ContractConfirmDialog>
       )}
     </div>

@@ -14,6 +14,7 @@ import {
   mergeHistory,
   quantityText,
   rangeError,
+  sensorModelLabel,
   vnDayEnd,
   vnDayStart,
 } from '@/features/iot/iotRules'
@@ -112,7 +113,7 @@ function DeviceFacts({ device }: { device: IotProjectDeviceView }) {
       columns={2}
       items={[
         { k: 'Thiết bị', v: `${device.displayName} (${device.deviceId})` },
-        { k: 'Cảm biến', v: `${device.sensorModel ?? 'Không ghi'}, dải đo ${formatAmps(device.maxCurrentAmps)}` },
+        { k: 'Cảm biến', v: sensorModelLabel(device.sensorModel) },
         { k: 'Gắn lúc', v: formatReadingTime(device.boundAt) },
         { k: 'Nhận số đo gần nhất', v: device.lastReadingAt ? formatReadingTime(device.lastReadingAt) : 'Chưa có' },
         { k: 'Chu kỳ gửi', v: `${device.expectedReportIntervalSeconds} giây / lần` },

@@ -4,16 +4,16 @@ import {
   componentKey,
   componentKindLabel,
   componentUnit,
-  coverageLabel,
+  coverageText,
   formatVnd,
   isCustomComponent,
   itemStatusMeta,
   quotationStatusMeta,
+  staffNote,
   visitPurposeLabel,
   visitStatusMeta,
 } from '@/features/after-sales/serviceDisplay'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
-import { remediesText } from '@/features/warranty/warrantyDisplay'
 import { formatQuantity } from '@/features/quotations/quotationDisplay'
 import { formatAppointment, formatMoment } from '@/features/scheduling/schedulingDisplay'
 import type {
@@ -59,7 +59,7 @@ export function ServiceItemList({ items, assets = [] }: { items: ServiceItemView
         return (
           <li key={item.itemId} className="space-y-1 py-3 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-body font-medium text-fg">{item.description}</p>
+              <p className="text-title font-semibold text-fg">{item.description}</p>
               <Badge tone={status.tone}>{status.label}</Badge>
               {item.isSupplementary && <Badge tone="neutral">Phát sinh khi sửa</Badge>}
             </div>
@@ -75,14 +75,9 @@ export function ServiceItemList({ items, assets = [] }: { items: ServiceItemView
               ))}
             <p className="text-body text-fg-2">Chẩn đoán: {item.diagnosis}</p>
             {item.requiredParts && <p className="text-body text-fg-2">Vật tư cần: {item.requiredParts}</p>}
-            <p className="text-body text-fg-2">
-              Chi phí: {coverageLabel(item.coverage)}
-              {item.coverageReason && ` (${item.coverageReason})`}
-            </p>
-            {(item.payableRemedies?.length ?? 0) > 0 && (
-              <p className="text-body text-fg-2">
-                Bảo hành chịu: {remediesText(item.coveredRemedies)}. Khách trả: {remediesText(item.payableRemedies)}
-              </p>
+            <p className="text-body text-fg-2">{coverageText(item)}</p>
+            {staffNote(item.coverageReason) && (
+              <p className="text-meta text-fg-2">Ghi chú: {staffNote(item.coverageReason)}</p>
             )}
             {item.workResult && <p className="text-body text-fg">Kết quả: {item.workResult}</p>}
             {item.partsUsed && <p className="text-body text-fg-2">Vật tư đã dùng: {item.partsUsed}</p>}
@@ -159,7 +154,7 @@ export function QuotationDetail({ quotation }: { quotation: ServiceQuotationView
           {quotation.lines.map((line, index) => (
             <Tr key={line.itemId ?? index}>
               <Td label="Hạng mục" className="text-fg">
-                {line.description}
+                <span className="text-title font-semibold">{line.description}</span>
                 {line.components && line.components.length > 0 && (
                   <ul className="mt-1 space-y-0.5 text-meta text-fg-2">
                     {line.components.map((c, i) => (

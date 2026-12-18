@@ -62,7 +62,7 @@ export function EntitlementPanel({ request, canAct }: { request: ServiceRequestV
             return (
               <li key={item.itemId} className="space-y-3 py-4 first:pt-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-body font-medium text-fg">{item.description}</p>
+                  <p className="text-title font-semibold text-fg">{item.description}</p>
                   {outcome && <Badge tone="info">{outcome.label}</Badge>}
                 </div>
                 {outcome?.who && <p className="text-body text-fg-2">{outcome.who}</p>}

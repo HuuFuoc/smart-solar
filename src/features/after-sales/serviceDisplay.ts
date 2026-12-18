@@ -31,6 +31,43 @@ export type ServiceViewer = 'customer' | 'manager' | 'sales'
 export const requestKindLabel = (kind: string) => SERVICE_REQUEST_KINDS[kind] ?? kind
 export const visitPurposeLabel = (purpose: string) => VISIT_PURPOSES[purpose] ?? purpose
 export const coverageLabel = (coverage: string) => ITEM_COVERAGES[coverage] ?? coverage
+
+/** Nhãn phương thức khắc phục, viết thường để ghép câu */
+const REMEDY_WORDS: Record<string, string> = {
+  REPAIR: 'sửa chữa',
+  REPLACEMENT: 'thay thiết bị',
+  PARTS: 'linh kiện',
+  LABOR: 'nhân công',
+  TRANSPORT: 'vận chuyển',
+}
+const remedyWords = (remedies: readonly string[] | null | undefined) =>
+  (remedies ?? [])
+    .map((r) => REMEDY_WORDS[r])
+    .filter(Boolean)
+    .join(', ')
+
+/**
+ * Một câu ngắn về ai trả chi phí của hạng mục, dựng từ mã bảo hành và phần khách trả. Không dùng câu giải thích tiếng Anh backend
+ * ghi khi tự xét bảo hành
+ */
+export function coverageText(item: {
+  coverage: string
+  coveredRemedies?: readonly string[] | null
+  payableRemedies?: readonly string[] | null
+}) {
+  if (item.coverage === 'PENDING') return 'Chi phí: đang xét bảo hành.'
+  if (item.coverage === 'CHARGEABLE') return 'Chi phí: khách trả.'
+  const label = ITEM_COVERAGES[item.coverage]
+  if (!label) return 'Chi phí: chưa xác định.'
+  const payable = remedyWords(item.payableRemedies)
+  if (!payable) return `Chi phí: ${label} chi trả, khách không mất phí.`
+  const covered = remedyWords(item.coveredRemedies)
+  return `Chi phí: ${label} chi trả${covered ? ` ${covered}` : ' một phần'}; khách trả ${payable}.`
+}
+
+/** Câu nhân viên tự ghi (tiếng Việt có dấu) thì hiện; câu máy của backend (tiếng Anh, không dấu) thì bỏ */
+export const staffNote = (text: string | null | undefined) =>
+  text && /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(text) ? text.trim() : null
 export const outcomeLabel = (outcome: string) => SERVICE_OUTCOMES[outcome] ?? outcome
 export const salesTaskTypeLabel = (type: string) => SALES_TASK_TYPES[type] ?? type
 export const salesTaskStatusLabel = (status: string) => SALES_TASK_STATUSES[status] ?? status

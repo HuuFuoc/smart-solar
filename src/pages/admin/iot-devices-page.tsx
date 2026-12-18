@@ -13,6 +13,7 @@ import { Pagination } from '@/components/common/ui/pagination'
 import { EmptyState, ErrorState, Skeleton, UnavailableState } from '@/components/common/ui/states'
 import { Table, Td, Th, Tr } from '@/components/common/ui/table'
 import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
+import { DeviceCurrentHistory } from '@/features/iot/DeviceCurrentHistory'
 import { DeviceKeyDialog, type DeviceKey } from '@/features/iot/DeviceKeyDialog'
 import { RegisterDeviceDialog } from '@/features/iot/RegisterDeviceDialog'
 import {
@@ -22,7 +23,7 @@ import {
   formatReadingTime,
   iotErrorMessage,
 } from '@/features/iot/iotDisplay'
-import { formatAmps } from '@/features/iot/iotRules'
+import { sensorModelLabel } from '@/features/iot/iotRules'
 import { shortCode } from '@/features/pre-surveys/preSurveyDisplay'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
@@ -120,8 +121,7 @@ function DeviceDetailDialog({
                     </Badge>
                   ),
                 },
-                { k: 'Cảm biến', v: d.sensorModel ?? 'Không ghi' },
-                { k: 'Dải đo', v: formatAmps(d.maxCurrentAmps) },
+                { k: 'Cảm biến', v: sensorModelLabel(d.sensorModel) },
                 { k: 'Nhận số đo gần nhất', v: d.lastSeenAt ? formatReadingTime(d.lastSeenAt) : 'Chưa có' },
                 { k: 'Phiên bản khoá', v: `${d.secretVersion}, đổi lúc ${formatReadingTime(d.secretRotatedAt)}` },
                 {
@@ -137,6 +137,7 @@ function DeviceDetailDialog({
                 { k: 'Đăng ký lúc', v: formatReadingTime(d.createdAt) },
               ]}
             />
+            {d.currentBinding && <DeviceCurrentHistory projectId={d.currentBinding.projectId} deviceId={d.deviceId} />}
             {d.status === 'DISABLED' && (
               <Notice tone="warn" title={`Khoá lúc ${formatReadingTime(d.disabledAt)}`}>
                 {d.disabledReason ?? 'Không ghi lý do.'}
@@ -330,10 +331,7 @@ export function AdminIotDevicesPage() {
                         <p className="tnum font-medium text-fg">{d.deviceId}</p>
                         <p className="text-meta text-fg-2">{d.displayName}</p>
                       </Td>
-                      <Td label="Cảm biến">
-                        <p>{d.sensorModel ?? 'Không ghi'}</p>
-                        <p className="tnum text-meta text-fg-2">Dải đo {formatAmps(d.maxCurrentAmps)}</p>
-                      </Td>
+                      <Td label="Cảm biến">{sensorModelLabel(d.sensorModel)}</Td>
                       <Td label="Trạng thái">
                         <Badge tone={st.tone}>{st.label}</Badge>
                       </Td>

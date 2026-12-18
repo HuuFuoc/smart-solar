@@ -189,7 +189,7 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
               return (
                 <li key={i.itemId} className="space-y-2 py-3 first:pt-0 last:pb-0">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="text-body font-medium text-fg">{i.description}</span>
+                    <span className="text-title font-semibold text-fg">{i.description}</span>
                     {state && <Badge tone={state.tone}>{state.label}</Badge>}
                   </p>
                   <p className="text-body text-fg-2">
@@ -234,7 +234,7 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
         <details>
           <summary className="cursor-pointer text-body font-medium text-fg">Điều khoản bảo hành trong hợp đồng</summary>
           <div className="mt-3">
-            <WarrantySchedule items={contractTerms(c)} state={c.warrantyScheduleState} />
+            <WarrantySchedule items={contractTerms(c)} state={c.warrantyScheduleState} acceptedAt={c.handoverAt} />
           </div>
         </details>
       </PanelBody>

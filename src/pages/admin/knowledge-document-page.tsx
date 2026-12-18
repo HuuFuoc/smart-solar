@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { KNOWLEDGE_CATEGORIES } from '@/common/knowledge'
 import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
+import { BusyOverlay } from '@/components/common/ui/busy-overlay'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, Input, Select } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
@@ -183,6 +184,8 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
   const approvals = [...(d.publicationApprovals ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   async function run(key: string, action: () => Promise<unknown>, success: string, limited = false) {
+    // Một thao tác ghi một lúc: lớp phủ chặn bấm thêm, khoá này chặn cả lần gọi trùng trước khi kịp vẽ lại
+    if (busyKey !== null) return false
     setBusyKey(key)
     try {
       await action()
@@ -216,8 +219,17 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
     setConfirm(null)
   }
 
+  const overlayLabel = busyKey?.startsWith('reindex-')
+    ? 'Đang xếp lượt nạp lại…'
+    : busyKey?.startsWith('retry-')
+      ? 'Đang xếp lượt chạy lại…'
+      : confirm?.kind === 'archive'
+        ? 'Đang lưu trữ tài liệu…'
+        : 'Đang gỡ công bố…'
+
   return (
     <>
+      <BusyOverlay show={busyKey !== null} label={overlayLabel} detail="Chờ máy chủ trả lời, không đóng trang." />
       <PageHeader
         meta={
           <>
@@ -328,7 +340,6 @@ function DocumentView({ document: d }: { document: KnowledgeDocumentView }) {
                       Tải lên {formatMoment(v.createdAt)}
                       {v.ingestedAt && <p>Nạp xong {formatMoment(v.ingestedAt)}</p>}
                       {v.publishedAt && <p>Công bố {formatMoment(v.publishedAt)}</p>}
-                      {v.sharedScopeApprovedAt && <p>Duyệt chia sẻ {formatMoment(v.sharedScopeApprovedAt)}</p>}
                     </Td>
                     <Td label="Thao tác" className="text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">

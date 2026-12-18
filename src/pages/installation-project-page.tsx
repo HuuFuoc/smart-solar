@@ -31,10 +31,9 @@ import {
 import { customerAcceptanceBlockers } from '@/features/installation-projects/acceptanceRules'
 import { EquipmentLookup } from '@/features/equipment-lookup/EquipmentLookup'
 import { StaffContractedEquipment } from '@/features/installations/ContractedEquipment'
-import { EnergyEstimatePanel } from '@/features/installations/EnergyEstimatePanel'
 import { StaffIotPanel } from '@/features/iot/StaffIotPanel'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
-import { useEnergyMonitoringQuery, useInstallationProjectQuery } from '@/hooks/useManagerInstallations'
+import { useInstallationProjectQuery } from '@/hooks/useManagerInstallations'
 import type { InstallationStaffView } from '@/types/res/managerInstallationsRes'
 
 const projectTitle = (p: InstallationStaffView) => p.site?.propertyName || `Dự án ${shortCode(p.projectId)}`
@@ -258,7 +257,6 @@ function RecordPanel({ project }: { project: InstallationStaffView }) {
 function InstallationProjectPage() {
   const { id } = useParams()
   const query = useInstallationProjectQuery(id)
-  const energy = useEnergyMonitoringQuery(id ?? '')
   const role = useAuth().user?.role
   const isManager = role === 'manager'
   const isAdmin = role === 'admin'
@@ -354,9 +352,6 @@ function InstallationProjectPage() {
                 )}
                 <div id="installed-equipment" className="sv-card scroll-mt-6">
                   <EquipmentLookup scope={{ projectId: p.projectId }} />
-                </div>
-                <div className="sv-card">
-                  <EnergyEstimatePanel query={energy} />
                 </div>
                 <div className="sv-card">
                   <StaffIotPanel projectId={p.projectId} projectStatus={p.status} />

@@ -133,6 +133,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
       },
     ],
   },
+  // Thu tiền, Gói đi kèm hợp đồng, Việc của kinh doanh không hiện trên menu quản trị; đường dẫn vẫn mở được từ các trang khác
   admin: {
     key: 'admin',
     name: 'Quản trị hệ thống',
@@ -147,7 +148,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
           { label: 'Khu vực phục vụ', to: ROUTES.admin.zones, icon: 'map' },
           { label: 'Điều phối', to: ROUTES.admin.dispatch, icon: 'support_agent' },
           { label: 'Hợp đồng', to: ROUTES.admin.contracts, icon: 'history_edu', alsoActiveOn: [ROUTES.admin.contract] },
-          { label: 'Thu tiền', to: ROUTES.admin.payments, icon: 'payments' },
           { label: 'Lịch thi công', to: ROUTES.admin.installationSchedules, icon: 'event_note' },
           { label: 'Thi công', to: ROUTES.admin.installations, icon: 'construction' },
           { label: 'Bảo hành, sửa chữa', to: ROUTES.admin.afterSales, icon: 'build' },
@@ -157,10 +157,8 @@ export const PORTALS: Record<PortalKey, Portal> = {
         label: 'Sau bán',
         items: [
           { label: 'Gói dịch vụ', to: ROUTES.admin.packages, icon: 'shield' },
-          { label: 'Gói đi kèm hợp đồng', to: ROUTES.admin.bundledPackages, icon: 'inventory_2' },
           { label: 'Gói khách đã mua', to: ROUTES.admin.subscriptions, icon: 'card_membership' },
           { label: 'Thời hạn bảo hành', to: ROUTES.admin.warrantyOptions, icon: 'verified_user' },
-          { label: 'Việc của kinh doanh', to: ROUTES.admin.salesTasks, icon: 'assignment' },
           { label: 'Báo cáo', to: ROUTES.admin.reports, icon: 'monitoring' },
         ],
       },

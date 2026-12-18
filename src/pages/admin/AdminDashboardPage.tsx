@@ -18,12 +18,11 @@ import { useAdminUsersQuery } from '@/hooks/useAdminUsers'
 import { useDispatchQueueQuery } from '@/hooks/useDispatch'
 import { useInstallationProjectsQuery, useReadyContractsQuery } from '@/hooks/useManagerInstallations'
 import { useServiceRequestsQuery } from '@/hooks/useManagerAfterSales'
-import { useProductsQuery } from '@/hooks/useProducts'
 import { useOperationalZonesQuery, useTechniciansQuery } from '@/hooks/useTechnicianAdmin'
 import { ROUTES } from '@/routes/paths'
 
-// /admin/dashboard. Thứ tự: tài chính hợp đồng (ô số hiện tại, ô số trong kỳ, xu hướng, phân tích) → vận hành (hiện tại) → việc cần
-// xử lý. Kỳ và khu vực nằm trên địa chỉ trang (?tu=&den=&khu=) như trang Báo cáo; chỉ áp cho khối tài chính, vì các danh sách
+// /admin/dashboard. Thứ tự: dự án thi công theo trạng thái và việc cần xử lý → tài chính hợp đồng (biểu đồ hiện tại, trong kỳ, xu
+// hướng, phân tích) → vận hành (hiện tại) → hoạt động gần đây. Kỳ và khu vực nằm trên địa chỉ trang (?tu=&den=&khu=) như trang Báo cáo; chỉ áp cho khối tài chính, vì các danh sách
 // vận hành của backend không lọc theo kỳ / khu vực (ghi rõ "Hiện tại" trên từng khối)
 export function AdminDashboardPage() {
   const queryClient = useQueryClient()
@@ -43,7 +42,6 @@ export function AdminDashboardPage() {
   const techniciansQuery = useTechniciansQuery()
   const zonesQuery = useOperationalZonesQuery()
   const adminUsersQuery = useAdminUsersQuery({ page: 1, pageSize: 1 })
-  const productsQuery = useProductsQuery({ PageSize: 1 })
   const warrantyOptionsQuery = useWarrantyOptionsQuery()
 
   const setParams = (change: Record<string, string | undefined>) =>
@@ -71,7 +69,6 @@ export function AdminDashboardPage() {
         techniciansQuery.refetch(),
         zonesQuery.refetch(),
         adminUsersQuery.refetch(),
-        productsQuery.refetch(),
         warrantyOptionsQuery.refetch(),
       ])
     } finally {
@@ -93,7 +90,6 @@ export function AdminDashboardPage() {
   const technicians = techniciansQuery.data ?? []
   const zones = zonesQuery.data ?? []
   const totalUsers = adminUsersQuery.data?.totalItems ?? 0
-  const totalProducts = productsQuery.data?.totalItems ?? 0
   const warrantyOptions = warrantyOptionsQuery.data ?? []
 
   const inProgressProjects = projects.filter((p) => p.status === 'IN_PROGRESS' || p.status === 'SCHEDULED').length
@@ -118,6 +114,26 @@ export function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <AdminDashboardHeader onRefresh={handleRefreshAll} isRefreshing={isRefreshing} criticalCount={criticalCount} />
+
+      <div className="grid items-start gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <ProjectStatusChart
+            projects={projects}
+            listRoute={ROUTES.admin.installations}
+            state={projectsQuery.isPending ? 'loading' : projectsQuery.isError ? 'error' : 'ready'}
+            onRetry={() => void projectsQuery.refetch()}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <AdminActionAlertsCard
+            isLoading={isLoading}
+            readyContractsCount={readyContractsCount}
+            missingBaseTechCount={missingBaseTechCount}
+            openDispatchCount={openDispatchCount}
+            warrantyGap={warrantyGap}
+          />
+        </div>
+      </div>
 
       <section aria-labelledby="admin-finance" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -159,46 +175,6 @@ export function AdminDashboardPage() {
           totalUsers={totalUsers}
           zonesCount={zones.length}
         />
-        <div className="grid items-start gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <ProjectStatusChart
-              projects={projects}
-              listRoute={ROUTES.admin.installations}
-              state={projectsQuery.isPending ? 'loading' : projectsQuery.isError ? 'error' : 'ready'}
-              onRetry={() => void projectsQuery.refetch()}
-            />
-          </div>
-          <div className="space-y-4 lg:col-span-5">
-            <AdminActionAlertsCard
-              isLoading={isLoading}
-              readyContractsCount={readyContractsCount}
-              missingBaseTechCount={missingBaseTechCount}
-              openDispatchCount={openDispatchCount}
-              warrantyGap={warrantyGap}
-            />
-            <section aria-labelledby="admin-catalogs" className="rounded-container bg-surface-2 p-4">
-              <h2 id="admin-catalogs" className="mb-3 text-title font-semibold">
-                Danh mục quản trị
-              </h2>
-              <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                {[
-                  { to: ROUTES.admin.packages, label: 'Gói dịch vụ', note: 'Bảo dưỡng, thiên tai' },
-                  { to: ROUTES.admin.warrantyOptions, label: 'Hạn bảo hành', note: 'Lắp đặt, sửa chữa' },
-                  { to: ROUTES.admin.zones, label: `Khu vực (${zones.length})`, note: 'Địa bàn, phường xã' },
-                  { to: ROUTES.admin.products, label: `Sản phẩm (${totalProducts})`, note: 'Pin, biến tần, vật tư' },
-                  { to: ROUTES.admin.reports, label: 'Báo cáo', note: 'Tài chính, thu tiền, sau bán' },
-                ].map((item) => (
-                  <li key={item.to} className="border-b border-line py-2 last:border-b-0">
-                    <Link to={item.to} className="ui-link font-medium">
-                      {item.label}
-                    </Link>
-                    <p className="text-meta text-fg-2">{item.note}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
-        </div>
       </section>
 
       <AdminRecentOperationsTable projects={projects} serviceRequests={serviceRequests} dispatchItems={dispatchItems} />

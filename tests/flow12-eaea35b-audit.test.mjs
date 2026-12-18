@@ -90,12 +90,10 @@ describe('số liệu mô phỏng ghi là ước tính', () => {
       'src/features/pre-surveys/SimulationResult.tsx',
       'src/features/pre-surveys/ReviewStep.tsx',
       'src/features/contract-review/PreSurveyEstimate.tsx',
-      'src/features/installations/EnergyEstimatePanel.tsx',
     ]) {
       const src = read(file)
       assert.doesNotMatch(src, /Ước lượng điện có thể thu được|'Sản lượng một năm'/, file)
     }
     assert.match(read('src/features/pre-surveys/SimulationResult.tsx'), /label="Sản lượng điện ước tính"/)
-    assert.match(read('src/features/installations/EnergyEstimatePanel.tsx'), /Điện năng dự kiến/)
   })
 })

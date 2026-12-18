@@ -293,3 +293,14 @@ export const rangeError = (from: string, to: string) =>
   from && to && from > to ? 'Từ ngày phải trước hoặc bằng đến ngày.' : null
 
 export const HISTORY_LIMIT_MAX = LIMITS.historyLimitMax
+
+/** Hai mẫu cảm biến dòng điện dùng với ESP32; tên mẫu đã nói dải đo nên không ghi thêm dải đo */
+export const SENSOR_MODELS = ['ACS712-20A', 'ACS712-30A'] as const
+
+/** Tên mẫu gọn ("ACS712-30A") từ chữ đã lưu, kể cả bản ghi cũ có kèm mô tả; chữ khác giữ nguyên, trống là "Không ghi" */
+export function sensorModelLabel(model: string | null | undefined) {
+  const text = model?.trim()
+  if (!text) return 'Không ghi'
+  const match = /ACS\s*712\D*(20|30)\s*A/i.exec(text)
+  return match ? `ACS712-${match[1]}A` : text
+}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BarList } from '@/components/common/charts/BarList'
 import { ColumnChart, TrendChart, type CategoryRow } from '@/components/common/charts/CartesianCharts'
-import { ChartPanel, ScopeTag } from '@/components/common/charts/ChartPanel'
+import { ChartPanel } from '@/components/common/charts/ChartPanel'
 import {
   ORDINAL,
   SERIES,
@@ -13,9 +13,7 @@ import {
   formatVndFull,
 } from '@/components/common/charts/chartTheme'
 import { DonutChart, type DonutSlice } from '@/components/common/charts/DonutChart'
-import { KpiLabel } from '@/components/common/charts/KpiLabel'
 import { Segmented } from '@/components/common/ui/segmented'
-import { Stat, StatRow } from '@/components/common/ui/stat'
 import { ErrorState, Skeleton, UnavailableState } from '@/components/common/ui/states'
 import { PAYMENT_PLAN_STAGES } from '@/common/paymentPlan'
 import {
@@ -49,17 +47,29 @@ const STAGE_COLORS: Record<string, string> = {
   BALANCE_OVERDUE: STATUS_COLOR.danger,
 }
 
+// Tên bước trên Tổng quan: nói theo tiền đặt cọc / phần còn lại thay vì phần trăm
+const STAGE_LABELS: Record<string, string> = {
+  DRAFT_CREATED: 'Đang chuẩn bị, chờ ký',
+  SIGNED_AWAITING_DEPOSIT: 'Đã ký, chờ đặt cọc',
+  DEPOSIT_VERIFIED: 'Đã đặt cọc, chờ ký giấy',
+  READY_FOR_INSTALLATION: 'Đã đặt cọc, sẵn sàng thi công',
+  BALANCE_DUE: 'Đến hạn thanh toán còn lại',
+  BALANCE_OVERDUE: 'Quá hạn thanh toán còn lại',
+  FULLY_PAID: 'Đã thanh toán đủ',
+}
+const stageLabel = (key: string) => STAGE_LABELS[key] ?? PAYMENT_PLAN_STAGES[key]?.staff ?? 'Khác'
+
 const INSTALLMENT_SERIES = [
   { key: 'paid', label: 'Đã trả', color: STATUS_COLOR.ok },
   { key: 'due', label: 'Đến hạn, chưa trả', color: STATUS_COLOR.info },
   { key: 'overdue', label: 'Quá hạn', color: STATUS_COLOR.danger },
-  { key: 'pending', label: 'Chưa tới lúc trả (chờ nghiệm thu)', color: STATUS_COLOR.neutral },
+  { key: 'pending', label: 'Chờ nghiệm thu', color: STATUS_COLOR.neutral },
 ] as const
 
 const COLLECTED_SERIES = [
-  { key: 'deposit', label: 'Khoản 30%', color: SERIES[0] },
-  { key: 'balance', label: 'Khoản 70%', color: SERIES[1] },
-  { key: 'legacy', label: 'Hợp đồng trả 100% (cách cũ)', color: SERIES[2] },
+  { key: 'deposit', label: 'Tiền đặt cọc', color: SERIES[0] },
+  { key: 'balance', label: 'Thanh toán còn lại', color: SERIES[1] },
+  { key: 'legacy', label: 'Hợp đồng trả một lần', color: SERIES[2] },
 ]
 
 /** "01/11/2026" */
@@ -128,13 +138,13 @@ export function AdminFinanceSection({
   const trendTotal = trendRows.reduce((s, r) => s + (r.values.total ?? 0), 0)
   const trendState = trend.isError ? 'error' : trend.isPending ? 'loading' : trendTotal === 0 ? 'empty' : 'ready'
 
-  // ---- chặng của hợp đồng 30/70
+  // ---- tiến độ hợp đồng (chặng của gói trả theo đợt)
   const stageSlices: DonutSlice[] = [...v.contractsByStage]
     .filter((b) => b.count > 0)
     .sort((a, b) => order(a.key) - order(b.key))
     .map((b) => ({
       key: b.key,
-      label: PAYMENT_PLAN_STAGES[b.key]?.staff ?? b.key,
+      label: stageLabel(b.key),
       value: b.count,
       color: STAGE_COLORS[b.key] ?? STATUS_COLOR.neutral,
       note: formatVndCompact(b.amount),
@@ -142,7 +152,7 @@ export function AdminFinanceSection({
     }))
   const stageTotal = stageSlices.reduce((s, x) => s + x.value, 0)
 
-  // ---- các khoản 30/70 theo trạng thái
+  // ---- trạng thái thanh toán của tiền đặt cọc và phần còn lại
   const installments = installmentsByStatus(v)
   const installmentRows: CategoryRow[] = installments.map((g) => ({
     key: g.key,
@@ -160,6 +170,59 @@ export function AdminFinanceSection({
   const components = collectedComponents(v)
   const installmentsCollected = k.depositsCollected.amount + k.balancesCollected.amount
 
+  // ---- ba khối "hiện tại / trong kỳ": số của backend, vẽ thành thanh và vòng thay cho ô số
+  const contractBars = [
+    {
+      key: 'value',
+      label: 'Giá trị hợp đồng',
+      value: k.contractValue.amount,
+      countText: `${formatCount(k.contractValue.count)} hợp đồng`,
+      color: SERIES[0],
+    },
+    {
+      key: 'paid',
+      label: 'Đã thanh toán đủ',
+      value: k.fullyPaid.amount,
+      countText: `${formatCount(k.fullyPaid.count)} hợp đồng`,
+      color: STATUS_COLOR.ok,
+      href: linkable ? stageHref('FULLY_PAID') : undefined,
+    },
+    {
+      key: 'outstanding',
+      label: 'Còn phải thu',
+      value: k.outstanding.amount,
+      countText: `${formatCount(k.outstanding.count)} khoản`,
+      color: STATUS_COLOR.neutral,
+    },
+    {
+      key: 'due-now',
+      label: 'Phải thu ngay',
+      value: k.outstandingDueNow.amount,
+      countText: `${formatCount(k.outstandingDueNow.count)} khoản`,
+      color: STATUS_COLOR.info,
+    },
+  ].map((b) => ({ ...b, note: b.countText }))
+
+  const overdueCount = k.overdueInstallments?.count ?? 0
+  const notified = Math.min(k.overdueNotified ?? 0, overdueCount)
+  const overdueSlices: DonutSlice[] = [
+    { key: 'notified', label: 'Đã thông báo khách', value: notified, color: STATUS_COLOR.warn },
+    { key: 'not-notified', label: 'Chưa thông báo', value: overdueCount - notified, color: STATUS_COLOR.danger },
+  ]
+
+  const collectedSlices = [
+    { key: 'deposit', label: 'Tiền đặt cọc', bucket: k.depositsCollected, color: SERIES[0] },
+    { key: 'balance', label: 'Thanh toán còn lại', bucket: k.balancesCollected, color: SERIES[1] },
+    { key: 'legacy', label: 'Hợp đồng trả một lần', bucket: k.legacyCollected, color: SERIES[2] },
+  ].map((c) => ({
+    key: c.key,
+    label: c.label,
+    value: c.bucket.amount,
+    count: c.bucket.count,
+    color: c.color,
+    note: `${formatCount(c.bucket.count)} lần thu`,
+  }))
+
   return (
     <div className="space-y-6">
       <p className="tnum text-meta text-fg-3">
@@ -167,101 +230,112 @@ export function AdminFinanceSection({
         quản lý xác nhận tiền mặt), không phải doanh thu kế toán.
       </p>
 
-      <section aria-label="Chỉ số hiện tại" className="space-y-2">
-        <h3 className="flex items-center gap-2 text-body font-semibold text-fg">
-          Hợp đồng và công nợ <ScopeTag>Hiện tại</ScopeTag>
-        </h3>
-        <StatRow framed>
-          <Stat
-            label={<KpiLabel label="Giá trị hợp đồng" hint="Mọi hợp đồng trừ bản đã thay và bản đã huỷ" />}
-            value={formatVndCompact(k.contractValue.amount)}
-            note={`${formatCount(k.contractValue.count)} hợp đồng, ${formatCount(k.planContracts.count)} trả 30/70`}
-          />
-          <Stat
-            label={<KpiLabel label="Còn phải thu (30/70)" hint="Mọi khoản 30/70 chưa trả, gồm cả 70% chưa tới hạn" />}
-            value={formatVndCompact(k.outstanding.amount)}
-            note={`Phải thu ngay ${formatVndCompact(k.outstandingDueNow.amount)} (${formatCount(k.outstandingDueNow.count)} khoản)`}
-          />
-          <Stat
-            label={<KpiLabel label="Đã trả đủ 100%" hint="Hợp đồng 30/70 đã nhận đủ cả hai khoản" />}
-            value={formatCount(k.fullyPaid.count)}
-            unit="hợp đồng"
-            note={formatVndCompact(k.fullyPaid.amount)}
-          />
-        </StatRow>
-      </section>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ChartPanel
+          title="Giá trị hợp đồng"
+          scope="Hiện tại"
+          description={`${formatCount(k.contractValue.count)} hợp đồng, ${formatCount(k.planContracts.count)} trả theo tiến độ.`}
+          state={k.contractValue.amount === 0 ? 'empty' : 'ready'}
+          emptyText="Chưa có hợp đồng nào."
+          table={{
+            caption: 'Giá trị hợp đồng và công nợ',
+            columns: [{ label: 'Chỉ số' }, { label: 'Số lượng', numeric: true }, { label: 'Số tiền', numeric: true }],
+            rows: contractBars.map((b) => ({
+              key: b.key,
+              cells: [b.label, b.countText, formatVndFull(b.value)],
+            })),
+          }}
+        >
+          <BarList ariaLabel="Giá trị hợp đồng và công nợ" formatValue={formatVndCompact} items={contractBars} />
+        </ChartPanel>
 
-      <section aria-label="Quá hạn thanh toán" className="space-y-2">
-        <h3 className="flex items-center gap-2 text-body font-semibold text-fg">
-          Quá hạn thanh toán <ScopeTag>Hiện tại</ScopeTag>
-        </h3>
-        <StatRow framed>
-          <Stat
-            label={
-              <KpiLabel
-                label="Khoản thanh toán quá hạn"
-                hint="Khoản đến hạn đã qua hạn trả, vẫn trả được và được ghi trả muộn"
-              />
-            }
-            value={k.overdueInstallments ? formatCount(k.overdueInstallments.count) : '—'}
-            unit={k.overdueInstallments ? 'khoản' : undefined}
-            tone={(k.overdueInstallments?.count ?? 0) > 0 ? 'danger' : 'default'}
-            note={
-              (k.overdueInstallments?.count ?? 0) > 0 && linkable ? (
-                <Link className="ui-link" to={`${ROUTES.admin.contracts}?goi=${PLAN}&qua-han=1`}>
-                  Xem hợp đồng quá hạn
-                </Link>
-              ) : undefined
-            }
+        <ChartPanel
+          title="Quá hạn thanh toán"
+          scope="Hiện tại"
+          description={
+            k.overdueInstallments
+              ? `Tổng tiền quá hạn ${formatVndFull(k.overdueInstallments.amount)}.`
+              : 'Máy chủ chưa trả số liệu quá hạn.'
+          }
+          state={(k.overdueInstallments?.count ?? 0) === 0 ? 'empty' : 'ready'}
+          emptyText={k.overdueInstallments ? 'Không có khoản nào quá hạn.' : 'Chưa có số liệu.'}
+          table={{
+            caption: 'Quá hạn thanh toán',
+            columns: [{ label: 'Chỉ số' }, { label: 'Giá trị', numeric: true }],
+            rows: [
+              {
+                key: 'count',
+                cells: ['Khoản thanh toán quá hạn', formatCount(k.overdueInstallments?.count ?? 0)],
+              },
+              {
+                key: 'amount',
+                cells: ['Tổng tiền quá hạn', formatVndFull(k.overdueInstallments?.amount ?? 0)],
+              },
+              {
+                key: 'notified',
+                cells: [
+                  'Khoản quá hạn đã được thông báo',
+                  k.overdueNotified === null ? 'Chưa có số liệu' : formatCount(k.overdueNotified),
+                ],
+              },
+            ],
+          }}
+          footer={
+            linkable && (k.overdueInstallments?.count ?? 0) > 0 ? (
+              <Link className="ui-link" to={`${ROUTES.admin.contracts}?goi=${PLAN}&qua-han=1`}>
+                Xem hợp đồng quá hạn
+              </Link>
+            ) : undefined
+          }
+        >
+          <DonutChart
+            slices={overdueSlices}
+            centerValue={formatCount(k.overdueInstallments?.count ?? 0)}
+            centerLabel="khoản quá hạn"
+            ariaLabel={`Biểu đồ tròn ${k.overdueInstallments?.count ?? 0} khoản thanh toán quá hạn theo đã thông báo khách hay chưa`}
           />
-          <Stat
-            label="Tổng tiền quá hạn"
-            value={k.overdueInstallments ? formatVndCompact(k.overdueInstallments.amount) : '—'}
-            tone={(k.overdueInstallments?.amount ?? 0) > 0 ? 'danger' : 'default'}
-            note={k.overdueInstallments ? formatVndFull(k.overdueInstallments.amount) : 'Máy chủ chưa trả số liệu này'}
-          />
-          <Stat
-            label={
-              <KpiLabel
-                label="Khoản quá hạn đã được thông báo"
-                hint="Số khoản quá hạn hệ thống đã báo khách (một lần mỗi khoản), không phải số khách; việc nhắc tiếp làm ngoài ứng dụng"
-              />
-            }
-            value={k.overdueNotified === null ? '—' : formatCount(k.overdueNotified)}
-            unit={k.overdueNotified === null ? undefined : 'khoản'}
-            note={k.overdueInstallments ? `trên ${formatCount(k.overdueInstallments.count)} khoản quá hạn` : undefined}
-          />
-        </StatRow>
-      </section>
+        </ChartPanel>
 
-      <section aria-label="Chỉ số trong kỳ" className="space-y-2">
-        <h3 className="flex flex-wrap items-center gap-2 text-body font-semibold text-fg">
-          Tiền đã thu <ScopeTag>Trong kỳ {period}</ScopeTag>
-        </h3>
-        <StatRow framed>
-          <Stat
-            label={<KpiLabel label="Tổng đã thu" hint="Khoản 30% + khoản 70% + hợp đồng cách cũ" />}
-            value={formatVndCompact(k.collected.amount)}
-            note={formatVndFull(k.collected.amount)}
+        <ChartPanel
+          title="Tiền đã thu"
+          scope={`Trong kỳ ${period}`}
+          description="Tiền đặt cọc, thanh toán còn lại và hợp đồng trả một lần đã xác minh trong kỳ."
+          state={k.collected.amount === 0 ? 'empty' : 'ready'}
+          emptyText="Chưa có khoản tiền nào được xác minh trong kỳ."
+          className="md:col-span-2 xl:col-span-1"
+          table={{
+            caption: 'Tiền đã thu trong kỳ',
+            columns: [{ label: 'Loại' }, { label: 'Lần thu', numeric: true }, { label: 'Số tiền', numeric: true }],
+            rows: [
+              ...collectedSlices.map((c) => ({
+                key: c.key,
+                cells: [c.label, formatCount(c.count), formatVndFull(c.value)],
+              })),
+              {
+                key: 'unapplied',
+                cells: [
+                  'Tiền chưa áp (không tính là đã thu)',
+                  formatCount(k.unapplied.count),
+                  formatVndFull(k.unapplied.amount),
+                ],
+              },
+            ],
+          }}
+          footer={
+            k.unapplied.count > 0
+              ? `${formatVndFull(k.unapplied.amount)} đã nhận nhưng chưa áp vào khoản nào (${formatCount(k.unapplied.count)} lần), không tính là đã thu.`
+              : undefined
+          }
+        >
+          <DonutChart
+            slices={collectedSlices}
+            formatValue={formatVndCompact}
+            centerValue={formatVndCompact(k.collected.amount)}
+            centerLabel="đã thu"
+            ariaLabel={`Biểu đồ tròn ${formatVndFull(k.collected.amount)} đã thu trong kỳ theo loại thanh toán`}
           />
-          <Stat
-            label="Khoản 30% (cọc)"
-            value={formatVndCompact(k.depositsCollected.amount)}
-            note={`${formatCount(k.depositsCollected.count)} khoản`}
-          />
-          <Stat
-            label="Khoản 70% (còn lại)"
-            value={formatVndCompact(k.balancesCollected.amount)}
-            note={`${formatCount(k.balancesCollected.count)} khoản`}
-          />
-          <Stat
-            label={<KpiLabel label="Tiền chưa áp" hint="Đã nhận nhưng chưa áp vào khoản nào; không tính là đã thu" />}
-            value={formatVndCompact(k.unapplied.amount)}
-            tone={k.unapplied.count > 0 ? 'warn' : 'default'}
-            note={`${formatCount(k.unapplied.count)} lần, hợp đồng cũ đã thu ${formatVndCompact(k.legacyCollected.amount)}`}
-          />
-        </StatRow>
-      </section>
+        </ChartPanel>
+      </div>
 
       <ChartPanel
         title="Tiền đã thu theo tháng"
@@ -283,7 +357,7 @@ export function AdminFinanceSection({
             onChange={setTrendMode}
             options={[
               { value: 'total', label: 'Tổng' },
-              { value: 'split', label: 'Theo khoản' },
+              { value: 'split', label: 'Theo loại' },
             ]}
           />
         }
@@ -291,9 +365,9 @@ export function AdminFinanceSection({
           caption: 'Tiền đã thu theo tháng',
           columns: [
             { label: 'Tháng' },
-            { label: 'Khoản 30%', numeric: true },
-            { label: 'Khoản 70%', numeric: true },
-            { label: 'Hợp đồng cũ', numeric: true },
+            { label: 'Tiền đặt cọc', numeric: true },
+            { label: 'Thanh toán còn lại', numeric: true },
+            { label: 'Hợp đồng trả một lần', numeric: true },
             { label: 'Tổng', numeric: true },
           ],
           rows: trendRows.map((r) => ({
@@ -325,7 +399,7 @@ export function AdminFinanceSection({
               series={COLLECTED_SERIES}
               formatValue={formatVndFull}
               formatAxis={formatVndAxis}
-              ariaLabel="Biểu đồ cột chồng tiền đã thu theo tháng, chia khoản 30%, khoản 70% và hợp đồng cũ"
+              ariaLabel="Biểu đồ cột chồng tiền đã thu theo tháng, chia tiền đặt cọc, thanh toán còn lại và hợp đồng trả một lần"
             />
           )}
         </div>
@@ -335,7 +409,7 @@ export function AdminFinanceSection({
         <ChartPanel
           title="Tiền đã thu theo thành phần"
           scope={`Trong kỳ ${period}`}
-          description="Lắp đặt và gói đi kèm nằm trong khoản 30% và 70% đã thu; gói mua riêng trả trước 100%, ngoài các khoản đó."
+          description="Lắp đặt và gói đi kèm nằm trong tiền đặt cọc và thanh toán còn lại đã thu; gói mua riêng trả trước, tính riêng."
           state={components.rows.every((r) => r.amount === 0) ? 'empty' : 'ready'}
           emptyText="Chưa có khoản tiền nào được xác minh trong kỳ."
           table={{
@@ -352,8 +426,8 @@ export function AdminFinanceSection({
           }}
           footer={
             components.installments === installmentsCollected
-              ? `Lắp đặt và gói đi kèm ${formatVndFull(components.installments)}, bằng khoản 30% và 70% đã thu. Gói mua riêng ${formatVndFull(components.retail)}.`
-              : `Lắp đặt và gói đi kèm ${formatVndFull(components.installments)}; khoản 30% và 70% đã thu ${formatVndFull(installmentsCollected)}. Gói mua riêng ${formatVndFull(components.retail)}.`
+              ? `Lắp đặt và gói đi kèm ${formatVndFull(components.installments)}, bằng tiền đặt cọc và thanh toán còn lại đã thu. Gói mua riêng ${formatVndFull(components.retail)}.`
+              : `Lắp đặt và gói đi kèm ${formatVndFull(components.installments)}; tiền đặt cọc và thanh toán còn lại đã thu ${formatVndFull(installmentsCollected)}. Gói mua riêng ${formatVndFull(components.retail)}.`
           }
         >
           <BarList
@@ -372,17 +446,17 @@ export function AdminFinanceSection({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartPanel
-          title="Hợp đồng 30/70 theo chặng"
+          title="Tiến độ hợp đồng"
           scope="Hiện tại"
-          description="Số hợp đồng ở mỗi chặng thanh toán; số dưới tên là tổng giá trị."
+          description="Số hợp đồng ở mỗi bước thanh toán; số dưới tên là tổng giá trị."
           state={stageTotal === 0 ? 'empty' : 'ready'}
-          emptyText="Chưa có hợp đồng trả 30/70."
+          emptyText="Chưa có hợp đồng trả theo tiến độ."
           table={{
-            caption: 'Hợp đồng 30/70 theo chặng',
-            columns: [{ label: 'Chặng' }, { label: 'Hợp đồng', numeric: true }, { label: 'Giá trị', numeric: true }],
+            caption: 'Tiến độ hợp đồng',
+            columns: [{ label: 'Bước' }, { label: 'Hợp đồng', numeric: true }, { label: 'Giá trị', numeric: true }],
             rows: v.contractsByStage.map((b) => ({
               key: b.key,
-              cells: [PAYMENT_PLAN_STAGES[b.key]?.staff ?? b.key, formatCount(b.count), formatVndFull(b.amount)],
+              cells: [stageLabel(b.key), formatCount(b.count), formatVndFull(b.amount)],
             })),
           }}
         >
@@ -390,18 +464,18 @@ export function AdminFinanceSection({
             slices={stageSlices}
             centerValue={formatCount(stageTotal)}
             centerLabel="hợp đồng"
-            ariaLabel={`Biểu đồ tròn ${stageTotal} hợp đồng 30/70 theo chặng thanh toán`}
+            ariaLabel={`Biểu đồ tròn ${stageTotal} hợp đồng theo tiến độ thanh toán`}
           />
         </ChartPanel>
 
         <ChartPanel
-          title="Các khoản 30/70 theo trạng thái"
+          title="Trạng thái thanh toán"
           scope="Hiện tại"
-          description="Số tiền của từng khoản; 70% chỉ mở sau khi khách nghiệm thu."
+          description="Số tiền đặt cọc và thanh toán còn lại theo trạng thái; thanh toán còn lại mở sau khi khách nghiệm thu."
           state={installmentTotal === 0 ? 'empty' : 'ready'}
-          emptyText="Chưa có khoản 30/70 nào."
+          emptyText="Chưa có khoản thanh toán nào."
           table={{
-            caption: 'Các khoản 30/70 theo trạng thái',
+            caption: 'Trạng thái thanh toán',
             columns: [{ label: 'Khoản' }, ...INSTALLMENT_SERIES.map((s) => ({ label: s.label, numeric: true }))],
             rows: installments.map((g) => ({
               key: g.key,
@@ -413,8 +487,8 @@ export function AdminFinanceSection({
           }}
           footer={
             unpaidOnChart === k.outstanding.amount
-              ? `Chưa trả ${formatVndFull(unpaidOnChart)}, bằng ô "Còn phải thu".`
-              : `Chưa trả trên biểu đồ ${formatVndFull(unpaidOnChart)}; ô "Còn phải thu" ${formatVndFull(k.outstanding.amount)}.`
+              ? `Chưa trả ${formatVndFull(unpaidOnChart)}, bằng mục "Còn phải thu".`
+              : `Chưa trả trên biểu đồ ${formatVndFull(unpaidOnChart)}; mục "Còn phải thu" ${formatVndFull(k.outstanding.amount)}.`
           }
         >
           <ColumnChart
@@ -422,7 +496,7 @@ export function AdminFinanceSection({
             series={[...INSTALLMENT_SERIES]}
             formatValue={formatVndFull}
             formatAxis={formatVndAxis}
-            ariaLabel="Biểu đồ cột chồng số tiền khoản 30% và khoản 70% theo trạng thái"
+            ariaLabel="Biểu đồ cột chồng tiền đặt cọc và thanh toán còn lại theo trạng thái"
           />
         </ChartPanel>
       </div>

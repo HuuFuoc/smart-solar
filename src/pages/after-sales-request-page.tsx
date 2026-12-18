@@ -54,7 +54,8 @@ const OWNER: Record<string, Role> = {
 }
 
 /** Việc của vai trò kia thì chỉ báo đang chờ ai, không có nút */
-function stepFor(next: TrackerNext, role: Role): TrackerNext {
+function stepFor(next: TrackerNext | null, role: Role): TrackerNext | null {
+  if (!next) return null
   const owner = OWNER[next.action?.target ?? '']
   if (!owner || owner === role) return next
   const waiting = owner === 'admin' ? 'Chờ quản trị xếp lịch.' : 'Chờ quản lý quyết định.'
@@ -62,7 +63,7 @@ function stepFor(next: TrackerNext, role: Role): TrackerNext {
 }
 
 // Đỏ khi cần làm ngay, xanh dương khi chờ người khác, xanh lá khi đã ổn
-function nextStep(r: ServiceRequestView): TrackerNext {
+function nextStep(r: ServiceRequestView): TrackerNext | null {
   const visit = openVisit(r)
   const purpose = visitToSchedule(r)
   if (isFinalRequest(r.status))
@@ -96,15 +97,8 @@ function nextStep(r: ServiceRequestView): TrackerNext {
       action: { label: 'Ghi kết quả sửa', icon: 'build', target: 'pickups' },
     }
   if (todo === 'acknowledge') return { tone: 'info', title: 'Chờ khách xác nhận phiếu nhận thiết bị' }
-  if (purpose && !visit) {
-    const declined = r.visits.at(-1)?.status === 'DECLINED'
-    return {
-      tone: 'danger',
-      title: `Xếp kỹ thuật viên ${visitPurposeLabel(purpose).toLowerCase()}`,
-      body: declined ? 'Kỹ thuật viên của buổi trước đã từ chối.' : undefined,
-      action: { label: 'Xếp lịch', icon: 'event_available', target: 'schedule' },
-    }
-  }
+  // Cần xếp buổi mới: khối xếp lịch bên dưới đã nói, không hiện thêm thẻ nhắc
+  if (purpose && !visit) return null
   // Hỗ trợ của gói thiên tai do hệ thống tự xét (backend f302d0d): không còn bước quản lý duyệt / từ chối
   if (visit?.status === 'SCHEDULED') {
     const when = formatAppointment(visit.startsAt, visit.endsAt)
@@ -257,8 +251,8 @@ function AfterSalesRequestPage({
               <PageHeader
                 meta={
                   <>
-                    <span className="sv-pill" data-tone={next.tone === 'danger' ? undefined : status.tone}>
-                      <Badge tone={next.tone === 'danger' ? 'neutral' : status.tone}>{status.label}</Badge>
+                    <span className="sv-pill" data-tone={next?.tone === 'danger' ? undefined : status.tone}>
+                      <Badge tone={next?.tone === 'danger' ? 'neutral' : status.tone}>{status.label}</Badge>
                     </span>
                     <Link to={withId(installationPattern, r.projectId)} className="sv-chip ui-link tnum">
                       Công trình {shortCode(r.projectId)}

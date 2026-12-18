@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { SERVICE_PACKAGE_KINDS } from '@/common/afterSales'
@@ -15,8 +16,7 @@ import { PurchaseDialog } from '@/features/after-sales/PurchaseDialog'
 import { RenewalDialog } from '@/features/after-sales/RenewalDialog'
 import { SubscriptionList } from '@/features/after-sales/SubscriptionList'
 import { PAYOS_RETURN_PARAM } from '@/features/payments/payosReturn'
-import { useCheckoutRedirect } from '@/hooks/useCheckoutRedirect'
-import { usePackagesQuery, useSubscriptionsQuery } from '@/hooks/useCustomerAfterSales'
+import { customerAfterSalesKeys, usePackagesQuery, useSubscriptionsQuery } from '@/hooks/useCustomerAfterSales'
 import { useMyContractsQuery } from '@/hooks/useCustomerContracts'
 import { ROUTES } from '@/routes/paths'
 import type {
@@ -61,18 +61,17 @@ export function CustomerPackagesPage() {
   const contracts = useMyContractsQuery()
   const [params, setParams] = useSearchParams()
   const [buying, setBuying] = useState<PackageView | null>(null)
-  const redirect = useCheckoutRedirect()
+  const queryClient = useQueryClient()
   // PayOS chuyển về kèm ?thanh-toan= thì mở lại đúng link đó; trạng thái vẫn hỏi hệ thống
   const [payingAttemptId, setPayingAttemptId] = useState<string | null>(() => params.get(PAYMENT_PARAM))
   // Giữ bản lúc bấm: danh sách tải lại ngay khi huỷ xong, trước khi hộp thoại kịp đóng
   const [cancelling, setCancelling] = useState<SubscriptionView | null>(null)
   const [renewing, setRenewing] = useState<SubscriptionView | null>(null)
 
-  // Sang ngay trang PayOS trong tab này; PayOS chưa trả link (hoặc trả tiền mặt) thì mở hộp thanh toán để khách kiểm tra lại. Ghi
-  // mã lần thanh toán lên đường dẫn để tải lại trang vẫn mở lại đúng đơn (tiền mặt chờ kỹ thuật viên thu có thể mất vài ngày)
+  // Tạo đơn xong mở ngay hộp thanh toán có mã QR PayOS (tự kiểm tra 5 giây một lần), không rời trang. Lần thanh toán vừa tạo
+  // đặt sẵn vào bộ nhớ để hộp hiện ngay đúng trạng thái. Ghi mã lần thanh toán lên đường dẫn để tải lại trang vẫn mở lại đúng đơn
   function payNow(attempt: PaymentAttemptView) {
-    const back = `${ROUTES.customer.packages}?${PAYMENT_PARAM}=${attempt.paymentAttemptId}`
-    if (redirect.go(attempt, back)) return
+    queryClient.setQueryData(customerAfterSalesKeys.payment(attempt.paymentAttemptId), attempt)
     setPayingAttemptId(attempt.paymentAttemptId)
     setParams({ [PAYMENT_PARAM]: attempt.paymentAttemptId }, { replace: true })
   }

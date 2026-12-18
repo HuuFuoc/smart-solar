@@ -166,7 +166,7 @@ export function RepairQuotationDialog({
           return (
             <section key={d.itemId} className="space-y-3 border-t border-line pt-4 first:border-t-0 first:pt-0">
               <div>
-                <h3 className="text-body font-medium text-fg">{item.description}</h3>
+                <h3 className="text-title font-semibold text-fg">{item.description}</h3>
                 {item.diagnosis && <p className="text-meta text-fg-2">{item.diagnosis}</p>}
                 {item.requiredParts && <p className="text-meta text-fg-2">Vật tư cần: {item.requiredParts}</p>}
                 {(item.payableRemedies?.length ?? 0) > 0 && (

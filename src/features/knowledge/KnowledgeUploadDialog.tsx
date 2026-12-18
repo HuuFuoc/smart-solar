@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { KNOWLEDGE_CATEGORIES } from '@/common/knowledge'
 import { Button } from '@/components/common/ui/button'
+import { BusyOverlay } from '@/components/common/ui/busy-overlay'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, Input, Select } from '@/components/common/ui/field'
 import { FileButton } from '@/components/common/ui/file-button'
@@ -104,6 +105,15 @@ function UploadForm({
         void submit()
       }}
     >
+      <BusyOverlay
+        show={busy}
+        label={uploading ? 'Đang tải tệp lên…' : document ? 'Đang thêm phiên bản…' : 'Đang thêm tài liệu…'}
+        detail={
+          uploading && progress !== null
+            ? `Đã tải ${Math.round(progress * 100)}%. Không đóng trang.`
+            : 'Chờ máy chủ trả lời, không đóng trang.'
+        }
+      />
       <DialogTitle>{document ? `Thêm phiên bản: ${document.title}` : 'Thêm tài liệu'}</DialogTitle>
       <p className="mt-1 text-body text-fg-2">
         {fileTypesText(PURPOSE)}, tối đa {maxSizeText(PURPOSE)}.{' '}
@@ -214,7 +224,7 @@ export function KnowledgeUploadDialog({
   return (
     <ModalDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => (next || !busy) && onOpenChange(next)}
       dismissible={!busy}
       aria-label={document ? 'Thêm phiên bản' : 'Thêm tài liệu'}
       className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto"

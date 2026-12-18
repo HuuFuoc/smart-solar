@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/common/ui/button'
+import { BusyOverlay } from '@/components/common/ui/busy-overlay'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Checkbox, Field, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
@@ -61,7 +62,7 @@ export function KnowledgePublishDialog({
   return (
     <ModalDialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && !publish.isPending && onClose()}
       dismissible={!publish.isPending}
       aria-label={reconfirm ? 'Duyệt chia sẻ' : 'Công bố'}
     >
@@ -72,6 +73,11 @@ export function KnowledgePublishDialog({
           void submit()
         }}
       >
+        <BusyOverlay
+          show={publish.isPending}
+          label={reconfirm ? 'Đang duyệt chia sẻ…' : `Đang công bố bản ${version.versionNumber}…`}
+          detail="Chờ máy chủ trả lời, không đóng trang."
+        />
         <DialogTitle>
           {reconfirm ? `Duyệt chia sẻ bản ${version.versionNumber}?` : `Công bố bản ${version.versionNumber}?`}
         </DialogTitle>

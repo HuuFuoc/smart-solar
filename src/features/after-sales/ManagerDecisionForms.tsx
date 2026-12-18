@@ -173,7 +173,7 @@ export function CoverageForm({ request }: { request: ServiceRequestView }) {
         {items.map((item) => (
           <li key={item.itemId} className="grid gap-3 py-4 first:pt-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <div className="min-w-0">
-              <p className="text-body font-medium text-fg">{item.description}</p>
+              <p className="text-title font-semibold text-fg">{item.description}</p>
               <p className="text-body text-fg-2">Chẩn đoán: {item.diagnosis}</p>
               {item.requiredParts && <p className="text-body text-fg-2">Vật tư cần: {item.requiredParts}</p>}
             </div>

@@ -2,10 +2,16 @@ import { useState } from 'react'
 import { IOT_LIMITS } from '@/common/iot'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { Field, Input, WithUnit, fieldMessageId } from '@/components/common/ui/field'
+import { Field, Input, Select, WithUnit, fieldMessageId } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { iotErrorMessage } from '@/features/iot/iotDisplay'
-import { registerBody, registerErrors, type RegisterErrors, type RegisterForm } from '@/features/iot/iotRules'
+import {
+  SENSOR_MODELS,
+  registerBody,
+  registerErrors,
+  type RegisterErrors,
+  type RegisterForm,
+} from '@/features/iot/iotRules'
 import { useRegisterIotDeviceMutation } from '@/hooks/useIot'
 import { isApiError } from '@/services/api/errors'
 import type { IotDeviceCredentialView } from '@/types/res/iotMonitoringRes'
@@ -105,15 +111,20 @@ export function RegisterDeviceDialog({
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Cảm biến" htmlFor="iot-sensor" optional error={errors.sensorModel}>
-            <Input
+            <Select
               id="iot-sensor"
               value={form.sensorModel}
-              maxLength={IOT_LIMITS.sensorModelMax}
-              placeholder="Ví dụ: ACS712-30A"
               aria-invalid={Boolean(errors.sensorModel) || undefined}
               aria-describedby={fieldMessageId('iot-sensor')}
               onChange={(e) => set({ sensorModel: e.target.value })}
-            />
+            >
+              <option value="">Không ghi</option>
+              {SENSOR_MODELS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field
             label="Dải đo tối đa"

@@ -15,7 +15,6 @@ import { ProjectAfterSalesPanel } from '@/features/after-sales/ProjectAfterSales
 import { CalloutCard, CardHeading, ContractCard, StepsCard } from '@/features/contracts/CustomerContractCards'
 import { goToBlock } from '@/features/contracts/goToBlock'
 import { CustomerAcceptancePanel } from '@/features/installations/CustomerAcceptancePanel'
-import { EnergyEstimatePanel } from '@/features/installations/EnergyEstimatePanel'
 import { CustomerIotPanel } from '@/features/iot/CustomerIotPanel'
 import { EquipmentDifferences } from '@/features/installations/EquipmentDifferences'
 import { EvidenceGallery } from '@/features/installations/EvidenceGallery'
@@ -94,8 +93,8 @@ function lastRework(p: InstallationCustomerView) {
   return [...p.acceptances].reverse().find((a) => a.decision === 'REWORK_REQUESTED') ?? null
 }
 
-// Việc của khách là nghiệm thu (đỏ); còn lại xanh dương khi chờ người khác, xanh lá khi đã ổn
-function nextStep(p: InstallationCustomerView): TrackerNext {
+// Xanh dương khi chờ người khác, xanh lá khi đã ổn; chờ khách nghiệm thu thì không có thẻ (khối nghiệm thu đã nói)
+function nextStep(p: InstallationCustomerView): TrackerNext | null {
   const range = formatInstallationWindow(p.scheduledStartsAt, p.scheduledEndsAt)
   switch (p.status) {
     case 'PENDING_ASSIGNMENT':
@@ -122,13 +121,9 @@ function nextStep(p: InstallationCustomerView): TrackerNext {
         title: 'Đang lắp đặt',
         body: 'Xong việc, kỹ thuật viên gửi báo cáo hoàn thành để bạn nghiệm thu.',
       }
+    // Khối nghiệm thu ngay bên dưới đã nói việc cần làm, không hiện thêm thẻ nhắc
     case 'PENDING_CUSTOMER_ACCEPTANCE':
-      return {
-        tone: 'danger',
-        title: 'Nghiệm thu công trình',
-        body: 'Kỹ thuật viên đã báo cáo hoàn thành. Kiểm tra rồi nghiệm thu, hoặc yêu cầu làm lại kèm lý do.',
-        action: { label: 'Xem báo cáo', icon: 'visibility', target: 'completion' },
-      }
+      return null
     case 'REWORK_REQUIRED': {
       const rework = lastRework(p)
       return {
@@ -424,8 +419,7 @@ export function CustomerProjectPage() {
             <PageHeader
               meta={
                 <>
-                  {/* Việc cần làm đã báo đỏ ở thẻ việc tiếp theo, nhãn trạng thái không đỏ lần nữa */}
-                  <Badge tone={next.tone === 'danger' ? 'neutral' : status.tone}>{status.label}</Badge>
+                  <Badge tone={status.tone}>{status.label}</Badge>
                   <Link
                     to={withId(ROUTES.customer.contract, p.contractId)}
                     className="text-fg-3 underline-offset-4 hover:underline"
@@ -453,24 +447,26 @@ export function CustomerProjectPage() {
               <ContractCard>
                 <StepsCard steps={trackerSteps(p)} />
               </ContractCard>
-              <CalloutCard
-                tone={next.tone}
-                title={next.title}
-                action={
-                  next.action && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={next.action.icon}
-                      onClick={() => goToBlock(next.action!.target)}
-                    >
-                      {next.action.label}
-                    </Button>
-                  )
-                }
-              >
-                {next.body}
-              </CalloutCard>
+              {next && (
+                <CalloutCard
+                  tone={next.tone}
+                  title={next.title}
+                  action={
+                    next.action && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={next.action.icon}
+                        onClick={() => goToBlock(next.action!.target)}
+                      >
+                        {next.action.label}
+                      </Button>
+                    )
+                  }
+                >
+                  {next.body}
+                </CalloutCard>
+              )}
               {completed && <ProjectBalanceNotice contractId={p.contractId} />}
             </div>
 
@@ -522,11 +518,6 @@ export function CustomerProjectPage() {
                 <ContractCard>
                   <SchedulePanel p={p} />
                 </ContractCard>
-                {p.status !== 'CANCELLED' && (
-                  <ContractCard>
-                    <EnergyEstimatePanel query={energy} variant="card" />
-                  </ContractCard>
-                )}
                 {p.acceptances.length > 0 && (
                   <ContractCard>
                     <section aria-labelledby="project-acceptances">

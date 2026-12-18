@@ -92,7 +92,7 @@ export function QuotationPresentation({
         {q.lines.map((line, index) => (
           <li key={line.itemId ?? index} className="space-y-1 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="text-body font-medium text-fg">{line.description}</p>
+              <p className="text-title font-semibold text-fg">{line.description}</p>
               <span className="tnum text-body text-fg">
                 {formatVnd(line.partsAmount + line.laborAmount + (line.transportAmount ?? 0))}
               </span>

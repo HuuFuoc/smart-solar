@@ -143,9 +143,17 @@ const MISSING_SENTENCES: [RegExp, string][] = [
  * Dòng thông tin còn thiếu của backend ("FACT: nội dung" hoặc câu tiếng Anh): thay tên điều khoản bằng tiêu đề tiếng Việt, dịch hậu tố
  * và các câu đã biết; dòng khác giữ nguyên
  */
+/** Có chữ tiếng Việt có dấu: câu người ghi (điều khoản, ghi chú), hiện được nguyên văn */
+const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i
+const GENERIC_MISSING = 'Còn thiếu thông tin để xét bảo hành'
+
+/** Câu backend chưa có bản dịch: câu tiếng Việt giữ nguyên, câu tiếng Anh thay bằng câu chung */
+const knownOrGeneric = (text: string) =>
+  MISSING_SENTENCES.find(([re]) => re.test(text))?.[1] ?? (VIETNAMESE.test(text) ? text : GENERIC_MISSING)
+
 export function missingConditionText(line: string) {
   const match = FACT_LINE.exec(line)
-  if (!match) return MISSING_SENTENCES.find(([re]) => re.test(line))?.[1] ?? line
+  if (!match) return knownOrGeneric(line)
   const fact = match[1] as PolicyFact
   return fact === 'DEFECT_CAUSE' ? 'Nguyên nhân lỗi chưa rõ' : `${FACTS[fact].title}: ${translateSuffix(match[2]!)}`
 }
@@ -288,10 +296,10 @@ export function failedPickupActions(
 // ---------------------------------------------------------------- xét quyền bảo hành tự động (backend 9b9a1c5)
 
 const ENTITLEMENT_OUTCOMES: Record<string, { label: string; who: string }> = {
-  DECIDED: { label: 'Đã xét xong', who: 'Không ai phải làm thêm.' },
+  DECIDED: { label: 'Đã xét xong', who: 'Không cần làm thêm.' },
   INSUFFICIENT_INFORMATION: {
     label: 'Thiếu thông tin',
-    who: 'Còn thiếu dữ liệu (ảnh của buổi, cách sửa hoặc ngày bắt đầu bảo hành). Bổ sung rồi xét lại; trong lúc chờ không tính tiền khách.',
+    who: 'Còn thiếu ảnh, cách sửa hoặc ngày bắt đầu bảo hành. Bổ sung rồi xét lại; chưa tính tiền khách.',
   },
   DIAGNOSIS_UNRESOLVED: { label: 'Chưa xác định được lỗi', who: 'Kỹ thuật viên chẩn đoán lại bằng mã lỗi đã đăng ký.' },
   // Chỉ còn trong kết quả cũ (f302d0d không tạo nữa: hỗ trợ thiên tai tự xét)
@@ -306,7 +314,7 @@ const ENTITLEMENT_OUTCOMES: Record<string, { label: string; who: string }> = {
 }
 
 export const entitlementOutcomeMeta = (outcome: string | null | undefined) =>
-  outcome ? (ENTITLEMENT_OUTCOMES[outcome] ?? { label: outcome, who: '' }) : null
+  outcome ? (ENTITLEMENT_OUTCOMES[outcome] ?? { label: 'Đang xét bảo hành', who: '' }) : null
 
 /** Hạng mục của hợp đồng cũ không có lịch bảo hành: chỉ những hạng mục này quản lý còn quyết định chi phí */
 export const legacyDecisionItems = <T extends { coverage: string; status: string; entitlementOutcome?: string | null }>(
@@ -339,9 +347,11 @@ const FACT_PREFIX: Record<string, string> = {
 export function missingInformationText(line: string) {
   const parts = line.split(': ')
   const warranty = parts[0] ? WARRANTY_PREFIX[parts[0]] : undefined
-  if (!warranty || parts.length < 2) return MISSING_SENTENCES.find(([re]) => re.test(line))?.[1] ?? line
+  if (!warranty || parts.length < 2) return knownOrGeneric(line)
   const fact = parts[1] ? FACT_PREFIX[parts[1]] : undefined
   const raw = parts.slice(fact ? 2 : 1).join(': ')
-  const rest = MISSING_SENTENCES.find(([re]) => re.test(raw))?.[1] ?? translateSuffix(raw)
+  const translated = translateSuffix(raw)
+  const rest =
+    MISSING_SENTENCES.find(([re]) => re.test(raw))?.[1] ?? (VIETNAMESE.test(translated) ? translated : GENERIC_MISSING)
   return fact ? `${warranty}, ${fact}: ${rest}` : `${warranty}: ${rest}`
 }

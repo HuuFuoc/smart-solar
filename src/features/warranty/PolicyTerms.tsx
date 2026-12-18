@@ -33,6 +33,8 @@ export type PolicyTermsData = {
   replaceable?: FaultLine[]
   /** MANUFACTURER | INSTALLATION_WORKMANSHIP | REPAIR_WORKMANSHIP; có thì dùng để biết dòng nào có đổi mới miễn phí */
   category?: string | null
+  /** Ngày khách nghiệm thu công trình (chỉ bản hợp đồng): mốc nghiệm thu ghi thành ngày thật */
+  acceptedAt?: string | null
 }
 
 /** Phần đổi mới miễn phí: bản cũ theo phạm vi miễn phí cũ, bản mới theo thời hạn và lỗi ghi rõ */

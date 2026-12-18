@@ -14,7 +14,7 @@ export function RepairWarranties({ viewer, requestId }: { viewer: 'staff' | 'cus
         <ul className="divide-y divide-line">
           {data.map((w) => (
             <li key={w.itemId} className="space-y-1 py-3 first:pt-0 last:pb-0">
-              <p className="text-body font-medium text-fg">{w.description}</p>
+              <p className="text-title font-semibold text-fg">{w.description}</p>
               <p className="tnum text-body text-fg-2">
                 {w.startsAt && w.endsAt
                   ? `Từ ${formatDateVn(w.startsAt)} tới ${formatDateVn(w.endsAt)}`

@@ -46,6 +46,19 @@ export const scopeLabel = (scope: string) => labelIn(FAULT_SCOPES, scope)
 export const categoryLabel = (category: string) => labelIn(POLICY_CATEGORIES, category)
 export const remedyLabel = (remedy: string) => labelIn(REMEDIES, remedy)
 export const startRuleLabel = (rule: string | null) => (rule ? (START_RULES[rule] ?? UNKNOWN) : '—')
+
+const VN_DATE = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+/** Mốc nghiệm thu đã có thì ghi ngày thật ("Từ ngày 18/12/2026"), chưa có thì giữ câu của hợp đồng */
+export function startRuleText(rule: string | null | undefined, acceptedAt?: string | null) {
+  if (rule === 'INSTALLATION_ACCEPTANCE' && acceptedAt) return `Từ ngày ${VN_DATE.format(new Date(acceptedAt))}`
+  return rule ? (START_RULES[rule] ?? UNKNOWN) : '-'
+}
 export const remediesText = (remedies: readonly string[] | null | undefined) =>
   remedies && remedies.length > 0 ? remedies.map(remedyLabel).join(', ') : 'Không có'
 
@@ -77,6 +90,8 @@ type ContractTermsInput = {
   replacementConditions?: string | null
   replacementExclusions?: string | null
   replaceable?: readonly { name: string }[]
+  /** Ngày khách nghiệm thu công trình; có thì mốc "nghiệm thu" ghi thành ngày thật */
+  acceptedAt?: string | null
 }
 
 type Row = { k: string; v: string }
@@ -85,8 +100,8 @@ type Row = { k: string; v: string }
 export const contractMonths = (months: number) => `${String(months).padStart(2, '0')} tháng`
 
 /** "02 tháng kể từ ngày nghiệm thu công trình"; mốc lạ thì nói theo mốc bảo hành của thiết bị */
-export function periodFrom(months: number, startRule: string | null | undefined) {
-  const start = startRule ? START_RULES[startRule] : undefined
+export function periodFrom(months: number, startRule: string | null | undefined, acceptedAt?: string | null) {
+  const start = startRule ? (acceptedAt ? startRuleText(startRule, acceptedAt) : START_RULES[startRule]) : undefined
   const from = start ? start.charAt(0).toLowerCase() + start.slice(1) : 'kể từ thời điểm bắt đầu bảo hành của thiết bị'
   return `${contractMonths(months)} ${from}`
 }
@@ -110,7 +125,7 @@ export function contractWarrantyRows(t: ContractTermsInput): Row[] {
   const excluded = [names(t.excluded), t.exclusions?.trim()].filter(Boolean).join('\n')
   return [
     { k: 'Thời hạn bảo hành', v: t.durationMonths ? contractMonths(t.durationMonths) : '-' },
-    { k: 'Thời điểm bắt đầu', v: t.startRule ? (START_RULES[t.startRule] ?? UNKNOWN) : '-' },
+    { k: 'Thời điểm bắt đầu', v: startRuleText(t.startRule, t.acceptedAt) },
     { k: 'Hạng mục bảo hành', v: scope.length > 0 ? scope.join('\n') : '-' },
     ...(conditions ? [{ k: 'Điều kiện bảo hành', v: conditions }] : []),
     ...(excluded ? [{ k: 'Trường hợp loại trừ', v: excluded }] : []),
@@ -130,7 +145,7 @@ export function contractReplacementRows(t: ContractTermsInput): Row[] | null {
   if (t.replacementTermsModel === 'INDEPENDENT') {
     if (t.replacementDurationMonths == null) return [{ k: 'Đổi mới miễn phí', v: 'Không áp dụng' }]
     return [
-      { k: 'Thời hạn đổi mới', v: periodFrom(t.replacementDurationMonths, t.startRule) },
+      { k: 'Thời hạn đổi mới', v: periodFrom(t.replacementDurationMonths, t.startRule, t.acceptedAt) },
       { k: 'Hạng mục đổi mới', v: names(t.replaceable) || '-' },
       {
         k: 'Điều kiện đổi mới',
@@ -215,7 +230,8 @@ const WARRANTY_TYPES: Record<string, string> = {
   REPAIR_WORKMANSHIP: 'Bảo hành sửa chữa',
   DISASTER_PROTECTION: 'Gói bảo vệ thiên tai',
 }
-export const warrantyTypeLabel = (type: string | null | undefined) => (type ? (WARRANTY_TYPES[type] ?? type) : '—')
+export const warrantyTypeLabel = (type: string | null | undefined) =>
+  type ? (WARRANTY_TYPES[type] ?? 'Bảo hành khác') : '—'
 
 /** `coverage` của quyết định ứng với loại bảo hành backend đánh giá */
 const COVERAGE_TYPES: Record<string, string> = {
@@ -301,7 +317,8 @@ export function replacementEligibilityMeta(result: string | null | undefined): M
   if (result === 'REQUIRES_REVIEW') return { label: 'Còn thiếu thông tin', tone: 'warn' }
   return { label: 'Chưa đánh giá', tone: 'neutral' }
 }
-export const reasonLabel = (code: string) => REASONS[code] ?? code
+/** null khi mã chưa có nhãn: không in mã thô */
+export const reasonLabel = (code: string) => REASONS[code] ?? null
 
 export const REPAIR_METHODS = [
   { value: 'ON_SITE', label: 'Sửa tại công trình' },

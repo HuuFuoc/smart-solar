@@ -57,13 +57,13 @@ export function installmentsByStatus(v: FinanceOverviewView) {
   return [
     {
       key: 'DEPOSIT',
-      label: 'Khoản 30%',
+      label: 'Tiền đặt cọc',
       amount: { paid: v.depositsPaid.amount, due: v.depositsDue.amount, overdue: 0, pending: 0 },
       count: { paid: v.depositsPaid.count, due: v.depositsDue.count, overdue: 0, pending: 0 },
     },
     {
       key: 'BALANCE',
-      label: 'Khoản 70%',
+      label: 'Thanh toán còn lại',
       amount: {
         paid: v.balancesPaid.amount,
         due: v.balancesDue.amount,

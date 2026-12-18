@@ -154,12 +154,9 @@ describe('Câu lỗi tiếng Việt cho mã của backend', () => {
 })
 
 describe('Quyền theo vai trò', () => {
-  test('Trang gói đi kèm hợp đồng chỉ có ở cổng quản lý và quản trị', () => {
+  test('Trang gói đi kèm hợp đồng chỉ có ở cổng quản lý và quản trị (menu quản trị ẩn mục này)', () => {
     const portals = read('src/config/portals.ts')
-    assert.deepEqual(portals.match(/ROUTES\.\w+\.bundledPackages/g), [
-      'ROUTES.manage.bundledPackages',
-      'ROUTES.admin.bundledPackages',
-    ])
+    assert.deepEqual(portals.match(/ROUTES\.\w+\.bundledPackages/g), ['ROUTES.manage.bundledPackages'])
     const routes = read('src/routes/protectedRoutes.tsx')
     const managerStart = routes.indexOf("role: 'manager'")
     const adminStart = routes.indexOf("role: 'admin'")

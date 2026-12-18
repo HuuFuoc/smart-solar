@@ -9,7 +9,19 @@ import {
 } from '@/features/warranty/warrantyDisplay'
 import { missingConditionText } from '@/features/after-sales/structuredRules'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
-import type { ReplacementEvaluationView, WarrantyEvaluationView } from '@/types/res/structuredAfterSalesRes'
+import type {
+  ReplacementEvaluationView,
+  WarrantyCandidateView,
+  WarrantyEvaluationView,
+} from '@/types/res/structuredAfterSalesRes'
+
+/** Lý do có nhãn, hạn và phần được làm miễn phí trong một câu; mã chưa có nhãn bỏ qua, không in mã hay câu tiếng Anh */
+function candidateText(c: WarrantyCandidateView) {
+  const parts = c.reasonCodes.map(reasonLabel).filter((l): l is string => l !== null)
+  if (c.warrantyEndsAt) parts.push(`Hạn tới ${formatDateVn(c.warrantyEndsAt)}`)
+  if (c.result !== 'NOT_ELIGIBLE' && c.remedyScope.length > 0) parts.push(`Gồm: ${remediesText(c.remedyScope)}`)
+  return parts.length > 0 ? `${parts.join('. ')}.` : null
+}
 
 /** Kết quả backend đánh giá từng loại bảo hành cho một lỗi. Chỉ để đọc; backend tự quyết (9b9a1c5) */
 export function WarrantyEvaluation({ evaluation: e }: { evaluation: WarrantyEvaluationView }) {
@@ -23,11 +35,7 @@ export function WarrantyEvaluation({ evaluation: e }: { evaluation: WarrantyEval
               <span className="text-body font-medium text-fg">{warrantyTypeLabel(c.warrantyType)}</span>
               <Badge tone={meta.tone}>{meta.label}</Badge>
             </p>
-            <p className="text-meta text-fg-2">
-              {c.reasonCodes.map(reasonLabel).join('. ')}
-              {c.warrantyEndsAt && `. Hạn tới ${formatDateVn(c.warrantyEndsAt)}`}
-              {c.result !== 'NOT_ELIGIBLE' && c.remedyScope.length > 0 && `. Gồm: ${remediesText(c.remedyScope)}`}
-            </p>
+            <p className="text-meta text-fg-2">{candidateText(c)}</p>
           </li>
         )
       })}
@@ -36,8 +44,8 @@ export function WarrantyEvaluation({ evaluation: e }: { evaluation: WarrantyEval
 }
 
 /**
- * Đánh giá đổi mới miễn phí. Lý do có nhãn thì hiện nhãn; có mã chưa có nhãn thì hiện câu giải thích của backend. Điều còn thiếu
- * là câu gốc của backend, không tự tính quyền đổi mới ở giao diện
+ * Đánh giá đổi mới miễn phí. Chỉ hiện lý do có nhãn tiếng Việt; mã chưa có nhãn bỏ qua (không in câu tiếng Anh của backend). Không tự
+ * tính quyền đổi mới ở giao diện
  */
 export function ReplacementEvaluation({ evaluation: r }: { evaluation: ReplacementEvaluationView }) {
   const meta = replacementEligibilityMeta(r.result)
@@ -51,10 +59,14 @@ export function ReplacementEvaluation({ evaluation: r }: { evaluation: Replaceme
         {r.basis === 'LEGACY_REMEDY_SCOPE' && <span className="text-meta text-fg-2">Theo điều khoản cũ</span>}
       </p>
       <p className="text-meta text-fg-2">
-        {known.join('. ')}
-        {known.length < labels.length && `${known.length > 0 ? '. ' : ''}${r.explanation}`}
-        {r.replacementEndsAt &&
-          `. Hạn đổi mới ${r.replacementStartsAt ? `${formatDateVn(r.replacementStartsAt)} - ` : 'tới '}${formatDateVn(r.replacementEndsAt)}`}
+        {[
+          ...known,
+          ...(r.replacementEndsAt
+            ? [
+                `Hạn đổi mới ${r.replacementStartsAt ? `${formatDateVn(r.replacementStartsAt)} - ` : 'tới '}${formatDateVn(r.replacementEndsAt)}`,
+              ]
+            : []),
+        ].join('. ')}
       </p>
       {r.missingConditions.length > 0 && (
         <ul className="list-disc pl-5 text-meta text-fg-2">

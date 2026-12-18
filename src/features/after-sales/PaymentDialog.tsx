@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/common/ui/badge'
 import { Button, buttonClass } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
@@ -10,6 +12,7 @@ import {
   subscriptionStatusMeta,
 } from '@/features/after-sales/afterSalesDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
+import { PaymentQr } from '@/features/payments/PaymentQr'
 import { isCheckoutUrl, rememberCheckout } from '@/features/payments/payosReturn'
 import {
   isPackageCashAttempt,
@@ -57,6 +60,7 @@ function Outcome({ attempt }: { attempt: PaymentAttemptView }) {
   }
 }
 
+/** Link PayOS còn trả được: mã QR quét bằng app ngân hàng, link dự phòng. Trạng thái tự kiểm tra 5 giây một lần tới khi xong */
 function Payable({
   attempt,
   checking,
@@ -68,20 +72,50 @@ function Payable({
   onCheck: () => void
   returnPath?: string
 }) {
+  const expiresAt = attempt.expiresAt ? new Date(attempt.expiresAt).getTime() : null
+  const [now, setNow] = useState(() => Date.now())
+  // Vẽ lại đúng lúc link hết hạn: tới đó thôi tự kiểm tra (usePaymentQuery) nên không có lần tải nào làm hộp thoại đổi
+  useEffect(() => {
+    if (expiresAt === null || expiresAt <= now) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(expiresAt - now + 500, 2_147_000_000))
+    return () => window.clearTimeout(timer)
+  }, [expiresAt, now])
+  const expired = expiresAt !== null && expiresAt <= now
+  if (expired)
+    return (
+      <div className="mt-4 space-y-4">
+        <Notice>Mã QR đã hết hạn. Nếu vẫn cần gói, mua lại ở mục Gói đang bán.</Notice>
+        <Button variant="secondary" icon="refresh" disabled={checking} onClick={onCheck}>
+          {checking ? 'Đang kiểm tra…' : 'Kiểm tra lại'}
+        </Button>
+      </div>
+    )
+  const link = isCheckoutUrl(attempt.checkoutUrl) ? attempt.checkoutUrl : null
   return (
     <div className="mt-4 space-y-4">
-      {attempt.checkoutUrl ? (
+      {attempt.qrCode ? (
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-center">
+          <PaymentQr
+            value={attempt.qrCode}
+            label={`Mã QR thanh toán ${formatMoney(attempt.amount, attempt.currency)}`}
+            className="w-full max-w-48 justify-self-center rounded-control border border-line"
+          />
+          <p className="text-body text-fg-2">
+            Quét mã bằng app ngân hàng để trả. Trạng thái tự cập nhật khi PayOS xác nhận, bạn không cần bấm gì thêm.
+          </p>
+        </div>
+      ) : link ? (
         <p className="text-body text-fg-2">
-          Trả tiền trên trang PayOS rồi quay lại đây; trạng thái tự cập nhật khi PayOS xác nhận đã nhận tiền.
+          Trả tiền trên trang PayOS. Trạng thái tự cập nhật khi PayOS xác nhận đã nhận tiền.
         </p>
       ) : (
-        <Notice tone="warn">PayOS chưa trả link cho đơn này. Bấm Kiểm tra lại sau ít phút.</Notice>
+        <Notice tone="info">Đang chờ PayOS tạo mã thanh toán. Trạng thái tự cập nhật.</Notice>
       )}
       <div className="flex flex-wrap gap-3">
-        {isCheckoutUrl(attempt.checkoutUrl) && (
+        {link && (
           <a
-            href={attempt.checkoutUrl}
-            className={buttonClass('primary')}
+            href={link}
+            className={buttonClass(attempt.qrCode ? 'secondary' : 'primary')}
             onClick={() => returnPath && rememberCheckout(attempt.orderCode, returnPath)}
           >
             Mở trang thanh toán PayOS
@@ -192,6 +226,26 @@ function PackageCashOrder({
   )
 }
 
+/** Trong hộp thoại, "Chờ thanh toán" là bước đang làm chứ không phải cảnh báo: không tô đỏ */
+function StatusBadge({ attempt }: { attempt: PaymentAttemptView }) {
+  const meta = paymentStatusMeta(attempt.status, attempt.method)
+  const tone = isPayableAttempt(attempt.status) && meta.tone === 'danger' ? 'info' : meta.tone
+  return <Badge tone={tone}>{meta.label}</Badge>
+}
+
+/** Báo một lần khi lần thanh toán đang mở chuyển sang đã trả (do tự kiểm tra), không báo khi mở lại đơn đã trả từ trước */
+function usePaidToast(attempt: PaymentAttemptView | undefined) {
+  const seen = useRef<{ id: string; payable: boolean } | null>(null)
+  useEffect(() => {
+    if (!attempt) return
+    const payable = isPayableAttempt(attempt.status)
+    const before = seen.current
+    seen.current = { id: attempt.paymentAttemptId, payable }
+    if (before?.id === attempt.paymentAttemptId && before.payable && attempt.status === 'PAID')
+      toast.success('Thanh toán thành công. Gói của bạn đã cập nhật.')
+  }, [attempt])
+}
+
 /** Một lần thanh toán của khách (PayOS hoặc tiền mặt): số tiền, hạn, trạng thái đọc từ backend */
 export function PaymentDialog({
   attemptId,
@@ -210,6 +264,7 @@ export function PaymentDialog({
   const packageCash = isPackageCashAttempt(attempt)
   const order = usePackagePaymentQuery(attemptId, { enabled: packageCash })
   const title = cash ? 'Trả tiền mặt' : 'Thanh toán qua PayOS'
+  usePaidToast(attempt)
 
   return (
     <ModalDialog
@@ -260,11 +315,7 @@ export function PaymentDialog({
                   ]),
               {
                 k: 'Trạng thái',
-                v: (
-                  <Badge tone={paymentStatusMeta(attempt.status, attempt.method).tone}>
-                    {paymentStatusMeta(attempt.status, attempt.method).label}
-                  </Badge>
-                ),
+                v: <StatusBadge attempt={attempt} />,
               },
             ]}
           />

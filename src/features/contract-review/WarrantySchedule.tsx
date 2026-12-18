@@ -3,7 +3,7 @@ import { Notice } from '@/components/common/ui/lists'
 import { bundledKindLabel, bundledStatusMeta } from '@/features/after-sales/servicePackageDisplay'
 import { isSolarPanelType } from '@/features/products/productDisplay'
 import { PolicyTerms } from '@/features/warranty/PolicyTerms'
-import { POLICY_CATEGORIES, categoryLabel, contractMonths, startRuleLabel } from '@/features/warranty/warrantyDisplay'
+import { POLICY_CATEGORIES, categoryLabel, contractMonths, startRuleText } from '@/features/warranty/warrantyDisplay'
 import type { ContractServicePackageView } from '@/types/res/paymentPlanRes'
 import type { ContractWarrantyItemView } from '@/types/res/warrantyRes'
 
@@ -40,10 +40,12 @@ function Item({
   item,
   packages,
   viewer,
+  acceptedAt,
 }: {
   item: ContractWarrantyItemView
   packages: Packages | null
   viewer: 'staff' | 'customer'
+  acceptedAt: string | null
 }) {
   const missing = item.status === 'POLICY_MISSING'
   // Gói đi kèm tính theo tấm pin nên chỉ gắn vào dòng tấm pin; gói đã huỷ không tính là đã mua
@@ -70,7 +72,9 @@ function Item({
           <span className="tnum">
             {item.durationMonths ? contractMonths(item.durationMonths) : 'Không ghi thời hạn'}
           </span>
-          {item.startRule && <span className="block text-meta text-fg-2">{startRuleLabel(item.startRule)}</span>}
+          {item.startRule && (
+            <span className="block text-meta text-fg-2">{startRuleText(item.startRule, acceptedAt)}</span>
+          )}
         </span>
       )}
     </>
@@ -89,6 +93,7 @@ function Item({
             covered: item.coveredFaults,
             excluded: item.excludedFaults,
             replaceable: item.replacementEligibleFaults ?? [],
+            acceptedAt,
           }}
         />
         {bought && bought.length > 0 && (
@@ -106,9 +111,12 @@ export function WarrantySchedule({
   state,
   packages = null,
   viewer = 'staff',
+  acceptedAt = null,
 }: {
   items: ContractWarrantyItemView[]
   state?: string
+  /** Ngày khách nghiệm thu công trình; có thì mốc "kể từ ngày nghiệm thu" ghi thành ngày thật */
+  acceptedAt?: string | null
   /** Gói dịch vụ đi kèm hợp đồng; truyền thì dòng tấm pin ghi đã mua hay chưa mua gói */
   packages?: Packages | null
   viewer?: 'staff' | 'customer'
@@ -140,7 +148,13 @@ export function WarrantySchedule({
             {items
               .filter((i) => i.category === category)
               .map((item) => (
-                <Item key={item.warrantyItemId} item={item} packages={packages} viewer={viewer} />
+                <Item
+                  key={item.warrantyItemId}
+                  item={item}
+                  packages={packages}
+                  viewer={viewer}
+                  acceptedAt={acceptedAt}
+                />
               ))}
           </div>
         </section>

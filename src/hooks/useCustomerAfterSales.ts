@@ -32,8 +32,12 @@ export const customerAfterSalesKeys = {
     [...customerAfterSalesKeys.all, 'panel-coverage', contractId, 'disclosure', key] as const,
 }
 
-// Backend giới hạn 30 lần xem trạng thái thanh toán mỗi phút, 10 giây một lần là đủ xa
-const PAYMENT_POLL_MS = 10_000
+// Backend giới hạn 30 lần xem trạng thái thanh toán mỗi phút: 5 giây một lần (12 lần) vẫn dư
+const PAYMENT_POLL_MS = 5_000
+
+/** Link PayOS đã quá hạn theo đồng hồ máy: thôi hỏi lại */
+const pastExpiry = (expiresAt: string | null | undefined) =>
+  expiresAt != null && new Date(expiresAt).getTime() <= Date.now()
 
 const isPayable = (status: string | undefined) => status !== undefined && PAYABLE_ATTEMPT_STATUSES.includes(status)
 
@@ -140,9 +144,14 @@ export function usePaymentQuery(attemptId: string | null) {
     queryKey: customerAfterSalesKeys.payment(attemptId ?? ''),
     queryFn: () => afterSalesService.getPayment(attemptId!),
     enabled: Boolean(attemptId),
-    // Tiền mặt chỉ đổi khi nhân viên xác nhận, hỏi thưa hơn để không tốn hạn mức gọi
-    refetchInterval: (q) =>
-      isPayable(q.state.data?.status) ? (q.state.data?.method === 'CASH' ? 60_000 : PAYMENT_POLL_MS) : false,
+    // Hỏi lại tới khi đã trả, huỷ, hết hạn; đóng hộp thoại hay rời trang (attemptId null / unmount) cũng dừng. Tiền mặt chỉ đổi khi
+    // nhân viên xác nhận, hỏi thưa hơn để không tốn hạn mức gọi
+    refetchInterval: (q) => {
+      const data = q.state.data
+      if (!isPayable(data?.status)) return false
+      if (data?.method === 'CASH') return 60_000
+      return pastExpiry(data?.expiresAt) ? false : PAYMENT_POLL_MS
+    },
   })
   const status = query.data?.status
   const settled = status !== undefined && !isPayable(status)
