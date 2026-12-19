@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { customerServiceKeys } from '@/hooks/useCustomerServiceRequests'
 import { managerAfterSalesKeys } from '@/hooks/useManagerAfterSales'
 import { technicianAfterSalesKeys } from '@/hooks/useTechnicianAfterSales'
@@ -18,6 +25,8 @@ import type { DiagnosticFaultView } from '@/types/res/warrantyRes'
 export const structuredKeys = {
   faults: () => [...technicianAfterSalesKeys.all, 'diagnostic-faults'] as const,
   context: (visitId: string) => [...technicianAfterSalesKeys.visit(visitId), 'warranty-context'] as const,
+  preview: (visitId: string, assetId: string | null, faultCode: string) =>
+    [...technicianAfterSalesKeys.visit(visitId), 'warranty-preview', assetId ?? '', faultCode] as const,
   diagnosis: (requestId: string) => [...managerAfterSalesKeys.request(requestId), 'diagnosis'] as const,
   repairWarranties: (viewer: 'staff' | 'customer', requestId: string) =>
     [
@@ -49,10 +58,21 @@ export function useWarrantyContextQuery(visitId: string | undefined, enabled = t
   })
 }
 
-export function usePreviewEvaluationMutation(visitId: string) {
-  return useMutation<WarrantyEvaluationView, ApiError, { assetId: string | null; faultCode: string }>({
-    mutationFn: (body) => service.previewEvaluation(visitId, body),
-  })
+/**
+ * Xem thử bảo hành của từng thiết bị với một mã lỗi (POST nhưng backend không lưu gì). Mỗi thiết bị một truy vấn riêng theo khoá thiết bị
+ * + mã lỗi, nên kết quả của lần chọn trước không bao giờ hiện cho lựa chọn mới và thiết bị này không mượn kết luận của thiết bị khác.
+ * Giữ 5 phút để đổi qua lại không gọi lặp (backend giới hạn số lần đọc). `null` là phần thi công (hạng mục không gắn thiết bị)
+ */
+export function useEvaluationPreviewsQuery(visitId: string, assetIds: (string | null)[], faultCode: string) {
+  return useQueries({
+    queries: assetIds.map((assetId) => ({
+      queryKey: structuredKeys.preview(visitId, assetId, faultCode),
+      queryFn: () => service.previewEvaluation(visitId, { assetId, faultCode }),
+      enabled: Boolean(faultCode),
+      staleTime: 5 * 60_000,
+      retry: false,
+    })),
+  }) as UseQueryResult<WarrantyEvaluationView, ApiError>[]
 }
 
 function useInvalidating<V, T>(run: (v: V) => Promise<T>, ...keys: QueryKey[]) {

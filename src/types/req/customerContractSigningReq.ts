@@ -8,6 +8,7 @@ export type SignContractRequest = {
   acceptanceStatementVersion?: string | null
   /** Format: uuid */
   signatureFileId?: string | null
+  reviewNote?: string | null
 }
 
 export type SigningReasonRequest = {

@@ -11,13 +11,26 @@ import type {
   VisitResponseRequest,
   WorkReportRequest,
 } from '@/types/req/technicianAfterSalesReq'
-import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@/types/res/equipmentPickupRes'
+import type {
+  IdentifiedDeviceView,
+  PickupReceiptView,
+  PickupReplacementPurchaseView,
+  SerialCheckView,
+} from '@/types/res/equipmentPickupRes'
 import type { EvidenceRequest } from '@/types/req/technicianInstallationsReq'
 import type { TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
-import type { ServicePaymentMethodRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
+import type {
+  ServicePaymentMethodRequest,
+  TechnicianCashConfirmRequest,
+} from '@/types/req/technicianAfterSalesOnSiteReq'
 
 import type { PaymentAttemptView, ServiceEvidenceUrlView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
-import type { ServiceQuotationPaymentView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
+import type {
+  DamagedDeviceView,
+  OnSiteReplacementPurchaseView,
+  ServiceQuotationPaymentView,
+  TechnicianVisitView,
+} from '@/types/res/technicianAfterSalesRes'
 import { get, post } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
@@ -118,6 +131,11 @@ export function cancelQuotationPayment(quotationId: string) {
   return post<PaymentAttemptView>(api.quotationPaymentCancel(quotationId))
 }
 
+/** Business V4: kỹ thuật viên xác nhận đã nhận đủ tiền mặt; báo giá thành đã trả, việc có phí làm được ngay */
+export function confirmQuotationCash(quotationId: string, body: TechnicianCashConfirmRequest) {
+  return post<ServiceQuotationPaymentView>(api.quotationCashConfirm(quotationId), body)
+}
+
 /** Phiếu nhận thiết bị của yêu cầu có buổi hẹn này (view buổi hẹn không có phiếu), cũ trước */
 export function listPickupReceipts(visitId: string) {
   return get<PickupReceiptView[]>(api.pickupReceipts(visitId))
@@ -149,4 +167,42 @@ export function identifyDevice(visitId: string, body: DeviceIdentificationReques
 /** So serial đọc trên thiết bị với công trình của buổi hẹn; không khớp thì backend ghi vào lịch sử yêu cầu */
 export function checkSerial(visitId: string, body: SerialCheckRequest) {
   return post<SerialCheckView>(api.serialChecks(visitId), body)
+}
+
+/** Thiết bị hư / đã chẩn đoán của công trình kèm việc tiếp theo do backend tính (9bff5a9) */
+export function listDamagedDevices(visitId: string) {
+  return get<DamagedDeviceView[]>(api.damagedDevices(visitId))
+}
+
+/**
+ * Ghi thiết bị hư theo serial đọc trên thiết bị, hạng mục đã chẩn đoán của thiết bị đó, tình trạng, nguyên nhân và 1–10 ảnh của chính
+ * buổi này. Chỉ trong buổi đang làm (buổi kiểm tra: sau khi báo kết quả và ở lại công trình)
+ */
+export function recordDamage(
+  visitId: string,
+  body: { serialNumber: string; itemId: string; physicalCondition: string; reason: string; evidenceIds: string[] },
+) {
+  return post<DamagedDeviceView>(api.damagedDevices(visitId), body)
+}
+
+/** Khách đồng ý mua thiết bị mới (hợp đồng mới, Flow 2). Lần mua đang mở thì trả lại đúng lần đó với `created` false */
+export function startDevicePurchase(
+  visitId: string,
+  assetId: string,
+  body: { itemId: string; customerAgreed: true; note: string | null },
+) {
+  return post<OnSiteReplacementPurchaseView>(api.damagedDevicePurchase(visitId, assetId), body)
+}
+
+/** Khách không mua: ghi lý do; thiết bị vẫn hư, hạng mục thay có phí đóng lại không tính tiền */
+export function declineDevicePurchase(visitId: string, assetId: string, body: { itemId: string; reason: string }) {
+  return post<DamagedDeviceView>(api.damagedDeviceDecline(visitId, assetId), body)
+}
+
+/**
+ * Khách mua thiết bị mới thay thiết bị sửa không được (hợp đồng mới), mở trong buổi trả thiết bị, không có thân lệnh. Lần mua đang mở
+ * thì trả lại đúng lần đó với `created` false (backend 75ce204)
+ */
+export function startPickupPurchase(visitId: string, pickupItemId: string) {
+  return post<PickupReplacementPurchaseView>(api.pickupItemPurchase(visitId, pickupItemId))
 }

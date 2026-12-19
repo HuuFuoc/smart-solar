@@ -22,6 +22,7 @@ import type {
   ServiceQuotationView,
   ServiceVisitView,
 } from '@/types/res/customerAfterSalesRes'
+import { workResultText } from '@/features/after-sales/damagedDeviceRules'
 
 // Các khối chỉ để xem của một yêu cầu bảo hành, sửa chữa, bảo trì; khách và nhân viên dùng chung
 
@@ -79,7 +80,7 @@ export function ServiceItemList({ items, assets = [] }: { items: ServiceItemView
             {staffNote(item.coverageReason) && (
               <p className="text-meta text-fg-2">Ghi chú: {staffNote(item.coverageReason)}</p>
             )}
-            {item.workResult && <p className="text-body text-fg">Kết quả: {item.workResult}</p>}
+            {item.workResult && <p className="text-body text-fg">Kết quả: {workResultText(item.workResult)}</p>}
             {item.partsUsed && <p className="text-body text-fg-2">Vật tư đã dùng: {item.partsUsed}</p>}
           </li>
         )

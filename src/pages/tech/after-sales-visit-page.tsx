@@ -33,6 +33,8 @@ import {
   repairMethodsOf,
 } from '@/features/after-sales/technicianVisitRules'
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
+import { DamagedDevicesPanel } from '@/features/after-sales/DamagedDevicesPanel'
+import { boughtReplacement, isOwnVisit } from '@/features/after-sales/damagedDeviceRules'
 import { ServiceQuotationsOnSite } from '@/features/after-sales/ServiceOnSitePanel'
 import { InspectionReportForm, WorkReportForm } from '@/features/after-sales/VisitReportForms'
 import { OnSiteWaitPanel } from '@/features/after-sales/OnSiteWaitPanel'
@@ -109,12 +111,24 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
   // Buổi đã có ảnh (kể cả ảnh chụp lúc kiểm tra rồi bắt đầu làm) thì chỉ còn gửi báo cáo
   if (v.status === 'IN_PROGRESS' && v.evidence.length > 0)
     return { tone: 'danger', title: v.purpose === 'INSPECTION' ? 'Gửi kết quả kiểm tra' : 'Gửi báo cáo công việc' }
-  if (v.status === 'IN_PROGRESS')
+  // Chưa có ảnh thì không nhắc ở đây: khối Ảnh hiện trường bên dưới đã đủ
+  if (v.status === 'IN_PROGRESS') return null
+  // Có thiết bị khách mua thay thế: việc chưa xong, làm tiếp ở lịch khảo sát của lần mua (xác nhận lắp được, báo giá, hợp đồng mới)
+  if (v.status === 'REPORTED' && v.items.some((i) => boughtReplacement(i.workResult)))
     return {
       tone: 'danger',
-      title: v.purpose === 'INSPECTION' ? 'Chụp ảnh rồi gửi kết quả kiểm tra' : 'Chụp ảnh rồi gửi báo cáo',
-      body: 'Cần ít nhất một ảnh của buổi này.',
-      action: { label: 'Chụp ảnh', icon: 'add_a_photo', target: 'visit-photos' },
+      title: 'Đã gửi báo cáo. Làm tiếp mua thiết bị thay thế',
+      body: 'Mở khảo sát mua thiết bị: xác nhận thiết bị mới lắp được, lập báo giá rồi ghi khách đồng ý để có hợp đồng mới.',
+      action: { label: 'Tới thiết bị hư hỏng', icon: 'shopping_cart', target: 'visit-damaged-devices' },
+    }
+  // Hệ thống chưa xét được bảo hành (thiếu mã lỗi, cách sửa hoặc bằng chứng): kỹ thuật viên của buổi sửa chẩn đoán rồi xét lại, cả
+  // sau khi đã gửi báo cáo (backend chỉ cần yêu cầu chưa đóng). Chưa có kết quả thì chưa báo giá, chưa sửa, chưa mua thay thế được
+  if (v.status === 'REPORTED' && v.items.some((i) => i.status === 'OPEN' && i.coverage === 'PENDING'))
+    return {
+      tone: 'danger',
+      title: 'Đã gửi báo cáo. Bảo hành của hạng mục chưa xét xong',
+      body: 'Hệ thống chưa xác định được ai trả chi phí vì còn thiếu thông tin. Xem lý do ở khối Bảo hành theo hợp đồng, sửa chẩn đoán (mã lỗi, cách sửa) rồi bấm Xét lại.',
+      action: { label: 'Tới bảo hành', icon: 'verified_user', target: 'visit-warranty' },
     }
   if (v.status === 'REPORTED') return { tone: 'ok', title: 'Đã gửi báo cáo' }
   if (v.status === 'CUSTOMER_ABSENT')
@@ -290,6 +304,9 @@ export function TechAfterSalesVisitPage() {
                     </div>
                   )}
 
+                  {/* Thiết bị hư và mời khách mua thiết bị thay thế (9bff5a9); khối tự ẩn khi không có gì */}
+                  <DamagedDevicesPanel visit={v} wrapperClassName="sv-card" />
+
                   {v.items.some((i) => i.quotationId) && (
                     <div className="sv-card">
                       <ServiceQuotationsOnSite visit={v} />
@@ -329,7 +346,8 @@ export function TechAfterSalesVisitPage() {
                     </div>
                   )}
 
-                  {isAccepted(v) && (
+                  {/* Cả sau khi gửi báo cáo: hạng mục chưa xét xong bảo hành vẫn sửa chẩn đoán, xét lại được */}
+                  {isOwnVisit(v) && (
                     <div className="sv-card empty:hidden">
                       <VisitWarrantyPanel visit={v} />
                     </div>

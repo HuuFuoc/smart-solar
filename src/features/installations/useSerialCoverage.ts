@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { hasSignedEquipment } from '@/features/installations/assetForm'
 import { serialCoverage } from '@/features/installations/serialRules'
 import { useContractedEquipmentQuery } from '@/hooks/useTechnicianInstallations'
 import type { AssetView } from '@/types/res/customerInstallationsRes'
@@ -13,6 +14,8 @@ export function useSerialCoverage(projectId: string, assets: readonly AssetView[
   return {
     coverage,
     pending: contracted.isPending,
+    /** Hợp đồng có thiết bị đã ký: backend bỏ luật tấm pin + inverter, chỉ kiểm lắp đúng thiết bị đã ký */
+    signedEquipment: contracted.data ? hasSignedEquipment(contracted.data.items) : false,
     /** Backend cho ghi / sửa / xoá thiết bị lúc này; null khi chưa tải được */
     canModify: contracted.data?.canModifyAssets ?? null,
     /** Revision của bảng hợp đồng (có thể mới hơn view vừa tải) */

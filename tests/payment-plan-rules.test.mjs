@@ -262,13 +262,17 @@ describe('Báo cáo tài chính', () => {
 })
 
 describe('Quyền theo vai trò trên hợp đồng 30/70', () => {
-  test('kỹ thuật viên mở thanh toán và tải trang ký, nhưng không xác nhận tiền mặt và không nghiệm thu', () => {
+  test('kỹ thuật viên mở thanh toán, xác nhận tiền mặt trên đường của mình, tải trang ký, không nghiệm thu', () => {
     const t = planPermissions('technician')
     assert.equal(t.installmentActor, 'technician')
     assert.equal(t.canOpenPayment, true)
     assert.equal(t.signatureWriter, 'technician')
     assert.equal(t.canPlanSchedule, true)
-    assert.equal('canConfirmCash' in t, false, 'tiền mặt xác nhận trên ứng dụng di động')
+    assert.equal(
+      'canConfirmCash' in t,
+      false,
+      'xác nhận tiền mặt đi theo installmentActor, backend chặn người không được giao',
+    )
     assert.equal(t.canAccept, false)
   })
 

@@ -6,7 +6,7 @@ export type AbsenceRequest = {
 
 export type ContinueRepairRequest = {
   /** Format: int32 */
-  estimatedMinutes?: number
+  estimatedMinutes?: number | null
   partsAvailable?: boolean
 }
 
@@ -18,6 +18,15 @@ export type CreatePickupRequest = {
   notes?: string | null
   technicianAcknowledged?: boolean
   items?: PickupItemRequest[] | null
+}
+
+export type DamagedDeviceRequest = {
+  serialNumber?: string | null
+  /** Format: uuid */
+  itemId?: string | null
+  physicalCondition?: string | null
+  reason?: string | null
+  evidenceIds?: string[] | null
 }
 
 export type DeviceIdentificationRequest = {
@@ -61,6 +70,13 @@ export type ItemResultRequest = {
   partsUsed?: string | null
 }
 
+export type OnSiteReplacementPurchaseRequest = {
+  /** Format: uuid */
+  itemId?: string | null
+  customerAgreed?: boolean
+  note?: string | null
+}
+
 export type PickupItemRequest = {
   /** Format: uuid */
   assetId?: string
@@ -72,6 +88,12 @@ export type PickupItemRequest = {
   equipmentPhotoFileId?: string | null
   /** Format: uuid */
   serialLabelPhotoFileId?: string | null
+}
+
+export type ReplacementPurchaseDeclineRequest = {
+  /** Format: uuid */
+  itemId?: string | null
+  reason?: string | null
 }
 
 export type ReplacementRequest = {

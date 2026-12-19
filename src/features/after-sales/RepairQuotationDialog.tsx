@@ -34,6 +34,7 @@ import { useCatalogPickerQuery } from '@/hooks/useProducts'
 import { useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
 import { useIssueRepairQuotationMutation } from '@/hooks/useTechnicianAfterSales'
 import { errorMessage, isApiError } from '@/services/api/errors'
+import { goToBlock } from '@/features/contracts/goToBlock'
 import type { ServiceQuotationComponent, ServiceQuotationView } from '@/types/res/customerAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
@@ -114,6 +115,8 @@ export function RepairQuotationDialog({
   const [editing, setEditing] = useState(initial !== null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
+  // Backend báo có thiết bị mới khách tự trả: không báo giá ở đây, chuyển sang khối Thiết bị hư hỏng để mời khách mua
+  const [toPurchase, setToPurchase] = useState(false)
   // Báo giá vừa gửi, đang trình bày cho khách
   const [presenting, setPresenting] = useState<ServiceQuotationView | null>(null)
   const busy = issue.isPending
@@ -177,6 +180,7 @@ export function RepairQuotationDialog({
       else onClose()
     } catch (e) {
       setError((isApiError(e) ? repairQuoteServerError(e) : null) ?? errorMessage(e))
+      setToPurchase(isApiError(e) && e.code === 'AFTER_SALES_REPLACEMENT_REQUIRES_PURCHASE')
     }
   }
 
@@ -428,6 +432,19 @@ export function RepairQuotationDialog({
 
       <DialogFooter className="items-center">
         <ErrorLine message={error} />
+        {toPurchase && (
+          <Button
+            icon="shopping_cart"
+            variant="soft"
+            disabled={busy}
+            onClick={() => {
+              onClose()
+              window.setTimeout(() => goToBlock('visit-damaged-devices'), 0)
+            }}
+          >
+            Tới Thiết bị hư hỏng
+          </Button>
+        )}
         <Button icon="close" variant="secondary" disabled={busy} onClick={onClose}>
           Đóng
         </Button>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { uploadFile } from '@/services/fileService'
 import * as visitService from '@/services/technicianAfterSalesService'
 import type { TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
+import type { TechnicianCashConfirmRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
 
 import type { ApiError } from '@/services/api/errors'
 import type {
@@ -11,12 +12,18 @@ import type {
   InspectionReportRequest,
   WorkReportRequest,
 } from '@/types/req/technicianAfterSalesReq'
-import type { ServiceQuotationPaymentView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
+import type {
+  DamagedDeviceView,
+  OnSiteReplacementPurchaseView,
+  ServiceQuotationPaymentView,
+  TechnicianVisitView,
+} from '@/types/res/technicianAfterSalesRes'
 import type { ServiceQuotationView, ServiceRequestView } from '@/types/res/customerAfterSalesRes'
 import type { IdentifiedDeviceView, PickupReceiptView, SerialCheckView } from '@/types/res/equipmentPickupRes'
 import { serviceQuotationPollMs } from '@/features/after-sales/technicianVisitRules'
 import { pickupBody, returnBody, type PickupDraft, type SerialPhotosDraft } from '@/features/after-sales/pickupRules'
 import { vnTimestamp } from '@/features/scheduling/schedulingDisplay'
+import { technicianJobKeys } from '@/hooks/useTechnicianJobs'
 
 // Buổi hẹn bảo hành, sửa chữa, bảo trì của kỹ thuật viên. Thao tác xong (kể cả lỗi) thì tải lại từ server
 
@@ -24,6 +31,8 @@ export const technicianAfterSalesKeys = {
   all: ['technician-after-sales'] as const,
   visits: () => [...technicianAfterSalesKeys.all, 'visits'] as const,
   visit: (visitId: string) => [...technicianAfterSalesKeys.visits(), visitId] as const,
+  /** Nằm dưới khoá của buổi hẹn nên tải lại cùng buổi hẹn */
+  damagedDevices: (visitId: string) => [...technicianAfterSalesKeys.visit(visitId), 'damaged-devices'] as const,
   quotationPayment: (quotationId: string) =>
     [...technicianAfterSalesKeys.all, 'quotation-payment', quotationId] as const,
   pickups: (visitId: string) => [...technicianAfterSalesKeys.all, 'pickups', visitId] as const,
@@ -186,6 +195,12 @@ export function useCancelServicePaymentMutation() {
   return useOnSiteWrite((quotationId: string) => visitService.cancelQuotationPayment(quotationId))
 }
 
+export function useConfirmServiceCashMutation() {
+  return useOnSiteWrite(({ quotationId, body }: { quotationId: string; body: TechnicianCashConfirmRequest }) =>
+    visitService.confirmQuotationCash(quotationId, body),
+  )
+}
+
 /** Phiếu chờ khách xác nhận thì hỏi lại để thấy ngay khi khách bấm xác nhận trên máy của họ */
 export function usePickupReceiptsQuery(visitId: string | undefined) {
   return useQuery<PickupReceiptView[], ApiError>({
@@ -255,3 +270,49 @@ export function useCheckSerialMutation() {
     mutationFn: ({ visitId, serialNumber }) => visitService.checkSerial(visitId, { serialNumber, manufacturer: null }),
   })
 }
+
+// ---------- Thiết bị hư và mua thiết bị thay thế tại công trình (backend 9bff5a9, 75ce204) ----------
+
+export function useDamagedDevicesQuery(visitId: string, enabled: boolean) {
+  return useQuery<DamagedDeviceView[], ApiError>({
+    queryKey: technicianAfterSalesKeys.damagedDevices(visitId),
+    queryFn: () => visitService.listDamagedDevices(visitId),
+    enabled: enabled && Boolean(visitId),
+  })
+}
+
+/** Lệnh trên thiết bị hư: tải lại buổi hẹn, thiết bị hư, phiếu nhận và lịch khảo sát (mở mua thì có lịch khảo sát mới) */
+function useDamageWrite<V, R>(write: (variables: V) => Promise<R>) {
+  const queryClient = useQueryClient()
+  return useMutation<R, ApiError, V>({
+    mutationFn: write,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
+        queryClient.invalidateQueries({ queryKey: technicianJobKeys.all }),
+      ]),
+  })
+}
+
+export const useRecordDamageMutation = () =>
+  useDamageWrite(({ visitId, body }: { visitId: string; body: Parameters<typeof visitService.recordDamage>[1] }) =>
+    visitService.recordDamage(visitId, body),
+  )
+
+export const useStartDevicePurchaseMutation = () =>
+  useDamageWrite<
+    { visitId: string; assetId: string; body: Parameters<typeof visitService.startDevicePurchase>[2] },
+    OnSiteReplacementPurchaseView
+  >(({ visitId, assetId, body }) => visitService.startDevicePurchase(visitId, assetId, body))
+
+export const useDeclineDevicePurchaseMutation = () =>
+  useDamageWrite(
+    ({ visitId, assetId, body }: { visitId: string; assetId: string; body: { itemId: string; reason: string } }) =>
+      visitService.declineDevicePurchase(visitId, assetId, body),
+  )
+
+/** Mua thiết bị thay thế từ buổi trả thiết bị không sửa được (backend 75ce204) */
+export const useStartPickupPurchaseMutation = () =>
+  useDamageWrite(({ visitId, pickupItemId }: { visitId: string; pickupItemId: string }) =>
+    visitService.startPickupPurchase(visitId, pickupItemId),
+  )

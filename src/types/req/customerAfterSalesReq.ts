@@ -37,6 +37,16 @@ export type OneTimeMaintenanceRequest = {
   inspectionRequired?: boolean | null
 }
 
+export type PackageDisclosureAcknowledgementRequest = {
+  assetIds?: string[] | null
+  disclosureToken?: string | null
+  acknowledged?: boolean
+}
+
+export type PackageDisclosureRequest = {
+  assetIds?: string[] | null
+}
+
 export type PickupAcknowledgementRequest = {
   note?: string | null
 }
@@ -61,22 +71,8 @@ export type PurchaseRequest = {
   renewsSubscriptionId?: string | null
   /** Format: uuid */
   warrantyExtensionPackageId?: string | null
-  /** Token của bản công bố tấm pin đang mang đi sửa mà khách đã đọc (backend eaea35b) */
   offSiteDisclosureToken?: string | null
-  /** Khách tự tick đồng ý ngay trong lần mua này; không gửi thì backend dùng lần đồng ý còn hiệu lực của đúng các tấm đó */
   offSiteDisclosureAcknowledged?: boolean
-}
-
-/** POST …/contracts/{contractId}/package-disclosures: null / rỗng là mọi tấm pin đang hoạt động */
-export type PackageDisclosureRequest = {
-  assetIds?: string[] | null
-}
-
-/** POST …/package-disclosures/acknowledgements: `acknowledged` chỉ true khi chính khách tick (không chọn sẵn) */
-export type PackageDisclosureAcknowledgementRequest = {
-  assetIds?: string[] | null
-  disclosureToken?: string | null
-  acknowledged: boolean
 }
 
 export type PurchaseTargetAssetRequest = {

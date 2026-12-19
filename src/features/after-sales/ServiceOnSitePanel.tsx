@@ -20,10 +20,12 @@ import {
   visitQuotationIds,
 } from '@/features/after-sales/technicianVisitRules'
 import { PaymentQr } from '@/features/payments/PaymentQr'
+import { TechnicianCashConfirmDialog } from '@/features/payments/TechnicianCashConfirmDialog'
 import { isCheckoutUrl } from '@/features/payments/payosReturn'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import {
   useCancelServicePaymentMutation,
+  useConfirmServiceCashMutation,
   useKnownQuotation,
   useServiceQuotationDecisionMutation,
   useServiceQuotationPaymentQuery,
@@ -34,7 +36,7 @@ import type { ServiceQuotationView } from '@/types/res/customerAfterSalesRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Hậu mãi tại công trình: kỹ thuật viên trình bày báo giá sửa chữa / bảo trì mình lập, ghi khách đồng ý / không (khách không vào
-// ứng dụng), mở QR PayOS hoặc tiền mặt (Business V4: kỹ thuật viên xác nhận đã nhận tiền trên ứng dụng di động). Việc có phí chỉ làm sau khi tiền được xác minh; báo giá được bảo hiểm
+// ứng dụng), mở QR PayOS hoặc tiền mặt (Business V4: kỹ thuật viên xác nhận đã nhận tiền, trên web hoặc ứng dụng di động). Việc có phí chỉ làm sau khi tiền được xác minh; báo giá được bảo hiểm
 // hết thì đồng ý là làm được ngay. Làm xong, khách kiểm tra cùng thì kỹ thuật viên ghi khách đã xác nhận hoàn thành
 
 function serviceError(error: unknown) {
@@ -50,7 +52,7 @@ function serviceError(error: unknown) {
   return errorMessage(error)
 }
 
-/** Nhãn bước tiền mặt: đỏ là việc của kỹ thuật viên (xác nhận đã nhận tiền trên ứng dụng di động, Business V4) */
+/** Nhãn bước tiền mặt: đỏ là việc của kỹ thuật viên (xác nhận đã nhận tiền, Business V4) */
 const CASH_STEP_BADGE = { label: 'Chờ xác nhận đã nhận tiền mặt', tone: 'danger' } as const
 
 function DeclineDialog({ quotationId, onClose }: { quotationId: string; onClose: () => void }) {
@@ -129,6 +131,9 @@ function QuotationBlock({
   const decide = useServiceQuotationDecisionMutation()
   const start = useStartServicePaymentMutation()
   const cancel = useCancelServicePaymentMutation()
+  const confirmCash = useConfirmServiceCashMutation()
+  // Lần chọn tiền mặt đang xác nhận đã nhận
+  const [cashAttempt, setCashAttempt] = useState<string | null>(null)
   const [declining, setDeclining] = useState(false)
   const [presenting, setPresenting] = useState(false)
   // Chi tiết báo giá chỉ có trong phiên đã lập / ghi quyết định (kỹ thuật viên không đọc lại được báo giá)
@@ -237,10 +242,11 @@ function QuotationBlock({
             variant="soft"
             disabled={busy}
             onClick={() =>
-              void run(
-                () => start.mutateAsync({ quotationId, method: 'CASH' }),
-                'Đã ghi khách trả tiền mặt. Nhận tiền rồi xác nhận trên ứng dụng Smart Solar.',
-              )
+              void run(async () => {
+                const opened = await start.mutateAsync({ quotationId, method: 'CASH' })
+                // Đang đứng cùng khách: hỏi xác nhận đã nhận ngay
+                if (opened.method === 'CASH') setCashAttempt(opened.paymentAttemptId)
+              }, 'Đã ghi khách trả tiền mặt. Nhận đủ tiền thì xác nhận.')
             }
           >
             {starting === 'CASH' ? 'Đang ghi…' : 'Khách trả tiền mặt'}
@@ -303,11 +309,18 @@ function QuotationBlock({
             <span className="text-body text-fg-2">Cần thu</span>
             <span className="tnum text-figure font-semibold text-fg">{formatVnd(attempt.amount)}</span>
           </p>
-          <Notice tone="info" title="Xác nhận tiền mặt trên ứng dụng di động">
-            Nhận đủ tiền thì bấm Xác nhận đã nhận tiền mặt trên ứng dụng Smart Solar cho kỹ thuật viên. Tiền được ghi
-            nhận ngay, việc có phí làm được sau đó. Web không xác nhận tiền mặt.
+          <Notice tone="info" title="Khách trả tiền mặt">
+            Nhận đủ tiền thì bấm Xác nhận đã nhận tiền mặt. Tiền được ghi nhận ngay, việc có phí làm được sau đó.
           </Notice>
           <div className="flex flex-wrap gap-3">
+            <Button
+              icon="check_circle"
+              variant="primary"
+              disabled={busy}
+              onClick={() => setCashAttempt(attempt.paymentAttemptId)}
+            >
+              Xác nhận đã nhận tiền mặt
+            </Button>
             <Button
               icon="undo"
               variant="warn"
@@ -330,6 +343,16 @@ function QuotationBlock({
         </div>
       )}
       {declining && <DeclineDialog quotationId={quotationId} onClose={() => setDeclining(false)} />}
+      {cashAttempt && (
+        <TechnicianCashConfirmDialog
+          paymentAttemptId={cashAttempt}
+          amount={q.customerAmount}
+          facts={[{ k: 'Báo giá', v: `Bản ${q.version}` }]}
+          confirm={(body) => confirmCash.mutateAsync({ quotationId, body })}
+          reload={async () => serviceQuoteStage((await query.refetch()).data ?? q) === 'authorized'}
+          onClose={() => setCashAttempt(null)}
+        />
+      )}
       {presenting && known && stage === 'decide' && (
         <QuotationPresentationDialog
           quotation={known}

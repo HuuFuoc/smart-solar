@@ -15,6 +15,7 @@ import * as directoryService from '@/services/contractDirectoryService'
 import * as customerInstallationService from '@/services/customerInstallationService'
 import * as installmentService from '@/services/installmentService'
 import type { InstallmentActor, InstallmentTarget } from '@/services/installmentService'
+import type { TechnicianCashConfirmRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
 import * as signatureService from '@/services/signatureSetService'
 import type { SignatureWriter } from '@/services/signatureSetService'
 import type { ApiError } from '@/services/api/errors'
@@ -100,6 +101,15 @@ export function useStartInstallmentPaymentMutation(actor: Exclude<InstallmentAct
     InstallmentTarget & { method: InstallmentPaymentRequest['method'] }
   >({
     mutationFn: ({ method, ...target }) => installmentService.startInstallmentPayment(actor, target, method),
+    onSettled: refresh,
+  })
+}
+
+/** Kỹ thuật viên xác nhận đã nhận tiền mặt của một khoản; xong thì tải lại hợp đồng, lịch, dự án */
+export function useConfirmInstallmentCashMutation() {
+  const refresh = useRefreshContractWorld()
+  return useMutation<InstallmentPaymentView, ApiError, InstallmentTarget & { body: TechnicianCashConfirmRequest }>({
+    mutationFn: ({ body, ...target }) => installmentService.confirmInstallmentCash(target, body),
     onSettled: refresh,
   })
 }

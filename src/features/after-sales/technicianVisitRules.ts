@@ -74,6 +74,76 @@ export const applicableFaults = <T extends { appliesTo: string[] }>(faults: T[],
       (assetTypes.length > 0 && assetTypes.every((type) => f.appliesTo.includes(type))),
   )
 
+/** Cách sửa cần một thiết bị cụ thể: mang thiết bị đi sửa, hoặc thay thiết bị. Hạng mục không gắn thiết bị (lỗi thi công) không dùng được */
+const DEVICE_METHODS = ['OFF_SITE', 'REPLACEMENT']
+
+/**
+ * Đổi thiết bị của hạng mục. Chọn thiết bị chỉ để biết thiết bị nào hỏng: không tự chọn cách sửa, không tự xét bảo hành. Mã lỗi không
+ * còn hợp với các thiết bị mới thì bỏ, kèm cách sửa đã chọn cho mã lỗi đó; bỏ hết thiết bị thì bỏ cách sửa cần thiết bị. Còn lại giữ
+ * nguyên những gì kỹ thuật viên đã chọn
+ */
+export function faultDraftForAssets<T extends { code: string; appliesTo: string[] }>(
+  draft: Pick<FaultDraft, 'faultCode' | 'repairMethod'>,
+  assetTypes: string[],
+  faults: T[],
+): Pick<FaultDraft, 'faultCode' | 'repairMethod'> {
+  const fits = !draft.faultCode || applicableFaults(faults, assetTypes).some((f) => f.code === draft.faultCode)
+  let repairMethod = fits ? draft.repairMethod : ''
+  if (assetTypes.length === 0 && DEVICE_METHODS.includes(repairMethod)) repairMethod = ''
+  return { faultCode: fits ? draft.faultCode : '', repairMethod }
+}
+
+/** Các loại thiết bị khác nhau trong một hạng mục: chỉ còn mã lỗi thi công, nên tách mỗi loại thành một hạng mục */
+export const mixedAssetTypes = (assetTypes: string[]) => new Set(assetTypes).size > 1
+
+/**
+ * Số thiết bị xem thử bảo hành cho một hạng mục. Mỗi thiết bị một lần hỏi (backend xét riêng từng thiết bị, không thiết bị nào mượn
+ * kết quả của thiết bị khác); giới hạn để không vượt hạn mức đọc 90 lần / phút của backend khi chọn nhiều tấm pin cùng lúc
+ */
+export const PREVIEW_ASSET_MAX = 6
+
+/** Thiết bị được xem thử: tối đa PREVIEW_ASSET_MAX theo thứ tự đã chọn; hạng mục không gắn thiết bị xem thử phần thi công (null) */
+export const previewAssetIds = (assetIds: string[], max = PREVIEW_ASSET_MAX): (string | null)[] =>
+  assetIds.length === 0 ? [null] : assetIds.slice(0, max)
+
+type PreviewEvaluation = {
+  result: string
+  warrantyType: string | null
+  candidates: readonly {
+    warrantyType: string
+    result: string
+    remedyScope: readonly string[]
+    reasonCodes: readonly string[]
+  }[]
+}
+
+/** Dấu của một kết quả xem thử: hai thiết bị cùng dấu thì có cùng kết luận bảo hành */
+export function evaluationSignature(e: PreviewEvaluation) {
+  const sorted = (list: readonly string[]) => [...list].sort().join(',')
+  const candidates = e.candidates
+    .map((c) => `${c.warrantyType}:${c.result}:${sorted(c.remedyScope)}:${sorted(c.reasonCodes)}`)
+    .sort()
+  return `${e.result}|${e.warrantyType ?? ''}|${candidates.join(';')}`
+}
+
+/**
+ * Gom kết quả xem thử của các thiết bị theo kết luận: thiết bị cùng kết luận chung một khối, khác kết luận thì khối riêng. Thứ tự theo
+ * thiết bị đầu tiên của mỗi khối; thiết bị chưa có kết quả thì bỏ qua
+ */
+export function groupPreviews<E extends PreviewEvaluation>(
+  entries: readonly { assetId: string | null; evaluation: E | undefined }[],
+): { assetIds: (string | null)[]; evaluation: E }[] {
+  const groups = new Map<string, { assetIds: (string | null)[]; evaluation: E }>()
+  for (const { assetId, evaluation } of entries) {
+    if (!evaluation) continue
+    const key = evaluationSignature(evaluation)
+    const group = groups.get(key)
+    if (group) group.assetIds.push(assetId)
+    else groups.set(key, { assetIds: [assetId], evaluation })
+  }
+  return [...groups.values()]
+}
+
 export type FaultErrors = { faultCode?: string; observedCondition?: string }
 
 export function faultErrors(d: FaultDraft): FaultErrors {
@@ -596,28 +666,98 @@ type ReplaceableAsset = Pick<
 export const replaceableAssets = <T extends ReplaceableAsset>(assets: T[]) =>
   assets.filter((a) => a.status === 'ACTIVE' && !a.offSiteStatus)
 
+const ALLOWED_WORK = ['AUTHORIZED', 'DONE']
+
 /**
- * Yêu cầu có mã lỗi: chỉ thay thiết bị của hạng mục đã được làm và quản lý chốt cách sửa là thay thiết bị. Yêu cầu cũ thì không giới hạn
+ * Hạng mục cho phép thay thiết bị của nó trong báo cáo (TechnicianServiceHandlers.ReportWorkAsync, backend 2026-12-18, áp cho MỌI yêu
+ * cầu): hạng mục có chẩn đoán với cách sửa thay thiết bị đã được chốt và đã được làm (AUTHORIZED / DONE); hoặc hạng mục cũ (chưa có
+ * chẩn đoán), đã được làm, do bảo hành chịu (đã quyết định, không phải khách trả) hoặc đã trả tiền. Hạng mục cũ khách trả chỉ được thay
+ * khi báo giá đã trả có bán thiết bị: web không thấy dòng báo giá nên để backend kiểm (AFTER_SALES_REPAIR_METHOD_NOT_APPROVED)
+ */
+export function allowsReplacement(
+  i: Pick<ServiceItemDiagnosisView, 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'status' | 'coverage'>,
+) {
+  if (!ALLOWED_WORK.includes(i.status)) return false
+  if (i.diagnosisState !== null) return i.repairMethod === 'REPLACEMENT' && i.repairMethodApproved
+  return i.coverage !== 'PENDING'
+}
+
+/**
+ * Thiết bị thay được trong báo cáo: chỉ thiết bị có hạng mục cho phép thay (allowsReplacement). Yêu cầu không có hạng mục nào như vậy (vd
+ * bảo trì không kiểm tra) thì không thay được thiết bị nào; khách mua thiết bị mới qua luồng mua thiết bị thay thế
  */
 export function approvedReplacements<T extends { assetId: string }>(
   assets: T[],
   items: Pick<
     ServiceItemDiagnosisView,
-    'assetId' | 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'status'
+    'assetId' | 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'status' | 'coverage'
   >[],
 ): T[] {
-  if (!items.some((i) => i.diagnosisState !== null)) return assets
-  const allowed = new Set(
+  const allowed = new Set(items.filter(allowsReplacement).map((i) => i.assetId))
+  return assets.filter((a) => allowed.has(a.assetId))
+}
+
+/**
+ * Thiết bị cũ của hạng mục thay thiết bị (đã chốt) đang báo xong mà chưa có thiết bị mới: chưa có dòng thay thế trong form và chưa có
+ * thiết bị mới chờ nghiệm thu từ báo cáo trước. Backend không bắt dòng thay thế, nhưng báo xong mà thiếu thì thiết bị cũ không bao giờ
+ * thành "Đã thay thế" và vẫn ghi hư mãi (dấu hư chỉ xoá khi sửa, không xoá khi thay). Web chặn để sổ thiết bị đúng
+ */
+export function replacementsMissing<T extends ReplaceableAsset>(
+  reported: readonly string[],
+  items: readonly Pick<
+    ServiceItemDiagnosisView,
+    'itemId' | 'assetId' | 'repairMethod' | 'repairMethodApproved' | 'status'
+  >[],
+  drafts: readonly Pick<WorkReplacementDraft, 'replacedAssetId'>[],
+  assets: T[],
+): T[] {
+  const ids = new Set(
     items
       .filter(
         (i) =>
+          reported.includes(i.itemId) &&
+          i.assetId &&
           i.repairMethod === 'REPLACEMENT' &&
           i.repairMethodApproved &&
-          (i.status === 'AUTHORIZED' || i.status === 'DONE'),
+          i.status === 'AUTHORIZED',
       )
-      .map((i) => i.assetId),
+      .map((i) => i.assetId!),
   )
-  return assets.filter((a) => allowed.has(a.assetId))
+  return assets.filter(
+    (a) =>
+      ids.has(a.assetId) &&
+      a.status === 'ACTIVE' &&
+      pendingReplacements(assets, a.assetId).length === 0 &&
+      !drafts.some((d) => d.replacedAssetId === a.assetId),
+  )
+}
+
+/**
+ * Hạng mục gửi trong báo cáo công việc: chỉ hạng mục kỹ thuật viên đánh dấu đã làm xong. Backend chuyển mọi hạng mục được gửi thành
+ * DONE (ReportWorkAsync); hạng mục chưa xong không gửi thì giữ AUTHORIZED và yêu cầu chờ buổi sau, không bị ghi là đã sửa
+ */
+export const reportedItemIds = (authorized: readonly string[], done: Readonly<Record<string, boolean>>) =>
+  authorized.filter((id) => done[id] === true)
+
+/**
+ * Dòng thay thiết bị mà hạng mục của thiết bị cũ chưa làm xong: chưa đánh dấu xong trong báo cáo này và cũng chưa DONE từ trước. Thay
+ * thiết bị là phần việc của hạng mục đó, nên không ghi thiết bị mới khi việc chưa xong
+ */
+export function replacementsWithoutWork(
+  drafts: readonly Pick<WorkReplacementDraft, 'key' | 'replacedAssetId'>[],
+  items: readonly Pick<
+    ServiceItemDiagnosisView,
+    'itemId' | 'assetId' | 'status' | 'diagnosisState' | 'repairMethod' | 'repairMethodApproved' | 'coverage'
+  >[],
+  reported: readonly string[],
+): string[] {
+  // Chỉ tính hạng mục cho phép thay thiết bị đó: hạng mục sửa khác của cùng thiết bị đã xong không thay cho hạng mục thay thiết bị
+  const done = (i: (typeof items)[number]) =>
+    allowsReplacement(i) && (i.status === 'DONE' || reported.includes(i.itemId))
+  return drafts
+    .filter((d) => d.replacedAssetId)
+    .filter((d) => !items.some((i) => i.assetId === d.replacedAssetId && done(i)))
+    .map((d) => d.key)
 }
 
 /** Thiết bị mới đang chờ khách nghiệm thu của một thiết bị cũ (thay ở báo cáo trước) */

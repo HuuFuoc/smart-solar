@@ -192,8 +192,9 @@ function ResultNotices({
   const regional = energy.regional ?? null
   // Kết quả cũ tính tại toạ độ công trình: toạ độ ngoài TP.HCM thì khí hậu, sản lượng tính ở nơi khác.
   // Kết quả theo vùng thì backend tự báo REGION_NOT_SUPPORTED, không kiểm bằng khung gần đúng ở đây
+  const basis = detail.estimateBasis ?? energy.estimateBasis
   const outsideHcm =
-    !isRegionalBasis(detail.estimateBasis) && location !== null && !isInHcm(location.latitude, location.longitude)
+    !isRegionalBasis(basis) && !regional && location !== null && !isInHcm(location.latitude, location.longitude)
   const shadingMissing =
     layout.panelCount > 0 && energy.annualEnergyKwh != null ? shadingMissingText(detail.shading) : null
   return (
@@ -212,7 +213,7 @@ function ResultNotices({
         </Notice>
       )}
       {layout.panelCount > 0 && energy.annualEnergyKwh == null && (
-        <Notice tone="warn">{energyMissingText(energy)}</Notice>
+        <Notice tone="warn">{energyMissingText(energy, basis)}</Notice>
       )}
       {regional?.quality === 'DEGRADED' && energy.annualEnergyKwh != null && (
         <Notice tone="warn" title="Ước tính khu vực chưa đủ điểm mẫu">

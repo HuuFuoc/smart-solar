@@ -1,16 +1,6 @@
-import {
-  INSTALLATION_SOURCES,
-  MOUNTING_TYPES,
-  NO_PANEL_REASONS,
-  PROVIDER_FAILURES,
-  SIMULATION_WARNINGS,
-} from '@/common/simulation'
-import type { Tone } from '@/components/common/ui/badge'
-import { isRegionalBasis, regionReasonText } from '@/features/pre-surveys/regionalEstimate'
+import { INSTALLATION_SOURCES, MOUNTING_TYPES, NO_PANEL_REASONS, SIMULATION_WARNINGS } from '@/common/simulation'
 import type {
-  EnergyInfo,
   InstallationValue,
-  ProviderFailure,
   SelectedSimulation,
   ShadingInfo,
   SimulationView,
@@ -24,6 +14,14 @@ export {
   regionReasonText,
   regionalCoverageText,
 } from '@/features/pre-surveys/regionalEstimate'
+export {
+  climateDegraded,
+  climateMissingText,
+  energyMissingText,
+  isRegionalClimate,
+  providerFailureText,
+  simulationStatusMeta,
+} from '@/features/pre-surveys/simulationOutcome'
 
 export function mountingLabel(type: string | null | undefined) {
   const known = MOUNTING_TYPES.find((mounting) => mounting.value === type?.toUpperCase())
@@ -35,45 +33,9 @@ export function isSummaryOnly(view: SimulationView): view is SelectedSimulation 
   return view.source === 'SUMMARY'
 }
 
-// PARTIALLY_COMPLETED: xếp tấm xong nhưng thiếu sản lượng hoặc thiếu dữ liệu khí hậu
-export function simulationStatusMeta(
-  status: string | null | undefined,
-  energyStatus?: string | null,
-  climateStatus?: string | null,
-): { label: string; tone: Tone } {
-  if (status === 'COMPLETED') return { label: 'Hoàn tất', tone: 'neutral' }
-  if (status === 'PARTIALLY_COMPLETED') {
-    if (energyStatus === 'SUCCEEDED' && climateStatus !== 'SUCCEEDED') {
-      return { label: 'Thiếu số liệu khí hậu', tone: 'warn' }
-    }
-    if (energyStatus === 'NOT_APPLICABLE') return { label: 'Không có sản lượng', tone: 'warn' }
-    return { label: 'Thiếu số liệu sản lượng', tone: 'warn' }
-  }
-  return { label: status || '—', tone: 'neutral' }
-}
-
 export function noPanelsText(reason: string | null | undefined) {
   if (!reason) return 'Không xếp được tấm nào trên mặt lắp này.'
   return NO_PANEL_REASONS[reason] ?? `Không xếp được tấm nào (${reason}).`
-}
-
-export function providerFailureText(failure: ProviderFailure | null | undefined) {
-  if (!failure) return null
-  return PROVIDER_FAILURES[failure.code] ?? failure.code
-}
-
-/** Không bao giờ hiện 0 kWh khi chưa có dữ liệu */
-export function energyMissingText(energy: EnergyInfo) {
-  if (energy.status === 'NOT_APPLICABLE') return 'Không xếp được tấm nào nên không tính sản lượng.'
-  const region = regionReasonText(energy.reason)
-  if (region) return region
-  // Kết quả theo vùng: thiếu toạ độ chỉ làm mất bóng che tại mái, không phải lý do thiếu sản lượng
-  if (energy.reason === 'LOCATION_MISSING' && !isRegionalBasis(energy.estimateBasis))
-    return 'Địa điểm chưa có toạ độ nên chưa tính được sản lượng.'
-  const failure = energy.scenarios.map((scenario) => providerFailureText(scenario.failure)).find(Boolean)
-  if (failure) return `Chưa lấy được số liệu bức xạ từ PVGIS: ${failure}. Chạy lại sau ít phút.`
-  if (energy.status === 'FAILED') return 'Chưa lấy được số liệu bức xạ từ PVGIS. Chạy lại sau ít phút.'
-  return 'Chưa có số liệu sản lượng.'
 }
 
 export function installationSourceLabel(value: InstallationValue) {

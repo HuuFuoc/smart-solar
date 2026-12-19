@@ -250,23 +250,23 @@ export function contractPrintHtml({ contract: c, ward, quotationAcceptedAt }: Co
     (p.laborCost ?? 0) > 0 ? sumRow('Chi phí nhân công lắp đặt', money(p.laborCost)) : '',
     (p.transportCost ?? 0) > 0 ? sumRow('Chi phí vận chuyển', money(p.transportCost)) : '',
     (p.otherServiceCost ?? 0) > 0 ? sumRow('Chi phí dịch vụ khác', money(p.otherServiceCost)) : '',
-    p.subtotal != null ? sumRow('Cộng', money(p.subtotal)) : '',
-    (p.discountAmount ?? 0) > 0 ? sumRow('Giảm giá', `-${money(p.discountAmount)}`) : '',
+    p.subtotal != null ? sumRow('Tạm tính', money(p.subtotal)) : '',
+    (p.discountAmount ?? 0) > 0 ? sumRow('Chiết khấu', `-${money(p.discountAmount)}`) : '',
     p.taxAmount != null ? sumRow(`Thuế giá trị gia tăng${tax != null ? ` (${tax}%)` : ''}`, money(p.taxAmount)) : '',
-    // Hợp đồng có gói đi kèm (backend 763cb0b): tổng giá trị = chi phí lắp đặt + gói, ghi đủ các phần để cộng ra đúng tổng
+    // Hợp đồng có gói đi kèm (backend 763cb0b): ghi từng gói rồi tổng gói. Một tổng duy nhất (75ce204): không in dòng chi phí lắp
+    // đặt riêng, tổng giá trị hợp đồng lấy từ totalAmount (đã gồm gói)
     ...(bundled
       ? [
-          sumRow('Tổng chi phí lắp đặt', money(bundled.installation)),
           ...bundled.items.map((pkg) =>
             sumRow(
               `${pkg.kind === 'MAINTENANCE' ? 'Gói bảo trì' : 'Gói bảo vệ thiên tai'} "${esc(pkg.packageName)}": ${money(pkg.unitPrice)} đồng/tấm pin × ${money(pkg.quantity)} tấm, ${pkg.durationMonths} tháng`,
               money(pkg.totalAmount),
             ),
           ),
-          sumRow('Tổng chi phí gói dịch vụ đi kèm', money(bundled.packages)),
+          sumRow('Gói dịch vụ kèm theo', money(bundled.packages)),
         ]
       : []),
-    sumRow('Tổng giá trị hợp đồng', money(c.totalAmount), 'total'),
+    sumRow('TỔNG GIÁ TRỊ HỢP ĐỒNG', money(c.totalAmount), 'total'),
   ].join('')
 
   const terms = (c.terms ?? '').trim()

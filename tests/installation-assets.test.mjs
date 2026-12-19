@@ -9,6 +9,7 @@ import {
   filterProductsForAssetType,
   formatProductOptionLabel,
   hasErrors,
+  hasSignedEquipment,
   missingAssetsText,
   missingAssetTypes,
   missingFromDetails,
@@ -247,6 +248,13 @@ describe('báo cáo hoàn thành: loại thiết bị còn thiếu', () => {
     assert.deepEqual(missingAssetTypes({ assets: [] }), ['PANEL', 'INVERTER'])
     assert.deepEqual(missingAssetTypes({ assets: [panel, { assetType: 'INVERTER' }] }), [])
     assert.deepEqual(missingAssetTypes({ assets: [], requiresPanelAndInverterAssets: false }), [])
+  })
+  test('hợp đồng có thiết bị đã ký (mua thay một tấm pin) không bắt có inverter, như backend 75ce204', () => {
+    // View vẫn báo requiresPanelAndInverterAssets = true; backend bỏ luật khi hợp đồng có dòng thiết bị danh mục
+    assert.deepEqual(missingAssetTypes({ assets: [panel], requiresPanelAndInverterAssets: true }, true), [])
+    assert.equal(hasSignedEquipment([{ approvalRelevant: true }]), true)
+    assert.equal(hasSignedEquipment([{ approvalRelevant: false }]), false)
+    assert.equal(hasSignedEquipment([]), false)
   })
   test('câu báo thiếu ghi đúng loại; đọc `details.missing` của backend, bỏ giá trị lạ', () => {
     assert.equal(missingAssetsText(['INVERTER']), 'Chưa ghi inverter đã lắp.')

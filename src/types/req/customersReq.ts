@@ -1,6 +1,5 @@
 /* Sinh tự động từ docs/api/swagger.json bằng `npm run gen:api`, KHÔNG sửa tay. */
 
-/** Khách hàng cá nhân (B2C, backend 9b9a1c5): bỏ customerType, companyName, taxCode */
 export type CreateCustomerProfileRequest = {
   note?: string | null
 }

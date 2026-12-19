@@ -145,7 +145,7 @@ function InstallationDetail({ view, now }: { view: InstallationTechnicianView; n
       </div>
 
       <div className="sv-card">
-        <ProgressTracker {...installationTracker(view, now)} title="Tình hình tiến độ" />
+        <ProgressTracker {...installationTracker(view, now, serial.signedEquipment)} title="Tình hình tiến độ" />
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
@@ -268,6 +268,7 @@ function InstallationDetail({ view, now }: { view: InstallationTechnicianView; n
                     <CompletionReportForm
                       view={view}
                       coverage={serial.coverage}
+                      signedEquipment={serial.signedEquipment}
                       onSerialsRequired={(ids) => setFlagged(new Set(ids))}
                     />
                   )}

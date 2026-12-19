@@ -69,6 +69,29 @@ export const contentOfSigning = (c: SigningContentView): ContractContentData => 
   warranty: c.warrantySchedule,
 })
 
+/** Dòng tổng của hợp đồng: Tạm tính, Chiết khấu, Thuế, Gói dịch vụ kèm theo (khi có), rồi đúng một TỔNG GIÁ TRỊ HỢP ĐỒNG */
+function contractTotalsFacts(
+  t: ReturnType<typeof readContractSnapshot>['totals'],
+  packagesTotal: number | null,
+  totalAmount: number,
+  money: (amount: number | null) => string,
+) {
+  return [
+    ...(t.subtotal !== null ? [{ k: 'Tạm tính', v: money(t.subtotal) }] : []),
+    ...(t.discountAmount ? [{ k: 'Chiết khấu', v: money(t.discountAmount) }] : []),
+    ...(t.taxAmount !== null
+      ? [
+          {
+            k: `Thuế${t.taxRatePercent !== null ? ` ${t.taxRatePercent.toLocaleString('vi-VN')}%` : ''}`,
+            v: money(t.taxAmount),
+          },
+        ]
+      : []),
+    ...(packagesTotal ? [{ k: 'Gói dịch vụ kèm theo', v: money(packagesTotal) }] : []),
+    { k: 'TỔNG GIÁ TRỊ HỢP ĐỒNG', v: <span className="font-semibold text-fg">{money(totalAmount)}</span> },
+  ]
+}
+
 export function ContractContent({
   content: c,
   packages,
@@ -146,14 +169,9 @@ export function ContractContent({
             </tbody>
           </Table>
         )}
-        <Facts
-          className="mt-4"
-          items={[
-            ...(c.installationTotal !== null ? [{ k: 'Lắp đặt', v: money(c.installationTotal) }] : []),
-            ...(c.servicePackagesTotal ? [{ k: 'Gói dịch vụ đi kèm', v: money(c.servicePackagesTotal) }] : []),
-            { k: 'Tổng giá trị hợp đồng', v: money(c.totalAmount) },
-          ]}
-        />
+        {/* Một tổng duy nhất lấy từ totalAmount của hợp đồng (backend 75ce204): tạm tính, chiết khấu, thuế, gói kèm theo nếu có.
+            installationTotal vẫn đọc trong dữ liệu, chỉ không vẽ thành dòng riêng */}
+        <Facts className="mt-4" items={contractTotalsFacts(s.totals, c.servicePackagesTotal, c.totalAmount, money)} />
       </Panel>
 
       {c.payments.length > 0 && (

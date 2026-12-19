@@ -325,6 +325,40 @@ export function contractIdentityNumber(supplement: unknown): string | null {
   return null
 }
 
+// Số định danh của khách (backend 17bde5f, ContractCustomerIdentity): khoá chuẩn `identityNumber`, đúng 12 chữ số, gửi dạng chuỗi
+// để giữ số 0 đầu. Backend bắt buộc khi kỹ thuật viên hoàn tất hợp đồng 30/70 (CONTRACT_CUSTOMER_IDENTITY_VALIDATION_FAILED). Khoá cũ
+// cùng nghĩa đọc như `identityNumber` và gửi lại dưới khoá này. Họ tên khách luôn lấy từ tài khoản, không bao giờ gửi
+export const IDENTITY_KEY = 'identityNumber'
+const NAME_KEYS = ['customername', 'customerfullname', 'fullname', 'name']
+
+export const isIdentityKey = (key: string) =>
+  IDENTITY_NUMBER_KEYS.some((k) => k.toLowerCase() === key.trim().toLowerCase())
+const isNameKey = (key: string) => NAME_KEYS.includes(key.trim().toLowerCase())
+
+/** Số định danh chuẩn: bỏ khoảng trắng, đúng 12 chữ số; null khi không hợp lệ */
+export function normalizeIdentity(value: string | null | undefined): string | null {
+  const digits = (value ?? '').replace(/\s/g, '')
+  return /^[0-9]{12}$/.test(digits) ? digits : null
+}
+
+/** Lỗi ô số định danh; `required` khi sắp hoàn tất để ký */
+export function identityError(value: string, required = false): string | undefined {
+  if (!value.trim()) return required ? `Nhập ${IDENTITY_NUMBER_LABEL} (12 chữ số) trước khi hoàn tất để ký.` : undefined
+  return normalizeIdentity(value) ? undefined : `${IDENTITY_NUMBER_LABEL} gồm đúng 12 chữ số.`
+}
+
+/** Hợp đồng đã lưu số định danh hợp lệ chưa (điều kiện hoàn tất của backend) */
+export const hasIdentityNumber = (supplement: unknown) => normalizeIdentity(contractIdentityNumber(supplement)) !== null
+
+/** Câu lỗi khi backend từ chối hoàn tất vì thiếu định danh; không hiện số định danh */
+export function identityFailureText(fields: Record<string, unknown>): string {
+  const keys = Object.keys(fields).map((k) => k.toLowerCase())
+  const parts: string[] = []
+  if (keys.includes(IDENTITY_KEY.toLowerCase())) parts.push(`nhập ${IDENTITY_NUMBER_LABEL} gồm đúng 12 chữ số rồi lưu`)
+  if (keys.includes('customername')) parts.push('khách cập nhật họ tên trong hồ sơ tài khoản')
+  return `Chưa hoàn tất được: ${parts.length ? parts.join('; ') : `kiểm tra ${IDENTITY_NUMBER_LABEL} và họ tên khách`}. Sau đó bấm Hoàn tất lại.`
+}
+
 // Chức danh người ký của Smart Solar hiện cho người đọc (ContractPresentation.SignatoryTitle): chức danh tiếng Anh đã biết thì ghi
 // tiếng Việt, chức danh khác ghi như đã nhập. Chỉ để hiển thị: chức danh lưu ở backend và vai trò không đổi
 const SIGNATORY_TITLES: Record<string, string> = {
@@ -358,10 +392,16 @@ export const paymentObligationLabel = (p: { sequence: number; kind: string }) =>
 export const paymentDueText = (p: { dueText?: string | null }, frozen: boolean) =>
   p.dueText?.trim() || (frozen ? PAYMENT_DUE_FALLBACK_SIGNED : PAYMENT_DUE_FALLBACK_DRAFT)
 
+/** Các mục bổ sung ngoài số định danh (số định danh có ô riêng) và họ tên (lấy từ tài khoản) */
 export const supplementRows = (supplement: unknown): SupplementRow[] =>
   supplement && typeof supplement === 'object' && !Array.isArray(supplement)
-    ? Object.entries(supplement).map(([key, value]) => ({ label: supplementLabel(key), value: String(value ?? '') }))
+    ? Object.entries(supplement)
+        .filter(([key]) => !isIdentityKey(key) && !isNameKey(key))
+        .map(([key, value]) => ({ label: supplementLabel(key), value: String(value ?? '') }))
     : []
+
+/** Số định danh đã lưu (khoá chuẩn trước, rồi khoá cũ), để điền sẵn ô riêng */
+export const supplementIdentity = (supplement: unknown) => contractIdentityNumber(supplement) ?? ''
 
 /** Lỗi theo chỉ số dòng. `known`: dữ liệu khách, công trình hợp đồng đã có, backend không cho ghi đè */
 export function supplementErrors(rows: SupplementRow[], known: unknown): Record<number, string> {
@@ -378,6 +418,8 @@ export function supplementErrors(rows: SupplementRow[], known: unknown): Record<
     const key = supplementKey(row.label)
     const compact = key.replace(/_/g, '').toLowerCase()
     if (!key) errors[i] = 'Ghi tên mục bằng chữ.'
+    else if (isIdentityKey(key)) errors[i] = `Ghi ${IDENTITY_NUMBER_LABEL} ở ô riêng phía trên.`
+    else if (isNameKey(key)) errors[i] = 'Họ tên khách lấy từ tài khoản của khách, không ghi ở đây.'
     else if (key.length > SUPPLEMENT_LIMITS.key) errors[i] = `Tên mục tối đa ${SUPPLEMENT_LIMITS.key} ký tự.`
     else if (taken.has(key.toLowerCase())) errors[i] = 'Hợp đồng đã có thông tin này, không ghi đè được.'
     else if (FORBIDDEN.includes(compact)) errors[i] = 'Không bổ sung giá, số lượng hay điều khoản bảo hành ở đây.'
@@ -393,8 +435,14 @@ export function supplementErrors(rows: SupplementRow[], known: unknown): Record<
   return errors
 }
 
-export const supplementBody = (rows: SupplementRow[]): Record<string, string> =>
-  Object.fromEntries(rows.map((r) => [supplementKey(r.label), r.value.trim()]))
+/** Bảng gửi đi (thay cả bảng): số định danh hợp lệ dưới khoá `identityNumber` trước, rồi các mục khác */
+export function supplementBody(rows: SupplementRow[], identity = ''): Record<string, string> {
+  const id = normalizeIdentity(identity)
+  return {
+    ...(id ? { [IDENTITY_KEY]: id } : {}),
+    ...Object.fromEntries(rows.map((r) => [supplementKey(r.label), r.value.trim()])),
+  }
+}
 
 /** Lời cam kết ký hiển thị cho người ký, bỏ câu giải thích kỹ thuật về băm SHA-256 mà backend gửi kèm */
 export const statementDisplayText = (text: string) => text.replace(/[^.]*SHA-256[^.]*\.\s*/g, '').trim()

@@ -31,6 +31,7 @@ import {
 } from '@/features/scheduling/schedulingDisplay'
 import { PreSurveyEstimatePanel } from '@/features/contract-review/PreSurveyEstimate'
 import { OnSiteSurveyPanel } from '@/features/onsite-survey/OnSiteSurveyPanel'
+import { ReplacementSurveySection } from '@/features/onsite-survey/ReplacementSurveyPanel'
 import { TechnicianQuotationPanel } from '@/features/quotations/TechnicianQuotationPanel'
 import { useMyOnSiteSurveyQuery, useStartOnSiteSurveyMutation } from '@/hooks/useOnSiteSurvey'
 import { useMyAppointmentQuery, useReleaseAppointmentMutation } from '@/hooks/useTechnicianJobs'
@@ -146,6 +147,8 @@ export function TechJobPage() {
         const telHref = customerPhone ? `tel:${customerPhone}` : undefined
 
         const survey = surveyQuery.data
+        // Lịch mua thiết bị thay thế (backend 75ce204): xác nhận tương thích từ biên bản của công trình hiện hữu thay vì đo lại
+        const replacement = job.source === 'REPLACEMENT_PURCHASE'
         const isSurveyCompleted = job.status === 'COMPLETED' || survey?.status === 'COMPLETED'
         const isSurveyStarted = isSurveyCompleted || survey?.status === 'IN_PROGRESS'
 
@@ -162,7 +165,7 @@ export function TechJobPage() {
         const steps: TrackerStep[] = [
           { label: 'Nhận lịch', detail: formatMoment(job.acceptedAt ?? job.assignedAt), state: 'done' },
           {
-            label: 'Khảo sát tại công trình',
+            label: replacement ? 'Xác nhận lắp được hoặc khảo sát' : 'Khảo sát tại công trình',
             detail: `${dateStr}/${monthStr}, ${timeRangeFormatted}`,
             state: isSurveyCompleted ? 'done' : 'current',
           },
@@ -170,19 +173,71 @@ export function TechJobPage() {
         ]
         const next: TrackerNext | null = isSurveyCompleted
           ? { tone: 'ok', title: 'Đã hoàn thành khảo sát', body: 'Lập báo giá cho khách ở khối Báo giá bên dưới.' }
-          : isSurveyStarted
+          : replacement && !isSurveyStarted
             ? {
                 tone: 'danger',
-                title: 'Nhập số đo, chụp ảnh mái rồi hoàn thành khảo sát',
-                action: { label: 'Tới biên bản', icon: 'edit_note', target: 'survey-section' },
+                title: 'Xác nhận thiết bị thay thế lắp được',
+                body: 'Dùng lại biên bản khảo sát của công trình hiện hữu; có thay đổi thì khảo sát đầy đủ.',
+                action: { label: 'Tới khối khảo sát', icon: 'fact_check', target: 'survey-section' },
               }
-            : overdue
+            : isSurveyStarted
               ? {
                   tone: 'danger',
-                  title: 'Đã qua giờ hẹn mà chưa bắt đầu khảo sát',
-                  action: { label: 'Tới khối khảo sát', icon: 'play_arrow', target: 'survey-section' },
+                  title: 'Nhập số đo, chụp ảnh mái rồi hoàn thành khảo sát',
+                  action: { label: 'Tới biên bản', icon: 'edit_note', target: 'survey-section' },
                 }
-              : null
+              : overdue
+                ? {
+                    tone: 'danger',
+                    title: 'Đã qua giờ hẹn mà chưa bắt đầu khảo sát',
+                    action: { label: 'Tới khối khảo sát', icon: 'play_arrow', target: 'survey-section' },
+                  }
+                : null
+
+        // Khảo sát đầy đủ: lịch thường, hoặc lịch mua thiết bị khi không dùng lại được biên bản gốc (cùng lịch hẹn)
+        const fullSurvey = !isSurveyStarted ? (
+          <Panel raised id="survey-section">
+            <PanelHeader title="Khảo sát tại công trình" />
+            <PanelBody className="space-y-4">
+              <p className="text-body text-fg-2">
+                Tới công trình thì bấm Bắt đầu khảo sát để ghi giờ bắt đầu. Sau đó nhập số đo, chụp ít nhất một ảnh mái
+                rồi bấm Hoàn thành khảo sát.
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {/* Không tự khoá theo giờ: số phút được bắt đầu sớm do quản trị đặt, backend kiểm khi bấm */}
+                <Button
+                  variant="primary"
+                  icon="play_arrow"
+                  disabled={startMutation.isPending}
+                  onClick={() => void handleStartSurvey()}
+                >
+                  {startMutation.isPending ? 'Đang bắt đầu…' : 'Bắt đầu khảo sát'}
+                </Button>
+              </div>
+            </PanelBody>
+            <PanelFooter className="justify-between border-t border-line pt-4">
+              <span className="text-meta text-fg-2">
+                {assignmentLabel} lúc {formatMoment(job.acceptedAt ?? job.assignedAt)}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <ButtonLink
+                  variant="info"
+                  size="sm"
+                  icon="calendar_month"
+                  to={`${ROUTES.tech.schedule}?ngay=${vnDate(job.startsAt)}`}
+                >
+                  Lịch cả ngày
+                </ButtonLink>
+                <Button variant="warn" size="sm" icon="undo" onClick={() => setReleaseOpen(true)}>
+                  Trả lại việc
+                </Button>
+              </div>
+            </PanelFooter>
+            <ReleaseJobDialog job={job} open={releaseOpen} onClose={() => setReleaseOpen(false)} />
+          </Panel>
+        ) : (
+          WORKING_STATUSES.has(job.status) && <OnSiteSurveyPanel job={job} />
+        )
 
         return (
           <div className="space-y-6">
@@ -191,6 +246,7 @@ export function TechJobPage() {
                 <>
                   {/* Quá giờ đã báo đỏ ở khối Tình hình */}
                   <Badge tone={overdue ? 'neutral' : progress.tone}>{progress.label}</Badge>
+                  {replacement && <Badge tone="info">Mua thiết bị thay thế</Badge>}
                   <span className="tnum">Mã {formatJobId(job.appointmentId)}</span>
                   <span>{assignmentLabel}</span>
                 </>
@@ -225,54 +281,17 @@ export function TechJobPage() {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
-                {!isSurveyStarted ? (
-                  <Panel raised id="survey-section">
-                    <PanelHeader title="Khảo sát tại công trình" />
-                    <PanelBody className="space-y-4">
-                      <p className="text-body text-fg-2">
-                        Tới công trình thì bấm Bắt đầu khảo sát để ghi giờ bắt đầu. Sau đó nhập số đo, chụp ít nhất một
-                        ảnh mái rồi bấm Hoàn thành khảo sát.
-                      </p>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        {/* Không tự khoá theo giờ: số phút được bắt đầu sớm do quản trị đặt, backend kiểm khi bấm */}
-                        <Button
-                          variant="primary"
-                          icon="play_arrow"
-                          disabled={startMutation.isPending}
-                          onClick={() => void handleStartSurvey()}
-                        >
-                          {startMutation.isPending ? 'Đang bắt đầu…' : 'Bắt đầu khảo sát'}
-                        </Button>
-                      </div>
-                    </PanelBody>
-                    <PanelFooter className="justify-between border-t border-line pt-4">
-                      <span className="text-meta text-fg-2">
-                        {assignmentLabel} lúc {formatMoment(job.acceptedAt ?? job.assignedAt)}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ButtonLink
-                          variant="info"
-                          size="sm"
-                          icon="calendar_month"
-                          to={`${ROUTES.tech.schedule}?ngay=${vnDate(job.startsAt)}`}
-                        >
-                          Lịch cả ngày
-                        </ButtonLink>
-                        <Button variant="warn" size="sm" icon="undo" onClick={() => setReleaseOpen(true)}>
-                          Trả lại việc
-                        </Button>
-                      </div>
-                    </PanelFooter>
-                    <ReleaseJobDialog job={job} open={releaseOpen} onClose={() => setReleaseOpen(false)} />
-                  </Panel>
+                {replacement && WORKING_STATUSES.has(job.status) ? (
+                  <ReplacementSurveySection appointmentId={job.appointmentId} survey={survey} fullSurvey={fullSurvey} />
                 ) : (
-                  WORKING_STATUSES.has(job.status) && <OnSiteSurveyPanel job={job} />
+                  fullSurvey
                 )}
 
                 {isSurveyCompleted && survey?.status === 'COMPLETED' && (
                   <Panel raised>
                     <TechnicianQuotationPanel
                       surveyRequestId={job.surveyRequestId}
+                      replacementPurchase={replacement}
                       feasibility={survey.data.installationFeasibility}
                       billOfMaterials={survey.data.billOfMaterials}
                     />
@@ -306,7 +325,12 @@ export function TechJobPage() {
 
                 <Panel raised>
                   <PanelHeader title="Số liệu khách khai" />
-                  {!s.preSurveyId ? (
+                  {replacement ? (
+                    <p className="text-body text-fg-2">
+                      Mua thiết bị thay thế cho công trình đã lắp: không có số liệu khách khai. Số đo lấy từ biên bản
+                      khảo sát của công trình hiện hữu.
+                    </p>
+                  ) : !s.preSurveyId ? (
                     <p className="text-body text-fg-2">
                       Khách đặt khảo sát trực tiếp, không qua đánh giá sơ bộ nên không có số liệu khai trước. Đo toàn bộ
                       tại công trình.

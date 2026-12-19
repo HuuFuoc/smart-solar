@@ -20,7 +20,12 @@ import { WarrantyEvaluation } from '@/features/after-sales/WarrantyEvaluation'
 import { WarrantySchedule } from '@/features/contract-review/WarrantySchedule'
 import { formatDateVn } from '@/features/scheduling/schedulingDisplay'
 import { FormError } from '@/features/warranty/FormError'
-import { diagnosisStateMeta, repairMethodLabel } from '@/features/warranty/warrantyDisplay'
+import {
+  assetNotActiveText,
+  diagnosisStateMeta,
+  evaluationRemedyConflicts,
+  repairMethodLabel,
+} from '@/features/warranty/warrantyDisplay'
 import {
   useCorrectDiagnosisMutation,
   useReevaluateVisitEntitlementMutation,
@@ -87,6 +92,7 @@ function CorrectionDialog({
           assets={visit.assets}
           errors={errors}
           disabled={correct.isPending}
+          hasParts={Boolean(visit.items.find((i) => i.itemId === item.itemId)?.requiredParts?.trim())}
           onChange={(change) => setDraft((d) => ({ ...d, ...change }))}
         />
         <Field label="Chẩn đoán" htmlFor="correction-diagnosis" required error={diagnosisError}>
@@ -139,7 +145,10 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
     )
   const c = query.data
   if (!c) return null
-  const structured = c.items.filter((i) => i.diagnosisState !== null)
+  // Hạng mục ghi trước khi có chẩn đoán theo mã lỗi mà chưa xét xong bảo hành cũng hiện: phân loại bằng mã lỗi là đường duy nhất của nó
+  const structured = c.items.filter(
+    (i) => i.diagnosisState !== null || (i.status === 'OPEN' && i.coverage === 'PENDING'),
+  )
   const extended = c.assets.filter((a) => a.warrantyExtensions.length > 0)
   const undecided = structured.some((i) => i.status === 'OPEN' && i.coverage === 'PENDING')
 
@@ -199,6 +208,23 @@ export function VisitWarrantyPanel({ visit }: { visit: TechnicianVisitView }) {
                   </p>
                   {i.diagnosisReviewNote && <Notice tone="warn">Quản lý yêu cầu: {i.diagnosisReviewNote}</Notice>}
                   {i.evaluation && <WarrantyEvaluation evaluation={i.evaluation} />}
+                  {pending &&
+                    evaluationRemedyConflicts(
+                      i.evaluation,
+                      i.repairMethod,
+                      Boolean(visit.items.find((x) => x.itemId === i.itemId)?.requiredParts?.trim()),
+                    ).map((text) => (
+                      <Notice key={text} tone="warn">
+                        {text}
+                      </Notice>
+                    ))}
+                  {pending &&
+                    i.evaluation?.candidates.some((x) => x.reasonCodes.includes('ASSET_NOT_ACTIVE')) &&
+                    assetNotActiveText(visit.assets.find((x) => x.assetId === i.assetId)?.status) && (
+                      <Notice tone="warn">
+                        {assetNotActiveText(visit.assets.find((x) => x.assetId === i.assetId)?.status)}
+                      </Notice>
+                    )}
                   {outcome && (
                     <Notice tone={i.entitlementOutcome === 'DECIDED' ? 'ok' : 'info'} title={outcome.label}>
                       {(i.missingInformation?.length ?? 0) > 0 ? (

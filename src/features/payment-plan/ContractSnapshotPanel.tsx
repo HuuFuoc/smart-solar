@@ -21,24 +21,17 @@ export function ContractSnapshotPanel({
   const s = readContractSnapshot(c.pricingSnapshot, c.customerSnapshot)
   const card = variant === 'card'
   const money = (amount: number | null) => (amount === null ? '—' : formatMoney(amount, c.currency))
-  // Hợp đồng có gói đi kèm: tổng giá trị gồm cả gói, nên ghi hai phần trước tổng (chi tiết gói ở khối gói đi kèm)
+  // Một tổng duy nhất (backend 75ce204): tạm tính, chiết khấu, thuế, gói dịch vụ kèm theo nếu có, rồi TỔNG GIÁ TRỊ HỢP ĐỒNG lấy từ
+  // totalAmount của hợp đồng (đã gồm gói). Không vẽ dòng chi phí lắp đặt riêng; installationTotal vẫn đọc trong dữ liệu
   const breakdown = contractPackageBreakdown(c)
   const totals = [
-    { k: 'Thiết bị', v: s.totals.equipmentSubtotal },
-    { k: 'Nhân công', v: s.totals.laborCost },
-    { k: 'Vận chuyển', v: s.totals.transportCost },
-    { k: 'Dịch vụ khác', v: s.totals.otherServiceCost },
-    { k: 'Giảm giá', v: s.totals.discountAmount },
+    { k: 'Tạm tính', v: s.totals.subtotal },
+    { k: 'Chiết khấu', v: s.totals.discountAmount },
     {
       k: `Thuế${s.totals.taxRatePercent !== null ? ` ${s.totals.taxRatePercent.toLocaleString('vi-VN')}%` : ''}`,
       v: s.totals.taxAmount,
     },
-    ...(breakdown
-      ? [
-          { k: 'Chi phí lắp đặt', v: breakdown.installation },
-          { k: 'Gói dịch vụ đi kèm', v: breakdown.packages },
-        ]
-      : []),
+    ...(breakdown ? [{ k: 'Gói dịch vụ kèm theo', v: breakdown.packages }] : []),
   ].filter((t) => t.v !== null && t.v !== 0)
   const totalText = formatMoney(c.totalAmount, c.currency)
 
@@ -129,7 +122,7 @@ export function ContractSnapshotPanel({
               </dl>
             )}
             <div className="ml-auto text-right">
-              <p className="text-meta text-fg-2">Tổng giá trị hợp đồng:</p>
+              <p className="text-meta text-fg-2">TỔNG GIÁ TRỊ HỢP ĐỒNG</p>
               <p className="tnum text-figure font-bold text-accent-fg">{totalText}</p>
             </div>
           </div>
@@ -143,7 +136,7 @@ export function ContractSnapshotPanel({
             items={[
               ...totals.map((t) => ({ k: t.k, v: <span className="tnum">{money(t.v)}</span> })),
               {
-                k: 'Tổng giá trị hợp đồng',
+                k: 'TỔNG GIÁ TRỊ HỢP ĐỒNG',
                 v: <span className="tnum font-semibold text-fg">{totalText}</span>,
               },
             ]}

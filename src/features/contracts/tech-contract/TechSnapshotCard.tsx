@@ -71,22 +71,15 @@ export function TechSnapshotCard({ contract: c }: { contract: ContractView }) {
   const s = readContractSnapshot(c.pricingSnapshot, c.customerSnapshot)
   const money = (amount: number | null) => (amount === null ? '—' : formatMoney(amount, c.currency))
   const breakdown = contractPackageBreakdown(c)
+  // Một tổng duy nhất (backend 75ce204): tạm tính, chiết khấu, thuế, gói kèm theo; không vẽ dòng chi phí lắp đặt riêng
   const totals = [
-    { k: 'Thiết bị', v: s.totals.equipmentSubtotal },
-    { k: 'Nhân công', v: s.totals.laborCost },
-    { k: 'Vận chuyển', v: s.totals.transportCost },
-    { k: 'Dịch vụ khác', v: s.totals.otherServiceCost },
-    { k: 'Giảm giá', v: s.totals.discountAmount },
+    { k: 'Tạm tính', v: s.totals.subtotal },
+    { k: 'Chiết khấu', v: s.totals.discountAmount },
     {
       k: `Thuế${s.totals.taxRatePercent !== null ? ` (${s.totals.taxRatePercent.toLocaleString('vi-VN')}%)` : ''}`,
       v: s.totals.taxAmount,
     },
-    ...(breakdown
-      ? [
-          { k: 'Chi phí lắp đặt', v: breakdown.installation },
-          { k: 'Gói đi kèm', v: breakdown.packages },
-        ]
-      : []),
+    ...(breakdown ? [{ k: 'Gói dịch vụ kèm theo', v: breakdown.packages }] : []),
   ].filter((t) => t.v !== null && t.v !== 0)
 
   return (
@@ -179,7 +172,7 @@ export function TechSnapshotCard({ contract: c }: { contract: ContractView }) {
             </dl>
           )}
           <dl className="border-l-2 border-accent pl-3">
-            <Stat label="Tổng thanh toán hợp đồng" value={formatMoney(c.totalAmount, c.currency)} tone="accent" />
+            <Stat label="TỔNG GIÁ TRỊ HỢP ĐỒNG" value={formatMoney(c.totalAmount, c.currency)} tone="accent" />
           </dl>
         </div>
       </div>

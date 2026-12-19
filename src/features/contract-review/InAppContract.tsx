@@ -198,6 +198,8 @@ export function InAppContractPanel({
   const blockers = viewer === 'customer' ? [] : openBlockers(p)
   const signable = viewer === 'customer' && canCustomerSign(p)
   const countersign = viewer === 'manager' && p.state === 'AWAITING_COMPANY_SIGNATURE' && !p.pendingResetRequest
+  // Kỹ thuật viên chưa hoàn tất: dẫn thẳng tới trang chuẩn bị (số định danh của khách, hoàn tất để ký), không phải qua trang ký
+  const finalize = viewer === 'technician' && blockers.includes('CONTRACT_NOT_FINALIZED')
   const valid = p.signatures.filter((s) => s.status === 'VALID')
 
   return (
@@ -236,7 +238,12 @@ export function InAppContractPanel({
               Ký xác nhận, từ chối
             </ButtonLink>
           )}
-          <ButtonLink to={signingPath} icon="draw" variant={signable || countersign ? 'secondary' : 'soft'}>
+          {finalize && (
+            <ButtonLink to={withId(ROUTES.tech.contractReview, p.contractId)} icon="fact_check" variant="primary">
+              Chuẩn bị và hoàn tất để ký
+            </ButtonLink>
+          )}
+          <ButtonLink to={signingPath} icon="draw" variant={signable || countersign || finalize ? 'secondary' : 'soft'}>
             Chi tiết ký và bảo hành
           </ButtonLink>
         </div>

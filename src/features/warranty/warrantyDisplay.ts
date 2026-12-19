@@ -281,6 +281,19 @@ const REASONS: Record<string, string> = {
   NO_APPLICABLE_WARRANTY: 'Không có bảo hành nào áp dụng',
 }
 
+/**
+ * Việc cần làm khi bảo hành của hãng chưa xét được vì thiết bị không ở trạng thái ACTIVE (ASSET_NOT_ACTIVE, backend
+ * WarrantyEligibility.Manufacturer): thiết bị mới lắp đang chờ khách nghiệm thu thì bảo hành chưa bắt đầu; thiết bị đã bị thay thì
+ * bảo hành nằm ở thiết bị mới. null khi trạng thái khác
+ */
+export function assetNotActiveText(status: string | null | undefined): string | null {
+  if (status === 'PENDING_ACCEPTANCE')
+    return 'Thiết bị này vừa lắp và đang chờ khách nghiệm thu lắp đặt, nên bảo hành của hãng chưa bắt đầu. Khách nghiệm thu xong thì bấm Xét lại.'
+  if (status === 'REPLACED')
+    return 'Thiết bị này đã được thay bằng thiết bị khác. Chọn thiết bị đang lắp trên công trình rồi gửi lại chẩn đoán.'
+  return null
+}
+
 /** Lý do của đánh giá đổi mới miễn phí (replacementEvaluation.reasonCodes, backend 45e0452) */
 const REPLACEMENT_REASONS: Record<string, string> = {
   DEVICE_NOT_IN_CONTRACT_SCHEDULE: 'Thiết bị không có trong bảng bảo hành của hợp đồng',
@@ -333,4 +346,81 @@ export function diagnosisStateMeta(state: string | null | undefined): Meta | nul
   if (state === 'UNRESOLVED') return { label: 'Chưa xác định được lỗi', tone: 'warn' }
   if (state === 'CORRECTION_REQUIRED') return { label: 'Cần sửa chẩn đoán', tone: 'danger' }
   return null
+}
+
+// ---- Bảo hành miễn phí không áp được cho cách sửa (AFTER_SALES_PARTIAL_REMEDY_UNDETERMINED, backend WarrantyDiagnosis.CoverageProblemAsync)
+// Mỗi cách sửa cần một số phần việc (RequiredRemedies); phần chính sách không gồm thì khách trả. Backend chỉ tách được khi phần khách
+// trả và phần bảo hành trả thuộc hai loại tiền khác nhau của báo giá (sửa chữa và nhân công cùng là tiền công; linh kiện và thay
+// thiết bị cùng là tiền thiết bị). Không tách được, hoặc chính sách không gồm phần nào, thì hạng mục còn chờ: chọn cách sửa khác
+
+const REMEDY_KIND: Record<string, string> = {
+  REPAIR: 'LABOR',
+  LABOR: 'LABOR',
+  PARTS: 'PARTS',
+  REPLACEMENT: 'PARTS',
+  TRANSPORT: 'TRANSPORT',
+}
+
+/** Phần việc một cách sửa cần (RequiredRemedies của backend); `hasParts`: hạng mục có ghi vật tư cần */
+export function requiredRemedies(method: string | null | undefined, hasParts = false): string[] {
+  if (method === 'ON_SITE') return hasParts ? ['REPAIR', 'LABOR', 'PARTS'] : ['REPAIR', 'LABOR']
+  if (method === 'OFF_SITE')
+    return hasParts ? ['REPAIR', 'LABOR', 'TRANSPORT', 'PARTS'] : ['REPAIR', 'LABOR', 'TRANSPORT']
+  if (method === 'REPLACEMENT') return ['REPLACEMENT', 'LABOR']
+  return []
+}
+
+/** Chính sách có phạm vi `scope` không áp được cho cách sửa: phần không được gồm; null khi áp được (đủ, hoặc tách được phần khách trả) */
+export function remedyConflict(method: string | null | undefined, scope: readonly string[], hasParts = false) {
+  const required = requiredRemedies(method, hasParts)
+  const uncovered = required.filter((r) => !scope.includes(r))
+  if (uncovered.length === 0) return null
+  const covered = required.filter((r) => scope.includes(r))
+  const coveredKinds = new Set(covered.map((r) => REMEDY_KIND[r]))
+  if (covered.length > 0 && !uncovered.some((r) => coveredKinds.has(REMEDY_KIND[r]))) return null
+  return { uncovered, noneCovered: covered.length === 0 }
+}
+
+const remedyWords = (codes: readonly string[]) =>
+  codes.map((c) => (REMEDIES.find((r) => r.value === c)?.label ?? c).toLowerCase()).join(', ')
+
+/**
+ * Câu cho kỹ thuật viên khi bảo hành miễn phí được nhưng không áp được cho cách sửa đã chọn, kèm cách sửa áp được. null khi không vướng.
+ * Thay thiết bị miễn phí của hãng còn xét điều kiện đổi mới riêng, nên chỉ gợi ý, backend quyết định
+ */
+export function remedyConflictText(
+  warrantyName: string,
+  method: string | null | undefined,
+  scope: readonly string[],
+  hasParts = false,
+): string | null {
+  const conflict = remedyConflict(method, scope, hasParts)
+  if (!conflict) return null
+  const others = REPAIR_METHODS.filter((m) => m.value !== method && !remedyConflict(m.value, scope, hasParts)).map(
+    (m) => m.label.toLowerCase(),
+  )
+  const why = conflict.noneCovered
+    ? `${warrantyName} không gồm phần nào của cách ${repairMethodLabel(method).toLowerCase()}.`
+    : `${warrantyName} không gồm ${remedyWords(conflict.uncovered)}, nên với cách ${repairMethodLabel(method).toLowerCase()} hệ thống không tách được phần bảo hành trả và phần khách trả.`
+  return others.length > 0
+    ? `${why} Sửa chẩn đoán, chọn cách sửa ${others.join(' hoặc ')}.`
+    : `${why} Không cách sửa nào áp được chính sách này; báo quản lý.`
+}
+
+const FREE_WARRANTY_TYPES = ['MANUFACTURER', 'WARRANTY_EXTENSION', 'INSTALLATION_WORKMANSHIP', 'REPAIR_WORKMANSHIP']
+
+/** Các câu vướng cách sửa của mọi bảo hành miễn phí đang "Được bảo hành" trong một đánh giá */
+export function evaluationRemedyConflicts(
+  evaluation:
+    | { candidates: readonly { warrantyType: string; result: string; remedyScope: readonly string[] }[] }
+    | null
+    | undefined,
+  method: string | null | undefined,
+  hasParts = false,
+): string[] {
+  if (!evaluation || !method) return []
+  return evaluation.candidates
+    .filter((c) => c.result === 'ELIGIBLE' && FREE_WARRANTY_TYPES.includes(c.warrantyType))
+    .map((c) => remedyConflictText(warrantyTypeLabel(c.warrantyType), method, c.remedyScope, hasParts))
+    .filter((t): t is string => t !== null)
 }

@@ -236,7 +236,7 @@ describe('bảo hành một phần', () => {
 })
 
 describe('thay thiết bị và thiết bị sửa không được', () => {
-  test('yêu cầu có mã lỗi chỉ thay thiết bị đã được chốt cách sửa là thay; yêu cầu cũ không giới hạn', () => {
+  test('yêu cầu có mã lỗi chỉ thay thiết bị đã được chốt cách sửa là thay; hạng mục cũ phải đã được làm (backend 2026-12-18)', () => {
     const assets = [{ assetId: 'a' }, { assetId: 'b' }]
     const item = {
       assetId: 'a',
@@ -247,7 +247,16 @@ describe('thay thiết bị và thiết bị sửa không được', () => {
     }
     assert.deepEqual(approvedReplacements(assets, [item]), [assets[0]])
     assert.deepEqual(approvedReplacements(assets, [{ ...item, repairMethodApproved: false }]), [])
-    assert.deepEqual(approvedReplacements(assets, [{ ...item, diagnosisState: null }]), assets)
+    // Hạng mục cũ (chưa chẩn đoán) chỉ cho thay thiết bị của chính nó, khi đã được làm và đã quyết định bảo hành hoặc đã trả
+    const legacy = {
+      ...item,
+      diagnosisState: null,
+      repairMethod: null,
+      repairMethodApproved: false,
+      coverage: 'MANUFACTURER_WARRANTY',
+    }
+    assert.deepEqual(approvedReplacements(assets, [legacy]), [assets[0]])
+    assert.deepEqual(approvedReplacements(assets, [{ ...legacy, coverage: 'PENDING' }]), [])
   })
   test('thiết bị mới chọn từ danh mục thì gửi mã sản phẩm, cùng loại thì không', () => {
     const draft = {

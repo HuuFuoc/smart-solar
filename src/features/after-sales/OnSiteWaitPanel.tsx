@@ -33,7 +33,7 @@ const READINESS_TEXT: Record<Readiness, (count: number) => string> = {
   payment: (n) => `Còn ${n} hạng mục đã báo giá, chờ khách đồng ý và thanh toán.`,
   ready: (n) => `${n} hạng mục đã được phép làm. Bấm Bắt đầu làm.`,
   purchase: (n) =>
-    `Còn ${n} hạng mục thay thiết bị mới khách tự trả, không báo giá sửa chữa. Mời khách mua thiết bị thay thế; khách không mua thì kết thúc buổi.`,
+    `Còn ${n} hạng mục thay thiết bị mới khách tự trả, không báo giá sửa chữa. Mời khách mua thiết bị thay thế ở khối Thiết bị hư hỏng; xong thì kết thúc buổi.`,
   none: () => 'Không còn hạng mục nào được làm. Kết thúc buổi bảo hành, bảo trì.',
 }
 

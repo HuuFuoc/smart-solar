@@ -1,22 +1,25 @@
 import type { ReactNode } from 'react'
 import { KeyValueList, type KV } from '@/components/common/ui/lists'
 import { Facts } from '@/features/pre-surveys/Facts'
+import { RainfallChart } from '@/features/pre-surveys/RainfallChart'
 import { formatCoordinates, mapsUrl } from '@/features/pre-surveys/preSurveyDisplay'
 import {
   CLIMATE_DISCLAIMER,
   MONTH_NAMES,
   REGIONAL_CLIMATE_DISCLAIMER,
   assumptionText,
+  climateDegraded,
+  climateMissingText,
   formatFixed1,
   formatKwh,
   formatMm,
   formatOne,
   installationSourceLabel,
+  isRegionalClimate,
   limitationText,
-  providerFailureText,
-  regionReasonText,
   regionalCoverageText,
 } from '@/features/pre-surveys/simulationDisplay'
+import { hasRainfall, rainfallBars } from '@/features/pre-surveys/simulationOutcome'
 import type { ClimateContext, InstallationValue, RegionalEstimate, SimulationDetail } from '@/types/res/simulationsRes'
 
 // Ba mục gập ở cuối kết quả mô phỏng, cho người cần xem chi tiết:
@@ -97,29 +100,20 @@ function InstallationDetails({ detail }: { detail: SimulationDetail }) {
   )
 }
 
-/** Câu giải thích khi chưa có số liệu khí hậu */
-function climateMissingText(detail: SimulationDetail) {
-  const { climate, surface } = detail
-  const region = regionReasonText(climate.reason)
-  if (region) return region
-  const noLocation = surface.latitude == null && surface.longitude == null
-  if (!climate.regional && (climate.reason === 'LOCATION_MISSING' || noLocation))
-    return 'Địa điểm chưa có toạ độ nên chưa có số liệu khí hậu.'
-  const failure = providerFailureText(climate.failure)
-  if (failure) return `Chưa lấy được số liệu khí hậu từ NASA POWER: ${failure}.`
-  return 'Chưa lấy được số liệu khí hậu từ NASA POWER.'
-}
-
 function ClimateDetails({ detail, location }: { detail: SimulationDetail; location: Location | null }) {
-  const climateContext = detail.climate.status === 'SUCCEEDED' ? detail.climate.context : null
-  const regional = detail.climate.regional ?? null
+  const { climate } = detail
+  const climateContext = climate.status === 'SUCCEEDED' ? climate.context : null
+  const regional = climate.regional ?? null
+  // Kết quả theo vùng vẫn là khí hậu khu vực khi NASA POWER lỗi (khối regional null): không đổi sang "tại địa điểm"
+  const regionalBasis = isRegionalClimate(climate, detail.estimateBasis)
+  const hasLocation = detail.surface.latitude != null && detail.surface.longitude != null
   return (
-    <More title={regional ? 'Khí hậu khu vực TP.HCM' : 'Khí hậu tại địa điểm'}>
+    <More title={regionalBasis ? 'Khí hậu khu vực TP.HCM' : 'Khí hậu tại địa điểm'}>
       {location && (
         <p className="text-body text-fg-2">
-          {regional ? 'Toạ độ công trình' : 'Tại toạ độ'}{' '}
+          {regionalBasis ? 'Toạ độ công trình' : 'Tại toạ độ'}{' '}
           <span className="tnum font-medium text-fg">{formatCoordinates(location.latitude, location.longitude)}</span>
-          {regional ? '; số liệu khí hậu là trung bình cả khu vực, không riêng điểm này. ' : ' của địa điểm. '}
+          {regionalBasis ? '; số liệu khí hậu là trung bình cả khu vực, không riêng điểm này. ' : ' của địa điểm. '}
           <a
             className="tap ui-link font-medium"
             href={mapsUrl(location.latitude, location.longitude)}
@@ -132,16 +126,26 @@ function ClimateDetails({ detail, location }: { detail: SimulationDetail; locati
         </p>
       )}
       {climateContext ? (
-        <ClimateNumbers context={climateContext} regional={regional} />
+        <ClimateNumbers context={climateContext} regional={regional} degraded={climateDegraded(climate)} />
       ) : (
-        <p className="text-body text-fg-2">{climateMissingText(detail)}</p>
+        <p className="text-body text-fg-2">{climateMissingText(climate, hasLocation, detail.estimateBasis)}</p>
       )}
     </More>
   )
 }
 
-function ClimateNumbers({ context, regional }: { context: ClimateContext; regional: RegionalEstimate | null }) {
+function ClimateNumbers({
+  context,
+  regional,
+  degraded,
+}: {
+  context: ClimateContext
+  regional: RegionalEstimate | null
+  /** Khí hậu khu vực chỉ dựa trên một phần điểm mẫu */
+  degraded: boolean
+}) {
   const { metadata } = context
+  const rainfall = rainfallBars(context.monthly)
   return (
     <>
       <Facts
@@ -151,6 +155,7 @@ function ClimateNumbers({ context, regional }: { context: ClimateContext; region
           { k: 'Lượng mưa cả năm', v: `${formatKwh(context.annualPrecipitationMm)} mm` },
         ]}
       />
+      {hasRainfall(rainfall) && <RainfallChart bars={rainfall} />}
       <div className="scroll-x">
         <table className="w-full border-collapse text-body">
           <thead>
@@ -187,7 +192,9 @@ function ClimateNumbers({ context, regional }: { context: ClimateContext; region
       {regional ? (
         <p className="text-meta text-fg-3">
           NASA POWER, trung bình các năm {metadata.startYear} đến {metadata.endYear}, có trọng số diện tích trên{' '}
-          {regionalCoverageText(regional)} của {regional.regionName}. {REGIONAL_CLIMATE_DISCLAIMER}
+          {regionalCoverageText(regional)} của {regional.regionName}.
+          {degraded && ' Một phần điểm mẫu chưa có số liệu nên trung bình chỉ tính trên phần diện tích còn lại.'}{' '}
+          {REGIONAL_CLIMATE_DISCLAIMER}
         </p>
       ) : (
         <p className="text-meta text-fg-3">

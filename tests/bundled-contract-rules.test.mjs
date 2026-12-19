@@ -283,11 +283,13 @@ describe('Trạng thái gói trong hợp đồng không phải hiệu lực', ()
 })
 
 describe('Bản in hợp đồng', () => {
-  test('Có gói: in chi phí lắp đặt, từng gói (đơn giá × số tấm) và tổng gói để cộng ra đúng tổng giá trị', () => {
+  // Một tổng duy nhất (backend 75ce204): không in dòng chi phí lắp đặt riêng, chỉ từng gói, tổng gói và TỔNG GIÁ TRỊ HỢP ĐỒNG
+  test('Có gói: in từng gói (đơn giá × số tấm), tổng gói và đúng một tổng giá trị hợp đồng', () => {
     const html = contractPrintHtml({ contract: contract() })
-    assert.match(html, /Tổng chi phí lắp đặt/)
+    assert.doesNotMatch(html, /Tổng chi phí lắp đặt/)
     assert.match(html, /Gói bảo vệ thiên tai "Bảo vệ thiên tai theo tấm": 700\.000 đồng\/tấm pin × 10 tấm/)
-    assert.match(html, /Tổng chi phí gói dịch vụ đi kèm/)
+    assert.match(html, /Gói dịch vụ kèm theo/)
+    assert.equal(html.match(/TỔNG GIÁ TRỊ HỢP ĐỒNG/g)?.length, 1)
     assert.match(html, /57\.000\.000/)
     assert.match(html, /không cộng thêm thuế của báo giá/)
   })
@@ -329,7 +331,7 @@ describe('Bản in hợp đồng', () => {
 
   test('Không có gói: bản in như cũ', () => {
     const html = contractPrintHtml({ contract: legacyContract() })
-    assert.doesNotMatch(html, /Tổng chi phí gói dịch vụ đi kèm/)
+    assert.doesNotMatch(html, /Gói dịch vụ kèm theo/)
     assert.doesNotMatch(html, /Tổng chi phí lắp đặt/)
   })
 

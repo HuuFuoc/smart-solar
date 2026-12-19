@@ -103,3 +103,27 @@ export type OnSiteSurveyAttachmentUrlView = {
   contentType: string
   fileName: string
 }
+
+/**
+ * GET …/onsite-survey/replacement-basis (ReplacementSurveyBasisView, backend 75ce204): lịch khảo sát của lần mua thiết bị thay thế dùng
+ * lại được biên bản khảo sát của công trình hiện hữu không. `originalData` là số đo của biên bản gốc, chỉ để đọc (`billOfMaterials` luôn
+ * null). `purchaseSurveyStatus`: biên bản riêng của lần mua (null | IN_PROGRESS | COMPLETED). `confirmed`: biên bản đó hoàn thành bằng xác
+ * nhận tương thích
+ */
+export type ReplacementSurveyBasisView = {
+  surveyRequestId: string
+  appointmentId: string
+  originalAssetId: string
+  originalSerialNumber: string | null
+  canConfirm: boolean
+  /** ORIGINAL_SURVEY_NOT_FOUND | ORIGINAL_SURVEY_INCOMPLETE | ORIGINAL_SURVEY_NOT_FEASIBLE */
+  reassessmentReasons: string[]
+  originalSurveyRequestId: string | null
+  originalReportId: string | null
+  originalVersion: number | null
+  originalCompletedAt: string | null
+  originalData: OnSiteSurveyData | null
+  originalObstacles: OnSiteSurveyObstacleView[]
+  purchaseSurveyStatus: string | null
+  confirmed: boolean
+}

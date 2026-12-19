@@ -5,6 +5,7 @@ import {
   roofConditionLabel,
   suitabilityLabel,
 } from '@/features/onsite-survey/onSiteSurveyDisplay'
+import { surveySourceLabel } from '@/features/onsite-survey/replacementSurveyRules'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { directionLabel } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -35,6 +36,8 @@ export function SurveyConclusion({ survey: s }: { survey: SurveyConclusionView |
       </div>
       <Facts
         items={[
+          // Nguồn số liệu (backend 75ce204): lần mua thiết bị thay thế kế thừa biên bản của công trình hiện hữu, xác nhận tại chỗ
+          ...(surveySourceLabel(s.source) ? [{ k: 'Cơ sở số liệu khảo sát', v: surveySourceLabel(s.source)! }] : []),
           {
             k: 'Kết cấu mái',
             v: s.structuralSuitability ? suitabilityLabel(s.structuralSuitability) : 'Chưa đánh giá',

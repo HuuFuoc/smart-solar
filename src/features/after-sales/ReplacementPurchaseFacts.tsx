@@ -11,7 +11,8 @@ import type { ReplacementPurchaseFact } from '@/types/res/equipmentPickupRes'
 // Theo dõi mua thiết bị thay thế (backend eaea35b, `replacementPurchase` của thiết bị mang đi sửa). Chỉ đọc, không có nút: kỹ thuật
 // viên mở ở buổi trả thiết bị không sửa được và đi theo quy trình hợp đồng lắp đặt mới. Thiết bị cũ ở lại hợp đồng gốc; thiết bị
 // mua mới thuộc hợp đồng mới với báo giá, thanh toán và bảo hành riêng, không tính vào tiền sửa chữa. Bước chưa tới thì ghi chưa có.
-// Backend 9bff5a9: cũng nhận lần mua gần nhất của một thiết bị (`replacementPurchase` của thiết bị, mở tại công trình hoặc từ xưởng)
+// Backend 9bff5a9: cũng nhận lần mua gần nhất của một thiết bị (`replacementPurchase` của thiết bị, mở tại công trình hoặc từ xưởng).
+// Mã phiếu nhận có thể null (mở tại công trình): không dùng làm khoá
 
 type Viewer = 'staff' | 'customer'
 type Meta = { label: string; tone: Tone }
@@ -37,6 +38,12 @@ function appointmentMeta(status: string, viewer: Viewer): Meta {
   return meta.label === status ? UNKNOWN : meta
 }
 
+const ORIGINS: Record<string, string> = {
+  ON_SITE: 'Tại công trình, trong buổi kiểm tra hoặc sửa chữa',
+  OFF_SITE: 'Buổi trả thiết bị không sửa được',
+}
+const originLabel = (origin: string | null | undefined) => (origin ? (ORIGINS[origin] ?? null) : null)
+
 const badge = (meta: Meta) => <Badge tone={meta.tone}>{meta.label}</Badge>
 const none = (text: string) => <span className="text-fg-3">{text}</span>
 
@@ -51,7 +58,10 @@ export function ReplacementPurchaseFacts({
   contractHref?: (contractId: string) => string
 }) {
   const surveyStatus = 'surveyRequestStatus' in p ? p.surveyRequestStatus : p.status
+  // Lần mua của thiết bị (AssetReplacementPurchaseView) ghi nơi mở: tại công trình, hoặc từ buổi trả thiết bị không sửa được
+  const origin = 'origin' in p ? originLabel(p.origin) : null
   const facts: KV[] = [
+    ...(origin ? [{ k: 'Mở từ', v: origin }] : []),
     { k: 'Mở yêu cầu lúc', v: <span className="tnum">{formatMoment(p.openedAt)}</span> },
     { k: 'Trạng thái khảo sát', v: surveyStatus ? badge(surveyMeta(surveyStatus)) : none('Chưa có') },
     {

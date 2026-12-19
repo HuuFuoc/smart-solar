@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@/components/common/stitch-ui/Icon'
 import { Button } from '@/components/common/ui/button'
@@ -10,7 +11,7 @@ import { CompassPicker } from '@/features/pre-surveys/CompassPicker'
 import { SimulationSelection } from '@/features/pre-surveys/SimulationSelection'
 import { SimulationSkeleton, SimulationViewer } from '@/features/pre-surveys/SimulationViewer'
 import { useRetryCountdown } from '@/hooks/useRetryCountdown'
-import { useCreateSimulationMutation } from '@/hooks/useSimulations'
+import { simulationKeys, useCreateSimulationMutation } from '@/hooks/useSimulations'
 import { directionLabel, formatCoordinates, isInHcm } from '@/features/pre-surveys/preSurveyDisplay'
 import { MOUNTING_TYPES, type MountingType } from '@/common/simulation'
 import { formatKwh, formatOne, formatTwo } from '@/features/pre-surveys/simulationDisplay'
@@ -26,7 +27,7 @@ import {
 } from '@/features/pre-surveys/simulationForm'
 import { SOLAR_PANEL_QUERY } from '@/features/products/productDisplay'
 import { useProductsQuery } from '@/hooks/useProducts'
-import { isApiError, type ApiError } from '@/services/api/errors'
+import { isApiError, REQUEST_TIMEOUT, type ApiError } from '@/services/api/errors'
 import type { ProductResponse } from '@/types/res/adminProductsRes'
 import type { PreSurveySurfaceView } from '@/types/res/preSurveySurfaceRes'
 import type { SimulationDetail } from '@/types/res/simulationsRes'
@@ -89,6 +90,7 @@ export function SimulationWorkspace({
 }: Props) {
   const catalog = useProductsQuery(SOLAR_PANEL_QUERY)
   const panels = useMemo(() => (catalog.data?.items ?? []).filter(canSimulate), [catalog.data])
+  const queryClient = useQueryClient()
   const createSimulation = useCreateSimulationMutation()
   const running = createSimulation.isPending
   const [errors, setErrors] = useState<SimulationErrors>({})
@@ -98,6 +100,8 @@ export function SimulationWorkspace({
   // Câu đọc kết quả cho trình đọc màn hình (focus vẫn ở nút chạy nên phải đọc ra)
   const [announcement, setAnnouncement] = useState('')
   const resultRef = useRef<HTMLDivElement>(null)
+  // Chặn bấm hai lần trước khi isPending kịp vẽ lại (Enter giữ phím, bấm đúp): mỗi lúc chỉ một lệnh chạy
+  const inFlight = useRef(false)
   // Hết giờ chờ sau lỗi 429 thì tắt câu báo lỗi
   const countdown = useRetryCountdown(() => setRunError(null))
 
@@ -137,7 +141,7 @@ export function SimulationWorkspace({
   }
 
   async function runSimulation() {
-    if (running || countdown.secondsLeft > 0) return
+    if (inFlight.current || running || countdown.secondsLeft > 0) return
     const found = validateSimulation(form)
     if (Object.keys(found).length > 0) {
       showErrors(found)
@@ -147,6 +151,7 @@ export function SimulationWorkspace({
     setErrors({})
     setRunError(null)
     setAnnouncement('')
+    inFlight.current = true
     try {
       const body = toSimulationRequest(form, surface.geometryVersion)
       const detail = await createSimulation.mutateAsync({ preSurveyId, body })
@@ -157,6 +162,8 @@ export function SimulationWorkspace({
     } catch (error) {
       if (isApiError(error)) handleRunError(error)
       else setRunError({ message: 'Không chạy được mô phỏng. Thử lại.' })
+    } finally {
+      inFlight.current = false
     }
   }
 
@@ -164,6 +171,15 @@ export function SimulationWorkspace({
     if (error.status === 429) {
       countdown.start(error.retryAfter ?? DEFAULT_RETRY_SECONDS)
       setRunError({ message: 'Bạn đã chạy mô phỏng 10 lần trong một phút.' })
+      return
+    }
+    // Hết giờ chờ: backend có thể vẫn tính xong và giữ kết quả, nên tải lại danh sách lần chạy thay vì đoán là thất bại
+    if (error.code === REQUEST_TIMEOUT) {
+      void queryClient.invalidateQueries({ queryKey: simulationKeys.list(preSurveyId) })
+      setRunError({
+        message:
+          'Máy chủ tính quá lâu nên đã ngừng chờ. Xem lại danh sách lần chạy sau ít phút, chưa có kết quả mới thì bấm Chạy mô phỏng lần nữa.',
+      })
       return
     }
     if (error.code === 'PRE_SURVEY_NOT_EDITABLE') {

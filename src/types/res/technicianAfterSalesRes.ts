@@ -1,3 +1,4 @@
+import type { ReplacementPurchaseFact } from '@/types/res/equipmentPickupRes'
 import type {
   InstalledAssetView,
   PaymentAttemptView,
@@ -47,4 +48,48 @@ export type ServiceQuotationPaymentView = {
   customerAmount: number
   nothingToPay: boolean
   current: PaymentAttemptView | null
+}
+
+/**
+ * Thiết bị hư / đã chẩn đoán của công trình trong buổi hẹn (GET …/visits/{visitId}/damaged-devices, backend 9bff5a9). `status` là vòng
+ * đời (ACTIVE | PENDING_ACCEPTANCE | REPLACED), `nonOperationalSince` là tình trạng kỹ thuật. `nextAction` do backend tính:
+ * RECORD_DAMAGE | COMPLETE_DIAGNOSIS | SUPPLY_ENTITLEMENT_FACTS | REPAIR | FREE_REPLACEMENT | AFTER_SALES_QUOTATION |
+ * OFFER_REPLACEMENT_PURCHASE | CONTINUE_PURCHASE | REPLACED | NONE
+ */
+export type DamagedDeviceView = {
+  assetId: string
+  assetType: string
+  manufacturer: string
+  model: string
+  serialNumber: string | null
+  status: string
+  nonOperationalSince: string | null
+  nonOperationalReason: string | null
+  itemId: string | null
+  faultCode: string | null
+  /** CLASSIFIED | UNRESOLVED | CORRECTION_REQUIRED; null là hạng mục cũ chưa chẩn đoán */
+  diagnosisState: string | null
+  repairMethod: string | null
+  coverage: string | null
+  itemStatus: string | null
+  replacementEligibilityResult: string | null
+  nextAction: string
+  purchaseBlockerCode: string | null
+  purchaseBlocker: string | null
+  replacementPurchase: ReplacementPurchaseFact | null
+}
+
+/** POST …/damaged-devices/{assetId}/replacement-purchase; `created` false khi lần mua đang mở được trả lại */
+export type OnSiteReplacementPurchaseView = {
+  surveyRequestId: string
+  /** Guid rỗng khi lần mua đang mở không còn lịch khảo sát */
+  appointmentId: string
+  created: boolean
+  originServiceRequestId: string
+  originServiceItemId: string
+  originalAssetId: string
+  originalSerialNumber: string
+  originalContractId: string
+  propertySiteId: string
+  requestStatus: string
 }

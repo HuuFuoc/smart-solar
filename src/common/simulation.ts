@@ -23,14 +23,15 @@ export const NO_PANEL_REASONS: Record<string, string> = {
   OBSTACLES_BLOCK_ALL_POSITIONS: 'Vật cản và khoảng cách quanh vật cản chiếm hết các vị trí đặt tấm.',
 }
 
-/** Lỗi của máy chủ dữ liệu ngoài (PVGIS, NASA POWER) */
+/** Lỗi của máy chủ dữ liệu ngoài, dùng chung cho PVGIS và NASA POWER nên không gọi là "dữ liệu nắng" */
 export const PROVIDER_FAILURES: Record<string, string> = {
-  PROVIDER_TIMEOUT: 'nguồn dữ liệu nắng phản hồi quá chậm',
-  PROVIDER_UNAVAILABLE: 'không kết nối được nguồn dữ liệu nắng',
-  PROVIDER_RATE_LIMITED: 'nguồn dữ liệu nắng đang quá tải',
-  PROVIDER_REJECTED_REQUEST: 'nguồn dữ liệu nắng không nhận yêu cầu',
+  PROVIDER_TIMEOUT: 'nguồn dữ liệu phản hồi quá chậm',
+  PROVIDER_UNAVAILABLE: 'không kết nối được nguồn dữ liệu',
+  PROVIDER_RATE_LIMITED: 'nguồn dữ liệu đang quá tải',
+  PROVIDER_REJECTED_REQUEST: 'nguồn dữ liệu không nhận yêu cầu',
   PROVIDER_RESPONSE_INVALID: 'dữ liệu trả về không đọc được',
   LOCATION_NOT_COVERED: 'toạ độ nằm ngoài vùng có dữ liệu',
+  REGIONAL_COVERAGE_INSUFFICIENT: 'chưa đủ điểm mẫu của khu vực có số liệu',
 }
 
 /** Nguồn của từng khoảng cách lắp đặt */

@@ -44,7 +44,11 @@ export class ApiError extends Error {
 }
 
 // Bản dịch theo mã lỗi. Mã chưa có ở đây thì dùng message của server
+/** Mã do web đặt khi hết thời gian chờ của request (axios timeout), không phải mã của backend */
+export const REQUEST_TIMEOUT = 'REQUEST_TIMEOUT'
+
 const ERROR_MESSAGES: Record<string, string> = {
+  REQUEST_TIMEOUT: 'Máy chủ phản hồi quá lâu nên đã ngừng chờ. Thử lại sau ít phút.',
   AUTH_INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác, hoặc tài khoản chưa thể đăng nhập.',
   AUTH_EMAIL_ALREADY_EXISTS: 'Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.',
   AUTH_VALIDATION_FAILED: 'Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các ô được đánh dấu.',
@@ -319,6 +323,19 @@ const ERROR_MESSAGES: Record<string, string> = {
   WARRANTY_REPLACEMENT_NOT_ELIGIBLE:
     'Thiết bị chưa được đổi mới miễn phí (chưa ghi không sửa được, hoặc hệ thống xét không đủ điều kiện). Thông tin đã được tải lại.',
   // Mua thiết bị thay thế tại công trình (backend 9bff5a9)
+  AFTER_SALES_DAMAGE_NOT_RECORDED: 'Ghi hư hỏng của thiết bị trước khi mời khách mua thiết bị thay thế.',
+  AFTER_SALES_REPAIR_POSSIBLE:
+    'Cách sửa của thiết bị không phải thay thiết bị: sửa theo quy trình sửa chữa. Không sửa được thì chẩn đoán lại với cách sửa Thay thiết bị.',
+  AFTER_SALES_ENTITLEMENT_UNRESOLVED: 'Bảo hành của hạng mục chưa được quyết định. Bổ sung thông tin rồi thử lại.',
+  AFTER_SALES_FREE_REPLACEMENT_APPLICABLE:
+    'Bảo hành chịu thiết bị: thay theo quy trình bảo hành, không bán thiết bị mới cho khách.',
+  AFTER_SALES_CHARGEABLE_REPLACEMENT_RETIRED:
+    'Thay thiết bị có tính tiền không đề xuất ở đây nữa: kỹ thuật viên mời khách mua thiết bị thay thế (hợp đồng mới) trong buổi trả thiết bị.',
+  // Khảo sát rút gọn của lần mua thiết bị thay thế (backend 75ce204)
+  ONSITE_SURVEY_NOT_REPLACEMENT_PURCHASE:
+    'Lịch này không phải mua thiết bị thay thế: khảo sát tại công trình như bình thường.',
+  ONSITE_SURVEY_REASSESSMENT_REQUIRED:
+    'Không dùng lại được biên bản khảo sát của công trình hiện hữu cho lần thay này: khảo sát đầy đủ trên cùng lịch hẹn. Chưa có gì được ghi.',
   AFTER_SALES_PARTS_REQUIRE_CATALOG_PRICING:
     'Báo giá của kinh doanh chỉ tính nhân công và vận chuyển. Vật tư do kỹ thuật viên của yêu cầu chọn từ danh mục; thiết bị mới khách tự trả thì kỹ thuật viên mời khách mua thiết bị thay thế.',
   AFTER_SALES_REPLACEMENT_REQUIRES_PURCHASE:
@@ -355,6 +372,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   // 9b9a1c5: hợp đồng lắp đặt phải có thiết bị danh mục
   QUOTATION_EQUIPMENT_REQUIRED:
     'Thêm thiết bị cần lắp đặt (tấm pin, biến tần, pin lưu trữ hoặc đồng hồ) trước khi phát hành báo giá.',
+  // 17bde5f: hoàn tất hợp đồng 30/70 cần họ tên trong tài khoản khách và số định danh 12 chữ số
+  CONTRACT_CUSTOMER_IDENTITY_VALIDATION_FAILED:
+    'Chưa hoàn tất được: nhập Số định danh cá nhân/CCCD của khách (đúng 12 chữ số) rồi lưu; khách cần có họ tên trong hồ sơ tài khoản.',
   CONTRACT_EQUIPMENT_REQUIRED:
     'Báo giá của hợp đồng chưa có thiết bị cần lắp đặt (tấm pin, biến tần, pin lưu trữ hoặc đồng hồ). Sửa báo giá trong giỏ rồi hoàn tất lại hợp đồng.',
   QUOTATION_STALE_REVISION: 'Báo giá vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi thử lại.',

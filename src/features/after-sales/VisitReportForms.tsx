@@ -21,6 +21,9 @@ import {
   REPORT_MAX,
   replaceableAssets,
   replacementDraftErrors,
+  replacementsMissing,
+  replacementsWithoutWork,
+  reportedItemIds,
   replacementsBody,
   replacementsLeft,
   type ItemDraft,
@@ -185,6 +188,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                 assets={visit.assets}
                 errors={checked ? faultErrors(item) : {}}
                 disabled={send.isPending}
+                hasParts={Boolean(item.requiredParts.trim())}
                 onChange={(change) => setItem(index, change)}
               />
             </div>
@@ -267,12 +271,20 @@ export function WorkReportForm({
   const away = allowed.length - authorized.length
   const [report, setReport] = useState('')
   const [results, setResults] = useState<Record<string, ResultDraft>>({})
+  // Hạng mục đã làm xong trong buổi này; chưa đánh dấu thì không gửi, hạng mục giữ nguyên chờ buổi sau
+  const [done, setDone] = useState<Record<string, boolean>>({})
+  const reported = reportedItemIds(
+    authorized.map((i) => i.itemId),
+    done,
+  )
+  const unfinished = authorized.length - reported.length
   const [findingNote, setFindingNote] = useState('')
   const [replacements, setReplacements] = useState<WorkReplacementDraft[]>([])
   const [replacementErrors, setReplacementErrors] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Yêu cầu có mã lỗi chỉ thay thiết bị quản lý đã chốt cách sửa là thay; chưa đọc được thì để backend kiểm
+  // Chỉ thay thiết bị của hạng mục được phép thay (cách sửa thay thiết bị đã chốt, hoặc hạng mục cũ đã được làm); chưa đọc được thì chưa
+  // thay được thiết bị nào
   const context = useWarrantyContextQuery(visit.visitId)
   const replaceable = approvedReplacements(replaceableAssets(visit.assets), context.data?.items ?? [])
   // Thay ở báo cáo trước, đang chờ khách nghiệm thu
@@ -314,8 +326,19 @@ export function WorkReportForm({
   function ask() {
     if (!report.trim()) return setError('Ghi việc bạn đã làm.')
     const problems = replacementDraftErrors(replacements, visit.assets)
+    for (const key of replacementsWithoutWork(replacements, context.data?.items ?? [], reported))
+      problems[key] ??= 'Đánh dấu Đã làm xong ở hạng mục thay thiết bị cũ này trước khi ghi thiết bị thay thế.'
     setReplacementErrors(problems)
     if (Object.keys(problems).length > 0) return setError('Kiểm tra lại các dòng thiết bị thay thế.')
+    const missing = replacementsMissing(reported, context.data?.items ?? [], replacements, visit.assets)
+    if (missing.length > 0)
+      return setError(
+        `Hạng mục thay thiết bị cần ghi thiết bị mới: ${missing
+          .map((a) => `${a.manufacturer} ${a.model}${a.serialNumber ? ` serial ${a.serialNumber}` : ''}`)
+          .join(
+            '; ',
+          )}. Bấm Thêm thiết bị thay thế, chọn thiết bị cũ này và ghi hãng, mẫu, serial của thiết bị mới. Không ghi thì thiết bị cũ vẫn ghi hư và không thành Đã thay thế khi khách nghiệm thu.`,
+      )
     setError(null)
     setConfirming(true)
   }
@@ -325,11 +348,13 @@ export function WorkReportForm({
       visitId: visit.visitId,
       body: {
         report: report.trim(),
-        results: authorized.map((item) => ({
-          itemId: item.itemId,
-          workResult: resultOf(item.itemId).workResult.trim() || null,
-          partsUsed: resultOf(item.itemId).partsUsed.trim() || null,
-        })),
+        results: authorized
+          .filter((item) => reported.includes(item.itemId))
+          .map((item) => ({
+            itemId: item.itemId,
+            workResult: resultOf(item.itemId).workResult.trim() || null,
+            partsUsed: resultOf(item.itemId).partsUsed.trim() || null,
+          })),
         replacements: replacementsBody(replacements),
         findingNote: findingNote.trim() || null,
       },
@@ -351,6 +376,12 @@ export function WorkReportForm({
           {authorized.map((item) => (
             <li key={item.itemId} className="space-y-3 py-4 first:pt-0">
               <p className="text-title font-semibold text-fg">{item.description}</p>
+              <Checkbox
+                label="Đã làm xong hạng mục này"
+                checked={done[item.itemId] === true}
+                disabled={send.isPending}
+                onChange={(e) => setDone((all) => ({ ...all, [item.itemId]: e.target.checked }))}
+              />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Kết quả" htmlFor={`result-${item.itemId}`}>
                   <Input
@@ -524,12 +555,20 @@ export function WorkReportForm({
           successText={
             away > 0
               ? 'Đã gửi báo cáo. Quản lý sẽ xếp buổi lắp lại khi thiết bị về.'
-              : 'Đã gửi báo cáo. Khách sẽ nghiệm thu.'
+              : unfinished > 0
+                ? 'Đã gửi báo cáo. Hạng mục chưa xong chờ buổi sau.'
+                : 'Đã gửi báo cáo. Khách sẽ nghiệm thu.'
           }
           formatError={errorMessage}
           run={submit}
           onClose={() => setConfirming(false)}
         >
+          {authorized.length > 0 && (
+            <p className="tnum">
+              {reported.length} / {authorized.length} hạng mục làm xong
+              {unfinished > 0 ? `, ${unfinished} hạng mục chưa xong giữ nguyên chờ buổi sau.` : '.'}
+            </p>
+          )}
           {replacements.length > 0 && (
             <p>{replacements.length} thiết bị thay thế, chờ khách nghiệm thu mới hoạt động.</p>
           )}

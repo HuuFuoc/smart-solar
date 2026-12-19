@@ -40,9 +40,12 @@ function overCountText(coverage: readonly TypeCoverage[]) {
 export function CompletionReportForm({
   view,
   coverage = [],
+  signedEquipment = false,
   onSerialsRequired,
 }: {
   view: InstallationTechnicianView
+  /** Hợp đồng có thiết bị đã ký: không bắt có tấm pin + inverter, chỉ kiểm lắp đúng thiết bị đã ký (backend 75ce204) */
+  signedEquipment?: boolean
   /** Số tấm pin / inverter theo hợp đồng so với đã ghi */
   coverage?: readonly TypeCoverage[]
   /** Backend báo các dòng còn thiếu serial: trang đánh dấu các dòng đó ở bảng thiết bị */
@@ -53,7 +56,7 @@ export function CompletionReportForm({
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const photos = roundEvidenceCount(view)
-  const missing = missingAssetTypes(view)
+  const missing = missingAssetTypes(view, signedEquipment)
   const blocked = equipmentMismatch(view)
   const unidentified = unidentifiedText(unidentifiedAssets(view.assets), assetTypeLabel)
   const overCount = overCountText(coverage)
@@ -101,7 +104,7 @@ export function CompletionReportForm({
             ? `Đã có ${photos} ảnh của lượt ${view.currentRound}.`
             : `Chưa có ảnh nào của lượt ${view.currentRound} trên hệ thống. Ở khối "Ảnh lắp đặt", chọn ảnh rồi bấm "Tải lên" mới gửi được báo cáo.`}
         </li>
-        {view.requiresPanelAndInverterAssets !== false && (
+        {view.requiresPanelAndInverterAssets !== false && !signedEquipment && (
           <li>{missingAssetsText(missing) ?? 'Đã ghi tấm pin và inverter.'}</li>
         )}
         {unidentified ? (

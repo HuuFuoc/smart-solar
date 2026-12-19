@@ -3,10 +3,10 @@ import { Badge, type Tone } from '@/components/common/ui/badge'
 import { Button, ButtonLink } from '@/components/common/ui/button'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
+import { deviceConditionMeta, nonOperationalReasonText } from '@/features/after-sales/damagedDeviceRules'
 import { MaintenanceDialog } from '@/features/after-sales/MaintenanceDialog'
 import { ReplacementPurchaseFacts } from '@/features/after-sales/ReplacementPurchaseFacts'
 import {
-  assetLifecycleMeta,
   assetsNeedingNotice,
   byRequestRank,
   groupEquipmentWarranty,
@@ -45,7 +45,7 @@ const assetName = (a: InstalledAssetView) => `${assetTypeLabel(a.assetType)} ${a
  * hợp đồng mới). Bảo hành của thiết bị cũ không chuyển sang thiết bị mới
  */
 function DamagedAssetCard({ asset, assets }: { asset: InstalledAssetView; assets: InstalledAssetView[] }) {
-  const lifecycle = assetLifecycleMeta(asset.status)
+  const lifecycle = deviceConditionMeta(asset)
   const replacement = asset.replacedByAssetId ? assets.find((a) => a.assetId === asset.replacedByAssetId) : undefined
   const purchase = asset.replacementPurchase
   return (
@@ -58,7 +58,7 @@ function DamagedAssetCard({ asset, assets }: { asset: InstalledAssetView; assets
       {asset.nonOperationalSince && (
         <p className="text-meta text-fg-2">
           Không hoạt động từ <span className="tnum">{formatDateOnly(vnDate(asset.nonOperationalSince))}</span>
-          {asset.nonOperationalReason ? `: ${asset.nonOperationalReason}` : ''}
+          {asset.nonOperationalReason ? `. ${nonOperationalReasonText(asset.nonOperationalReason, null)}` : ''}
         </p>
       )}
       {asset.replacedByAssetId && (

@@ -108,6 +108,24 @@ export type ReplacementPurchaseFact = {
   /** Thiết bị và hạng mục của lần mua (backend 9bff5a9); bản cũ không có */
   assetId?: string | null
   serviceItemId?: string | null
+  /** Lần mua còn mở (chưa rút, chưa đóng); bản cũ không có */
+  isOpen?: boolean
+}
+
+/**
+ * POST …/visits/{visitId}/pickup-items/{pickupItemId}/replacement-purchase (ReplacementPurchaseView): lần mua mở từ buổi trả thiết bị.
+ * `created` false khi thiết bị đã có lần mua đang mở (từ đây hoặc tại công trình); `appointmentId` là Guid rỗng khi lần đó không còn lịch
+ */
+export type PickupReplacementPurchaseView = {
+  surveyRequestId: string
+  appointmentId: string
+  created: boolean
+  originServiceRequestId: string
+  originPickupItemId: string | null
+  originalAssetId: string
+  originalSerialNumber: string | null
+  originalContractId: string
+  propertySiteId: string
 }
 
 /** Phiếu nhận thiết bị: GET của khách / kỹ thuật viên / quản lý và mọi lệnh ghi trên phiếu đều trả view này */

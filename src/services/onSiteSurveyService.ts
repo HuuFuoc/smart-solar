@@ -3,8 +3,13 @@ import type {
   OnSiteSurveyAttachmentRequest,
   OnSiteSurveyRequest,
   OnSiteSurveyRevisionRequest,
+  ReplacementCompatibilityRequest,
 } from '@/types/req/technicianOnSiteSurveyReq'
-import type { OnSiteSurveyAttachmentUrlView, OnSiteSurveyView } from '@/types/res/technicianOnSiteSurveyRes'
+import type {
+  OnSiteSurveyAttachmentUrlView,
+  OnSiteSurveyView,
+  ReplacementSurveyBasisView,
+} from '@/types/res/technicianOnSiteSurveyRes'
 import { del, get, post, put } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
@@ -55,6 +60,19 @@ export function completeOnSiteSurvey(appointmentId: string, body: OnSiteSurveyRe
  */
 export function amendOnSiteSurvey(appointmentId: string, body: OnSiteSurveyAmendmentRequest) {
   return post<OnSiteSurveyView>(tech.amendments(appointmentId), body)
+}
+
+/** GET replacement-basis: lịch mua thiết bị thay thế dùng lại được biên bản của công trình hiện hữu không. 409 với lịch thường */
+export function getReplacementBasis(appointmentId: string) {
+  return get<ReplacementSurveyBasisView>(tech.replacementBasis(appointmentId))
+}
+
+/**
+ * POST replacement-compatibility: xác nhận tại chỗ thiết bị thay thế không cần đổi gì, ba tiêu chí đánh giá lại và một ảnh. Thành công
+ * thì biên bản của lần mua hoàn thành (lịch và yêu cầu chuyển sang xong); 409 REASSESSMENT_REQUIRED thì không ghi gì
+ */
+export function confirmReplacementCompatibility(appointmentId: string, body: ReplacementCompatibilityRequest) {
+  return post<OnSiteSurveyView>(tech.replacementCompatibility(appointmentId), body)
 }
 
 /** GET cho kinh doanh đang phụ trách yêu cầu, quản lý, quản trị. 404 ONSITE_SURVEY_NOT_FOUND khi chưa có biên bản */

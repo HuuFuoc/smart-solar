@@ -36,6 +36,10 @@ export function scheduleErrorMessage(error: unknown) {
         : 'Bạn thao tác quá nhanh. Chờ một lát rồi thử lại.'
     if (error.code === 'INSTALLATION_SCHEDULE_TECHNICIAN_INELIGIBLE') {
       const reason = detailOf(error, 'reason')
+      // Ngoài khu vực thì giờ nào cũng bị chặn: đường hẹn của kỹ thuật viên không có ngoại lệ ngoài khu (backend chỉ cho quản trị
+      // phân công ngoài khu vực kèm lý do)
+      if (reason === 'TECHNICIAN_OUTSIDE_ZONE')
+        return 'Kỹ thuật viên không thuộc khu vực phục vụ của công trình nên không hẹn được giờ nào. Nhờ quản trị thêm kỹ thuật viên vào khu vực của công trình (trang Kỹ thuật viên, mục Khu vực) rồi hẹn lại, hoặc nhờ quản trị phân công thi công ngoài khu vực.'
       const text = typeof reason === 'string' ? INELIGIBLE_REASONS[reason] : undefined
       if (text) return `Kỹ thuật viên không nhận được khoảng thời gian này: ${text}. Chọn giờ khác.`
     }

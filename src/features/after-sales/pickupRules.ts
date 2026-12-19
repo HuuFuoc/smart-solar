@@ -250,6 +250,35 @@ export const canTryUnrepairedReturn = (
   !item.replacement &&
   (!('returnReadyAt' in item) || Boolean(item.unrepairedReturnAuthorizedAt && item.returnReadyAt))
 
+/**
+ * Mua thiết bị thay thế từ buổi trả thiết bị (backend eaea35b, 75ce204): thiết bị sửa không được, quản lý đã cho trả nguyên trạng, chưa có
+ * thiết bị thay thế đã duyệt, phiếu còn hiệu lực, trong buổi đang làm của mình. Đã có lần mua đang mở thì không mở thêm (mở lại lần đó).
+ * Backend vẫn kiểm lại lúc bấm (một lần mua mở cho mỗi thiết bị, dù mở tại công trình hay từ đây)
+ */
+export const canOfferPickupPurchase = (
+  v: VisitLike,
+  receipt: Pick<PickupReceiptView, 'status'>,
+  item: Pick<
+    PickupItemView,
+    'status' | 'repairOutcome' | 'replacement' | 'unrepairedReturnAuthorizedAt' | 'replacementPurchase'
+  >,
+) =>
+  onSite(v) &&
+  receipt.status === 'CONFIRMED' &&
+  (item.status === 'UNDER_REPAIR' || item.status === 'RETURNED') &&
+  item.repairOutcome === 'NOT_REPAIRED' &&
+  Boolean(item.unrepairedReturnAuthorizedAt) &&
+  !item.replacement &&
+  !openPurchaseOf(item)
+
+/** Lần mua đang mở của thiết bị; bản cũ không có `isOpen` thì coi là mở khi chưa có hợp đồng đóng / huỷ */
+export function openPurchaseOf(item: Pick<PickupItemView, 'replacementPurchase'>) {
+  const p = item.replacementPurchase
+  if (!p) return null
+  if (typeof p.isOpen === 'boolean') return p.isOpen ? p : null
+  return p.contractStatus === 'CANCELLED' || p.surveyRequestStatus?.toUpperCase() === 'CANCELLED' ? null : p
+}
+
 /** Thiết bị đã về (hoặc có thiết bị thay thế) chờ lắp lại trong buổi sửa đang làm */
 export function returnableItems(v: VisitLike, receipts: PickupReceiptView[]) {
   if (!startedRepair(v)) return []

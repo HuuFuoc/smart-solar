@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/common/ui/button'
+import { Button, ButtonLink } from '@/components/common/ui/button'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { PickupReceiptList } from '@/features/after-sales/PickupReceiptList'
@@ -8,17 +8,29 @@ import { ReasonDialog } from '@/features/after-sales/ReasonDialog'
 import { SerialPhotosDialog } from '@/features/after-sales/SerialPhotosDialog'
 import {
   CANCEL_REASON_MAX,
+  canOfferPickupPurchase,
   canTryUnrepairedReturn,
   expectedReturnSerial,
+  openPurchaseOf,
   pickupAwaitingCustomer,
   returnableItems,
 } from '@/features/after-sales/pickupRules'
-import { useCancelPickupMutation, useReturnPickupItemMutation } from '@/hooks/useTechnicianAfterSales'
+import { damageWriteErrorText } from '@/features/after-sales/damagedDeviceRules'
+import { ErrorLine } from '@/features/installation-projects/formParts'
+import { hasAppointmentId } from '@/features/onsite-survey/replacementSurveyRules'
+import {
+  useCancelPickupMutation,
+  useReturnPickupItemMutation,
+  useStartPickupPurchaseMutation,
+} from '@/hooks/useTechnicianAfterSales'
+import { ROUTES, withId } from '@/routes/paths'
+import { errorMessage, isApiError } from '@/services/api/errors'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Thiết bị mang đi sửa trong buổi sửa / làm lại. Kỹ thuật viên không lập phiếu nhận mới trên web nữa; khối chỉ hiện khi đã có
-// phiếu nhận để rút phiếu khách chưa xác nhận và lắp lại thiết bị đã về
+// phiếu nhận để rút phiếu khách chưa xác nhận và lắp lại thiết bị đã về. Thiết bị sửa không được thì khách có thể mua thiết bị mới
+// thay thế theo hợp đồng mới (backend 75ce204): mở lần mua rồi sang màn xác nhận lắp được của lịch khảo sát backend xếp
 
 export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitView; receipts: PickupReceiptView[] }) {
   const cancel = useCancelPickupMutation()
@@ -57,25 +69,28 @@ export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitVie
               </Button>
             )
           }
-          itemActions={(r, item) =>
-            canTryUnrepairedReturn(visit, r, item) ? (
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button icon="undo" size="sm" variant="warn" onClick={() => setReturning(item)}>
-                  Trả lại nguyên trạng
-                </Button>
-                <span className="text-meta text-fg-2">Giao lại cho khách, không lắp lại. Gõ đúng serial gốc.</span>
-              </div>
-            ) : (
-              returnableIds.has(item.pickupItemId) && (
+          itemActions={(r, item) => (
+            <>
+              <PickupPurchaseAction visit={visit} receipt={r} item={item} />
+              {canTryUnrepairedReturn(visit, r, item) ? (
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Button icon="build" size="sm" variant="primary" onClick={() => setReturning(item)}>
-                    Lắp lại thiết bị
+                  <Button icon="undo" size="sm" variant="warn" onClick={() => setReturning(item)}>
+                    Trả lại nguyên trạng
                   </Button>
-                  <span className="text-meta text-fg-2">Serial cần thấy: {expectedReturnSerial(item)}</span>
+                  <span className="text-meta text-fg-2">Giao lại cho khách, không lắp lại. Gõ đúng serial gốc.</span>
                 </div>
-              )
-            )
-          }
+              ) : (
+                returnableIds.has(item.pickupItemId) && (
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <Button icon="build" size="sm" variant="primary" onClick={() => setReturning(item)}>
+                      Lắp lại thiết bị
+                    </Button>
+                    <span className="text-meta text-fg-2">Serial cần thấy: {expectedReturnSerial(item)}</span>
+                  </div>
+                )
+              )}
+            </>
+          )}
         />
       </PanelBody>
 
@@ -118,5 +133,90 @@ export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitVie
         />
       )}
     </Panel>
+  )
+}
+
+/**
+ * Khách đồng ý mua thiết bị mới thay thiết bị sửa không được. Hỏi lại một lần trước khi mở (không có lựa chọn mặc định). Lần mua đang mở
+ * thì chỉ có nút mở lại màn khảo sát của lần đó, không mở thêm
+ */
+function PickupPurchaseAction({
+  visit,
+  receipt,
+  item,
+}: {
+  visit: TechnicianVisitView
+  receipt: PickupReceiptView
+  item: PickupItemView
+}) {
+  const start = useStartPickupPurchaseMutation()
+  const sending = useRef(false)
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const open = openPurchaseOf(item)
+  const appointmentId = open?.appointmentId ?? null
+
+  if (open)
+    return hasAppointmentId(appointmentId) ? (
+      <div className="pt-2">
+        <ButtonLink icon="fact_check" size="sm" variant="soft" to={withId(ROUTES.tech.job, appointmentId!)}>
+          Mở khảo sát mua thiết bị
+        </ButtonLink>
+      </div>
+    ) : null
+  if (!canOfferPickupPurchase(visit, receipt, item)) return null
+
+  async function agree() {
+    if (sending.current) return
+    sending.current = true
+    setError(null)
+    try {
+      const done = await start.mutateAsync({ visitId: visit.visitId, pickupItemId: item.pickupItemId })
+      setConfirming(false)
+      toast.success(done.created ? 'Đã mở mua thiết bị thay thế.' : 'Thiết bị đã có lần mua đang mở, không mở thêm.', {
+        description: hasAppointmentId(done.appointmentId)
+          ? 'Mở khảo sát mua thiết bị để xác nhận thiết bị mới lắp được.'
+          : 'Chưa có lịch khảo sát cho bạn. Liên hệ văn phòng để xếp lịch.',
+      })
+    } catch (e) {
+      setError((isApiError(e) ? damageWriteErrorText(e.code) : null) ?? errorMessage(e))
+    } finally {
+      sending.current = false
+    }
+  }
+
+  return (
+    <div className="space-y-2 pt-2">
+      {confirming ? (
+        <Notice tone="warn" title="Khách đồng ý mua thiết bị mới?">
+          Thiết bị mới thuộc hợp đồng mới, khách trả đủ giá; bảo hành và gói của hợp đồng cũ không chuyển sang. Thiết bị
+          cũ {item.originalSerialNumber} chỉ thành Đã thay khi khách nghiệm thu thiết bị mới.
+          <span className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" disabled={start.isPending} onClick={() => setConfirming(false)}>
+              Thôi
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              icon="check_circle"
+              disabled={start.isPending}
+              onClick={() => void agree()}
+            >
+              {start.isPending ? 'Đang mở…' : 'Khách đồng ý, mở mua'}
+            </Button>
+          </span>
+        </Notice>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button icon="shopping_cart" size="sm" variant="soft" onClick={() => setConfirming(true)}>
+            Khách mua thiết bị mới
+          </Button>
+          <span className="text-meta text-fg-2">
+            Không sửa được: khách có thể mua thiết bị thay thế theo hợp đồng mới.
+          </span>
+        </div>
+      )}
+      <ErrorLine message={error} />
+    </div>
   )
 }

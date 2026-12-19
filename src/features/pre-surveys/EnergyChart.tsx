@@ -1,4 +1,5 @@
 import { useId, useState, type KeyboardEvent } from 'react'
+import { columnPath, niceStep } from '@/features/pre-surveys/chartGeometry'
 import { MONTHS, MONTH_NAMES, formatKwh, formatOne } from '@/features/pre-surveys/simulationDisplay'
 import { useElementWidth } from '@/hooks/useElementWidth'
 import type { MonthlyPvEnergy } from '@/types/res/simulationsRes'
@@ -10,20 +11,6 @@ const MARGIN = { top: 24, right: 8, bottom: 28, left: 52 }
 /** Chiều cao biểu đồ theo bề rộng, trong khoảng 180-240px */
 const PLOT_HEIGHT = { min: 180, max: 240, ratio: 0.2 }
 const BAR_MAX = 24
-const RADIUS = 4
-
-function niceStep(max: number) {
-  const raw = max / 4
-  const power = 10 ** Math.floor(Math.log10(raw))
-  const unit = raw / power
-  return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 2.5 ? 2.5 : unit <= 5 ? 5 : 10) * power
-}
-
-function columnPath(x: number, y: number, w: number, h: number) {
-  const r = Math.min(RADIUS, h, w / 2)
-  const base = y + h
-  return `M${x},${base}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${base}Z`
-}
 
 export function EnergyChart({ monthly }: { monthly: MonthlyPvEnergy[] }) {
   const [boxRef, width] = useElementWidth<HTMLDivElement>()

@@ -72,7 +72,12 @@ export function windowText(v: Pick<View, 'startsAt' | 'endsAt'>) {
 }
 
 // Các bước và việc tiếp theo. Đỏ khi kỹ thuật viên phải làm, xanh dương khi chờ người khác
-export function installationTracker(v: View, now: number): { steps: TrackerStep[]; next: TrackerNext } {
+/** `signedEquipment`: hợp đồng có thiết bị đã ký, không bắt có tấm pin + inverter (backend 75ce204) */
+export function installationTracker(
+  v: View,
+  now: number,
+  signedEquipment = false,
+): { steps: TrackerStep[]; next: TrackerNext } {
   const pending = awaitsMyAnswer(v)
   const started = Boolean(v.startedAt)
   const reported = v.status === 'PENDING_CUSTOMER_ACCEPTANCE' || v.status === 'COMPLETED'
@@ -147,7 +152,7 @@ export function installationTracker(v: View, now: number): { steps: TrackerStep[
       }
     return { steps, next: { tone: 'info', title: 'Chưa bắt đầu được', body: reason } }
   }
-  const ready = roundEvidenceCount(v) > 0 && missingAssetTypes(v).length === 0
+  const ready = roundEvidenceCount(v) > 0 && missingAssetTypes(v, signedEquipment).length === 0
   if (working && ready && equipmentMismatch(v))
     return {
       steps,
@@ -164,13 +169,17 @@ export function installationTracker(v: View, now: number): { steps: TrackerStep[
         ? {
             tone: 'danger',
             title: 'Gửi báo cáo hoàn thành',
-            body: 'Đã có ảnh, tấm pin và inverter. Viết báo cáo rồi gửi để khách nghiệm thu.',
+            body: signedEquipment
+              ? 'Đã có ảnh và thiết bị. Viết báo cáo rồi gửi để khách nghiệm thu.'
+              : 'Đã có ảnh, tấm pin và inverter. Viết báo cáo rồi gửi để khách nghiệm thu.',
             action: { label: 'Viết báo cáo', icon: 'edit_note', target: 'installation-report' },
           }
         : {
             tone: 'danger',
             title: 'Thêm ảnh, ghi thiết bị rồi gửi báo cáo hoàn thành',
-            body: 'Báo cáo cần ít nhất một ảnh lắp đặt, tấm pin và inverter đã lắp.',
+            body: signedEquipment
+              ? 'Báo cáo cần ít nhất một ảnh lắp đặt và đúng thiết bị đã ký trong hợp đồng.'
+              : 'Báo cáo cần ít nhất một ảnh lắp đặt, tấm pin và inverter đã lắp.',
             action: { label: 'Thêm ảnh', icon: 'add_a_photo', target: 'installation-photos' },
           },
     }

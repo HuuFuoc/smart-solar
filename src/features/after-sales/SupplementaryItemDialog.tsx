@@ -136,6 +136,7 @@ function SupplementaryForm({
           assets={visit.assets}
           errors={errors}
           disabled={add.isPending}
+          hasParts={Boolean(draft.requiredParts.trim())}
           onChange={set}
         />
         <Field label="Chẩn đoán" htmlFor="supplementary-diagnosis" required error={errors.diagnosis}>

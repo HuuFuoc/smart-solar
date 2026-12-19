@@ -77,3 +77,17 @@ export type OnSiteSurveyRevisionRequest = {
   /** Format: int32 */
   revision?: number
 }
+
+export type ReplacementCompatibilityRequest = {
+  changesRequired?: string[] | null
+  fireSafetySuitability?: string | null
+  structuralSuitability?: string | null
+  electricalSuitability?: string | null
+  feasibilityReasons?: string | null
+  /** Format: uuid */
+  evidenceFileId?: string | null
+  evidenceCategory?: string | null
+  notes?: string | null
+  /** Format: int32 */
+  revision?: number | null
+}

@@ -67,9 +67,19 @@ type Props = {
   feasibility: string | null | undefined
   /** Bảng vật tư và dịch vụ của biên bản khảo sát, để lấy sang giỏ */
   billOfMaterials?: OnSiteSurveyBillOfMaterials | null
+  /**
+   * Yêu cầu khảo sát mua thiết bị thay thế (REPLACEMENT_PURCHASE, backend 75ce204): giỏ bắt đầu trống, chỉ thêm thiết bị mới, công lắp và
+   * chi phí liên quan; không bán gói dịch vụ kèm (backend trả 409 QUOTATION_SERVICE_PACKAGE_INCOMPATIBLE) và không lấy từ bảng vật tư
+   */
+  replacementPurchase?: boolean
 }
 
-export function TechnicianQuotationPanel({ surveyRequestId, feasibility, billOfMaterials }: Props) {
+export function TechnicianQuotationPanel({
+  surveyRequestId,
+  feasibility,
+  billOfMaterials,
+  replacementPurchase = false,
+}: Props) {
   const query = useTechnicianQuotationsQuery(surveyRequestId)
   const create = useCreateCartMutation()
   const list = query.data ?? []
@@ -123,7 +133,12 @@ export function TechnicianQuotationPanel({ surveyRequestId, feasibility, billOfM
             </Notice>
           )
         ) : working && isTechnicianDraft(working) ? (
-          <CartEditor quotation={working} feasibility={feasibility} billOfMaterials={billOfMaterials} />
+          <CartEditor
+            quotation={working}
+            feasibility={feasibility}
+            billOfMaterials={replacementPurchase ? null : billOfMaterials}
+            replacementPurchase={replacementPurchase}
+          />
         ) : working &&
           working.status !== 'CANCELLED' &&
           working.status !== 'SUPERSEDED' &&
@@ -135,7 +150,9 @@ export function TechnicianQuotationPanel({ surveyRequestId, feasibility, billOfM
             description={
               working?.status === 'DRAFT'
                 ? 'Có bản nháp cũ của kinh doanh chưa gửi khách; lập báo giá mới thì bản đó được đóng.'
-                : 'Lập báo giá từ danh mục sản phẩm theo kết quả khảo sát.'
+                : replacementPurchase
+                  ? 'Báo giá mua thiết bị thay thế bắt đầu trống: chỉ thêm thiết bị mới, công lắp và chi phí liên quan.'
+                  : 'Lập báo giá từ danh mục sản phẩm theo kết quả khảo sát.'
             }
             action={
               canCreateCart(list, feasibility) ? (
@@ -161,10 +178,12 @@ function CartEditor({
   quotation: q,
   feasibility,
   billOfMaterials,
+  replacementPurchase,
 }: {
   quotation: QuotationView
   feasibility: string | null | undefined
   billOfMaterials: OnSiteSurveyBillOfMaterials | null | undefined
+  replacementPurchase: boolean
 }) {
   const remove = useRemoveCartLineMutation()
   const add = useAddCartLineMutation()
@@ -245,7 +264,9 @@ function CartEditor({
           description={
             plan && plan.items.length > 0
               ? `Biên bản khảo sát có ${plan.items.length} dòng vật tư và dịch vụ. Lấy sang rồi chỉnh số lượng nếu cần.`
-              : 'Thêm tấm pin, inverter, vật tư và dịch vụ lắp đặt.'
+              : replacementPurchase
+                ? 'Chỉ thêm thiết bị thay thế, công lắp đặt và chi phí liên quan. Không thêm lại thiết bị của hợp đồng cũ.'
+                : 'Thêm tấm pin, inverter, vật tư và dịch vụ lắp đặt.'
           }
         />
       ) : (
@@ -276,10 +297,17 @@ function CartEditor({
           )}
         />
       )}
-      {/* Gói dịch vụ đi kèm luôn hiện trên giỏ nháp, kể cả khi chưa có dòng nào, để kỹ thuật viên thấy chỗ chọn gói */}
-      <BundledPackagesSection quotation={q} editable flaggedKinds={flaggedKinds} />
+      {/* Gói dịch vụ đi kèm luôn hiện trên giỏ nháp, kể cả khi chưa có dòng nào, để kỹ thuật viên thấy chỗ chọn gói. Mua thiết bị
+          thay thế không bán gói kèm: bảo hành và gói của hợp đồng cũ không chuyển sang */}
+      {replacementPurchase ? (
+        <p className="text-meta text-fg-2">
+          Mua thiết bị thay thế không kèm gói dịch vụ. Gói và bảo hành của hợp đồng cũ không chuyển sang thiết bị mới.
+        </p>
+      ) : (
+        <BundledPackagesSection quotation={q} editable flaggedKinds={flaggedKinds} />
+      )}
       {q.lines.length > 0 && <QuotationPricingSummary quotation={q} className="ml-auto" />}
-      {q.lines.length > 0 && missing.length > 0 && (
+      {!replacementPurchase && q.lines.length > 0 && missing.length > 0 && (
         <Notice tone="warn" title="Báo giá chưa có đủ hạng mục thường gặp">
           Chưa có: {missing.map((type) => lineTypeLabel({ description: type }) ?? type).join(', ')}. Vẫn gửi được nếu
           công trình không cần.

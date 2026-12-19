@@ -235,6 +235,11 @@ export const ENDPOINTS = {
     attachmentUrl: (appointmentId: string, attachmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/attachments/${encode(attachmentId)}/url`,
     complete: (appointmentId: string) => `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/complete`,
+    // Khảo sát rút gọn của lần mua thiết bị thay thế (backend 75ce204)
+    replacementBasis: (appointmentId: string) =>
+      `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/replacement-basis`,
+    replacementCompatibility: (appointmentId: string) =>
+      `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/replacement-compatibility`,
     amendments: (appointmentId: string) =>
       `/technicians/me/appointments/${encode(appointmentId)}/onsite-survey/amendments`,
     /** Số ước tính lúc đánh giá sơ bộ, chỉ đọc, để đối chiếu với số đo thật */
@@ -329,15 +334,26 @@ export const ENDPOINTS = {
     quotationPayment: (quotationId: string) => `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment`,
     quotationPaymentCancel: (quotationId: string) =>
       `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cancel`,
+    quotationCashConfirm: (quotationId: string) =>
+      `/technicians/me/after-sales/quotations/${encode(quotationId)}/payment/cash/confirm`,
     // Mang thiết bị đi sửa, trả và lắp lại, tách một thiết bị khỏi lô, so serial trên thiết bị với công trình
     pickupReceipts: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-receipts`,
     cancelPickup: (visitId: string, receiptId: string) =>
       `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-receipts/${encode(receiptId)}/cancel`,
     returnPickupItem: (visitId: string, pickupItemId: string) =>
       `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-items/${encode(pickupItemId)}/return`,
+    /** Thiết bị không sửa được, khách mua thiết bị mới thay thế (hợp đồng mới), mở trong buổi trả thiết bị */
+    pickupItemPurchase: (visitId: string, pickupItemId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/pickup-items/${encode(pickupItemId)}/replacement-purchase`,
     deviceIdentifications: (visitId: string) =>
       `/technicians/me/after-sales/visits/${encode(visitId)}/device-identifications`,
     serialChecks: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/serial-checks`,
+    // Thiết bị hư trong buổi hẹn và mua thiết bị thay thế tại công trình (backend 9bff5a9, 75ce204)
+    damagedDevices: (visitId: string) => `/technicians/me/after-sales/visits/${encode(visitId)}/damaged-devices`,
+    damagedDevicePurchase: (visitId: string, assetId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/damaged-devices/${encode(assetId)}/replacement-purchase`,
+    damagedDeviceDecline: (visitId: string, assetId: string) =>
+      `/technicians/me/after-sales/visits/${encode(visitId)}/damaged-devices/${encode(assetId)}/replacement-purchase/decline`,
   },
 
   // Thi công, phía quản lý và quản trị
@@ -535,6 +551,9 @@ export const ENDPOINTS = {
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment`,
     technicianCancel: (contractId: string, sequence: number) =>
       `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cancel`,
+    /** Business V4: kỹ thuật viên được giao xác nhận đã nhận tiền mặt */
+    technicianCashConfirm: (contractId: string, sequence: number) =>
+      `/technician/contracts/${encode(contractId)}/installments/${sequence}/payment/cash/confirm`,
     customer: (contractId: string, sequence: number) =>
       `/customers/me/contracts/${encode(contractId)}/installments/${sequence}/payment`,
     customerCancel: (contractId: string, sequence: number) =>

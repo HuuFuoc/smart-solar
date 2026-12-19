@@ -51,6 +51,15 @@ export type ContractPaymentPlanView = {
   signature?: SignatureSetView
 }
 
+export type ContractReviewDecisionView = {
+  status?: string | null
+  rejectionReason?: string | null
+  /** Format: date-time */
+  decidedAt?: string | null
+  /** Format: int32 */
+  round?: number
+}
+
 export type ContractServicePackageView = {
   /** Format: uuid */
   commitmentId?: string
@@ -144,6 +153,7 @@ export type ContractView = {
   /** Format: double */
   servicePackagesTotal?: number | null
   servicePackages?: ContractServicePackageView[] | null
+  managerReview?: ContractReviewDecisionView
 }
 
 export type InstallmentView = {
@@ -167,11 +177,11 @@ export type InstallmentView = {
   /** Format: double */
   paidAmount?: number | null
   paidLate?: boolean
-  /** Format: date-time */
-  overdueNotifiedAt?: string | null
   /** Format: uuid */
   settledPaymentAttemptId?: string | null
   allocation?: InstallmentAllocation
+  /** Format: date-time */
+  overdueNotifiedAt?: string | null
 }
 
 export type SignatureSubmissionView = {

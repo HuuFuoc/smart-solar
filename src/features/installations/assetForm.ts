@@ -226,14 +226,19 @@ export function validateAssetRows(rows: AssetRow[]): AssetRowErrors[] {
 export const hasErrors = (errors: AssetRowErrors[]) => errors.some((e) => Object.keys(e).length > 0)
 
 /**
- * Loại thiết bị báo cáo hoàn thành còn thiếu (ít nhất một dòng PANEL và một dòng INVERTER); rỗng khi đã đủ hoặc công trình
- * không bắt buộc (`requiresPanelAndInverterAssets` = false)
+ * Loại thiết bị báo cáo hoàn thành còn thiếu (ít nhất một dòng PANEL và một dòng INVERTER); rỗng khi đã đủ, công trình không bắt
+ * buộc (`requiresPanelAndInverterAssets` = false), hoặc hợp đồng có thiết bị đã ký (`signedEquipment`). Backend 75ce204 chỉ áp luật
+ * tấm pin + inverter cho hợp đồng cũ không có dòng thiết bị danh mục; hợp đồng có thiết bị đã ký (có thể chỉ một thiết bị, như mua
+ * thay một tấm pin) thì lắp đúng thiết bị đã ký là đủ. Cờ `requiresPanelAndInverterAssets` của view vẫn luôn true nên không dựa vào nó
  */
-export const missingAssetTypes = (v: {
-  assets: readonly { assetType: string }[]
-  requiresPanelAndInverterAssets?: boolean
-}) =>
-  v.requiresPanelAndInverterAssets === false
+export const missingAssetTypes = (
+  v: {
+    assets: readonly { assetType: string }[]
+    requiresPanelAndInverterAssets?: boolean
+  },
+  signedEquipment = false,
+) =>
+  v.requiresPanelAndInverterAssets === false || signedEquipment
     ? []
     : ['PANEL', 'INVERTER'].filter((type) => !v.assets.some((a) => a.assetType === type))
 
@@ -242,6 +247,10 @@ export const missingAssetsText = (missing: readonly string[]) =>
   missing.length === 0
     ? null
     : `Chưa ghi ${missing.map((type) => (ASSET_TYPES[type] ?? type).toLowerCase()).join(' và ')} đã lắp.`
+
+/** Hợp đồng có thiết bị đã ký (tấm pin, inverter, pin lưu trữ, đồng hồ của danh mục), như GetContractedEquipmentAsync của backend */
+export const hasSignedEquipment = (items: readonly Pick<ContractedEquipmentItemView, 'approvalRelevant'>[]) =>
+  items.some((i) => i.approvalRelevant)
 
 /** Các loại còn thiếu backend báo trong `details.missing` của INSTALLATION_ASSETS_REQUIRED */
 export function missingFromDetails(details: unknown): string[] {

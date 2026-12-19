@@ -1,11 +1,12 @@
 import type { InstallmentPaymentRequest } from '@/types/req/paymentPlanReq'
+import type { TechnicianCashConfirmRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
 import type { InstallmentPaymentView } from '@/types/res/paymentPlanRes'
 import { get, post } from '@/services/api/client'
 import { ENDPOINTS } from '@/services/api/endpoints'
 
 // Thanh toán từng khoản của hợp đồng 30/70 (1 = 30%, 2 = 70%). Kỹ thuật viên đã khảo sát mở / huỷ tại công trình, khách mở / huỷ
-// trong ứng dụng, nhân viên khác chỉ đọc. Mở lại cùng cách trả thì nhận lại lần đang mở. Tiền mặt chỉ là lựa chọn: quản lý /
-// quản trị xác nhận ở bàn thu tiền; chỉ PayOS xác minh hoặc quản lý xác nhận mới thành PAID
+// trong ứng dụng, nhân viên khác chỉ đọc. Mở lại cùng cách trả thì nhận lại lần đang mở. Tiền mặt chỉ là lựa chọn: kỹ thuật viên
+// được giao xác nhận khi nhận đủ tiền (Business V4); chỉ PayOS xác minh hoặc lần xác nhận đó mới thành PAID
 
 const api = ENDPOINTS.installments
 
@@ -42,4 +43,9 @@ export function cancelInstallmentPayment(actor: Exclude<InstallmentActor, 'staff
       ? api.technicianCancel(target.contractId, target.sequence)
       : api.customerCancel(target.contractId, target.sequence)
   return post<InstallmentPaymentView>(url)
+}
+
+/** Kỹ thuật viên được giao xác nhận đã nhận đủ tiền mặt của lần chọn tiền mặt đang mở; khoản thành PAID ngay */
+export function confirmInstallmentCash(target: InstallmentTarget, body: TechnicianCashConfirmRequest) {
+  return post<InstallmentPaymentView>(api.technicianCashConfirm(target.contractId, target.sequence), body)
 }

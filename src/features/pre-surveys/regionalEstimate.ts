@@ -24,8 +24,15 @@ export function regionalCoverageText(regional: RegionalEstimate) {
 
 const oneDecimalPercent = new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 1 })
 
-/** Lý do không có số theo vùng TP.HCM; null khi không phải lý do vùng */
-export function regionReasonText(reason: string | null | undefined) {
+/** Thành phần của kết quả: sản lượng (PVGIS) hay khí hậu (NASA POWER). Backend tính và báo lỗi riêng từng thành phần */
+export type SimulationComponent = 'energy' | 'climate'
+
+/**
+ * Lý do không có số theo vùng TP.HCM; null khi không phải lý do vùng. Ba lý do về địa điểm và công tắc (ngoài vùng, chưa rõ vùng,
+ * tạm tắt) áp cho cả hai thành phần. Thiếu điểm mẫu là lỗi của một nguồn (energy.reason hoặc climate.reason của
+ * CreateSimulationHandler), nên câu chỉ nói thành phần đó; không có `component` thì nói chung, không kể tên thành phần nào
+ */
+export function regionReasonText(reason: string | null | undefined, component?: SimulationComponent) {
   switch (reason) {
     case 'REGION_NOT_SUPPORTED':
       return 'Địa điểm nằm ngoài TP.HCM (sau sáp nhập) nên không ước tính sản lượng và khí hậu.'
@@ -34,7 +41,11 @@ export function regionReasonText(reason: string | null | undefined) {
     case 'REGIONAL_BASELINE_DISABLED':
       return 'Ước tính theo khu vực đang tạm tắt nên chưa có sản lượng và khí hậu.'
     case 'REGIONAL_COVERAGE_INSUFFICIENT':
-      return 'Chưa đủ điểm mẫu của khu vực có số liệu nên chưa có sản lượng và khí hậu. Chạy lại sau ít phút.'
+      if (component === 'energy')
+        return 'Chưa đủ điểm mẫu của khu vực có số liệu bức xạ PVGIS nên chưa có sản lượng. Chạy lại sau ít phút.'
+      if (component === 'climate')
+        return 'Chưa đủ điểm mẫu của khu vực có số liệu NASA POWER nên chưa có số liệu khí hậu. Chạy lại sau ít phút.'
+      return 'Chưa đủ điểm mẫu của khu vực có số liệu. Chạy lại sau ít phút.'
     default:
       return null
   }

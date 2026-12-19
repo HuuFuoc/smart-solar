@@ -1,6 +1,13 @@
 import axios, { AxiosError, AxiosHeaders, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { ENDPOINTS } from '@/services/api/endpoints'
-import { ApiError, messageForStatus, parseRetryAfter, toApiError } from '@/services/api/errors'
+import {
+  ApiError,
+  messageForCode,
+  messageForStatus,
+  parseRetryAfter,
+  REQUEST_TIMEOUT,
+  toApiError,
+} from '@/services/api/errors'
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from '@/services/api/tokens'
 import { apiBaseUrl, apiPath } from '@/services/api/url'
 import type { RefreshTokenRequest } from '@/types/req/authReq'
@@ -132,6 +139,15 @@ apiClient.interceptors.response.use(
 
     const axiosError = error as AxiosError
     const config = axiosError.config as RetriableConfig | undefined
+
+    // Hết thời gian chờ do màn hình đặt (config.timeout): không phải mất mạng, server có thể vẫn đang tính
+    if (!axiosError.response && (axiosError.code === 'ECONNABORTED' || axiosError.code === 'ETIMEDOUT')) {
+      throw new ApiError({
+        status: 0,
+        code: REQUEST_TIMEOUT,
+        message: messageForCode(REQUEST_TIMEOUT) ?? messageForStatus(0),
+      })
+    }
 
     // Không có response là mất mạng hoặc server không chạy
     if (!axiosError.response) {
