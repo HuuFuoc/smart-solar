@@ -151,6 +151,17 @@ export function faultDescriptionError(text: string, finding: string | null) {
 export const activeDisasterTerm = <T extends Pick<SubscriptionView, 'kind' | 'status'>>(subscriptions: T[]) =>
   subscriptions.find((s) => s.kind === 'DISASTER_PROTECTION' && s.status === 'ACTIVE')
 
+export const TIME_TEXT_ERROR = 'Giờ chưa đúng. Gõ theo dạng 24 giờ, vd 14:35.'
+
+/** Giờ khách tự gõ ("14:35", "14h35", "14.35", "1435", "9h", "9") thành "HH:mm"; không phải giờ trong ngày thì null */
+export function parseTimeText(text: string): string | null {
+  const match = /^(\d{1,2})(?:\s*[:h.]\s*(\d{2})?|(\d{2}))?$/i.exec(text.trim())
+  if (!match) return null
+  const [hour, minute] = [Number(match[1]), Number(match[2] ?? match[3] ?? 0)]
+  if (hour > 23 || minute > 59) return null
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
 /**
  * Lúc xảy ra sự cố: bắt buộc khi chọn thiên tai, không được sau lúc gửi. Trước mốc bảo vệ của kỳ đang hiệu lực thì backend vẫn
  * nhận nhưng chắc chắn ghi NOT_ELIGIBLE (thời gian chờ, hoặc kỳ trước đã hết lúc gửi) kèm lý do tiếng Anh, nên chặn ở đây

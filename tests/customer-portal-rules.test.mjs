@@ -12,6 +12,7 @@ import {
   faultDescriptionError,
   incidentTimeError,
   maintenanceFinding,
+  parseTimeText,
   preferredStartProblem,
   reconsiderationNoteError,
   rescheduleTooLate,
@@ -429,6 +430,15 @@ describe('báo lỗi do thiên tai', () => {
     assert.ok(incidentTimeError('2026-11-07T09:00:00+07:00', coverage, now))
     assert.equal(incidentTimeError('2026-11-07T09:30:00+07:00', coverage, now), null)
     assert.equal(incidentTimeError('2026-11-01T09:00:00+07:00', null, now), null)
+  })
+
+  test('giờ tự gõ đọc được nhiều kiểu viết, giờ không có thật thì không nhận', () => {
+    for (const text of ['14:35', '14h35', '14H35', '14.35', '1435', ' 14 : 35 '])
+      assert.equal(parseTimeText(text), '14:35', text)
+    for (const text of ['9', '9h', '09:00', '9:', '900']) assert.equal(parseTimeText(text), '09:00', text)
+    assert.equal(parseTimeText('0:05'), '00:05')
+    for (const text of ['', '24:00', '14:60', '14:3', '143a', 'chiều', '2 giờ'])
+      assert.equal(parseTimeText(text), null, text)
   })
 })
 

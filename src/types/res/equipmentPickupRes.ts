@@ -110,15 +110,23 @@ export type ReplacementPurchaseFact = {
   serviceItemId?: string | null
   /** Lần mua còn mở (chưa rút, chưa đóng); bản cũ không có */
   isOpen?: boolean
+  /** Biên bản khảo sát riêng của lần mua (backend dc7dc5a: kế thừa biên bản gốc lúc mở) và trạng thái của nó */
+  surveyReportId?: string | null
+  surveyReportStatus?: string | null
+  /**
+   * Lần mua mở trước backend dc7dc5a mà biên bản còn chờ lịch khảo sát cũ: kỹ thuật viên của lịch đó dùng lại biên bản gốc
+   * (replacement-compatibility). false với mọi lần mua mới: sang báo giá bằng `surveyRequestId`
+   */
+  awaitsSurvey?: boolean
 }
 
 /**
  * POST …/visits/{visitId}/pickup-items/{pickupItemId}/replacement-purchase (ReplacementPurchaseView): lần mua mở từ buổi trả thiết bị.
- * `created` false khi thiết bị đã có lần mua đang mở (từ đây hoặc tại công trình); `appointmentId` là Guid rỗng khi lần đó không còn lịch
+ * `created` false khi thiết bị đã có lần mua đang mở (từ đây hoặc tại công trình). `appointmentId` null với lần mua mới (backend dc7dc5a)
  */
 export type PickupReplacementPurchaseView = {
   surveyRequestId: string
-  appointmentId: string
+  appointmentId: string | null
   created: boolean
   originServiceRequestId: string
   originPickupItemId: string | null
@@ -126,6 +134,8 @@ export type PickupReplacementPurchaseView = {
   originalSerialNumber: string | null
   originalContractId: string
   propertySiteId: string
+  surveyReportId?: string | null
+  surveyRequestStatus?: string | null
 }
 
 /** Phiếu nhận thiết bị: GET của khách / kỹ thuật viên / quản lý và mọi lệnh ghi trên phiếu đều trả view này */

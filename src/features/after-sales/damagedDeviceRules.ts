@@ -1,12 +1,24 @@
 import type { Tone } from '@/components/common/ui/badge'
 import type { ServiceEvidenceView } from '@/types/res/customerAfterSalesRes'
+import type { ReplacementPurchaseFact } from '@/types/res/equipmentPickupRes'
 import type { DamagedDeviceView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
+import {
+  CHANGE_KINDS,
+  reassessmentDetails,
+  reassessmentReasonText,
+  type ChangeKind,
+  type CompatibilityDraft,
+} from '../onsite-survey/replacementSurveyRules.ts'
 
 // Thiết bị hư phát hiện trong buổi hẹn và mua thiết bị thay thế tại công trình (backend 9bff5a9, OnSiteReplacementPurchase.cs). Kỹ thuật
 // viên ghi hư hỏng theo serial đọc trên thiết bị; khi phải thay mà không có bảo hành nào chịu thiết bị, khách có thể mua thiết bị mới theo
 // hợp đồng mới (luồng 2: khảo sát, giỏ hàng, báo giá, hợp đồng, ký, 30%, lắp, nghiệm thu, 70%). Việc tiếp theo (`nextAction`) và lý do
 // chưa mua được do backend tính: app không tự xét bảo hành hay quyền lợi. Gói thiên tai không hỗ trợ thiết bị mới. Chỉ import kiểu để chạy
 // được bằng node --test. Bản Web theo đúng luật của app di động (Smart-Solar-Mobile src/lib/damagedDevice.ts)
+// Backend dc7dc5a: lần mua mới không có lịch khảo sát, không khảo sát lại. Biên bản khảo sát của công trình hiện hữu được dùng lại ngay khi
+// mở (yêu cầu khảo sát Completed), kỹ thuật viên sang thẳng giỏ báo giá bằng `surveyRequestId`. Mở được trong buổi đang làm hoặc ở buổi
+// kiểm tra đã gửi kết quả (không ở lại), khi yêu cầu chưa đóng. Trước khi mở phải xác nhận rõ thiết bị thay thế có cần đổi kết cấu,
+// đấu nối điện hay cấu hình không (`changesRequired`)
 
 export const SERIAL_MAX = 100
 export const CONDITION_MAX = 500
@@ -18,17 +30,26 @@ export const DECLINE_REASON_MAX = 1000
 type VisitLike = Pick<TechnicianVisitView, 'purpose' | 'status' | 'assignmentStatus' | 'waitingOnSite'>
 
 /**
- * Buổi của mình, đã nhận và đang làm; buổi kiểm tra chỉ sau khi báo kết quả và ở lại công trình (như backend). Ngoài lúc đó chỉ xem
- */
-export const canWorkOnDamage = (v: VisitLike) =>
-  v.assignmentStatus === 'ACCEPTED' && v.status === 'IN_PROGRESS' && (v.purpose !== 'INSPECTION' || v.waitingOnSite)
-
-/**
  * Buổi vẫn là của kỹ thuật viên này để xem thiết bị hư: đang nhận, hoặc đã gửi báo cáo (backend chuyển phân công sang COMPLETED). Sau báo
- * cáo vẫn cần thấy lần mua thiết bị thay thế để mở lịch khảo sát của nó
+ * cáo vẫn cần thấy lần mua thiết bị thay thế để làm tiếp báo giá của nó
  */
 export const isOwnVisit = (v: Pick<TechnicianVisitView, 'assignmentStatus'>) =>
   v.assignmentStatus === 'ACCEPTED' || v.assignmentStatus === 'COMPLETED'
+
+/** Buổi kiểm tra của mình đã gửi kết quả và đóng (không ở lại công trình): backend dc7dc5a vẫn cho ghi hư, mời mua, ghi khách không mua */
+export const isReportedInspection = (v: Pick<TechnicianVisitView, 'purpose' | 'status' | 'assignmentStatus'>) =>
+  v.purpose === 'INSPECTION' && v.status === 'REPORTED' && isOwnVisit(v)
+
+/**
+ * Ghi hư hỏng và quyết định mua được: buổi của mình đang làm (buổi kiểm tra thì sau khi báo kết quả và ở lại), hoặc buổi kiểm tra đã gửi
+ * kết quả mà không ở lại. Yêu cầu đã đóng thì backend từ chối (AFTER_SALES_INVALID_STATE); web không có trạng thái yêu cầu nên để backend
+ * trả lời
+ */
+export const canWorkOnDamage = (v: VisitLike) =>
+  (v.assignmentStatus === 'ACCEPTED' &&
+    v.status === 'IN_PROGRESS' &&
+    (v.purpose !== 'INSPECTION' || v.waitingOnSite)) ||
+  isReportedInspection(v)
 
 /** Hạng mục backend đóng vì khách mua thiết bị mới thay thế (`workResult` mẫu cố định, xem workResultText) */
 export const boughtReplacement = (workResult: string | null | undefined) =>
@@ -78,7 +99,7 @@ const ACTIONS: Record<string, ActionInfo> = {
     label: 'Đang mua thiết bị thay thế',
     tone: 'info',
     detail:
-      'Làm tiếp khảo sát, báo giá và hợp đồng mới của lần mua. Thiết bị cũ chỉ thành Đã thay khi khách nghiệm thu thiết bị mới.',
+      'Làm tiếp báo giá và hợp đồng mới của lần mua, dùng biên bản khảo sát gốc, không khảo sát lại. Thiết bị cũ chỉ thành Đã thay khi khách nghiệm thu thiết bị mới.',
   },
   REPLACED: { label: 'Đã được thay', tone: 'neutral', detail: 'Thiết bị này đã được thay.' },
   NONE: {
@@ -185,12 +206,71 @@ export const damageBody = (device: Pick<DamagedDeviceView, 'itemId'>, d: DamageD
   evidenceIds: [...new Set(d.evidenceIds)],
 })
 
+// ---------- Xác nhận thay đổi trước khi mở mua (`changesRequired`, backend dc7dc5a) ----------
+
+/** Câu xác nhận bắt buộc ở cả hai hộp thoại mua (tại công trình và từ buổi trả thiết bị) */
+export const NO_CHANGE_CONFIRMATION = 'Thiết bị thay thế không cần thay đổi kết cấu, đấu nối điện hay cấu hình hệ thống'
+
+export { CHANGE_KINDS, type ChangeKind }
+
+/** null: chưa trả lời; 'none': xác nhận không cần thay đổi; 'some': có thay đổi (cần khảo sát mới, backend không mở gì) */
+export type ChangesDraft = CompatibilityDraft
+
+/** Không chọn sẵn: kỹ thuật viên phải tự trả lời */
+export const emptyChanges = (): ChangesDraft => ({ answer: null, kinds: [] })
+
+export function changesError(d: ChangesDraft): string | null {
+  if (d.answer === null) return `Xác nhận: ${NO_CHANGE_CONFIRMATION.toLowerCase()}, hoặc chọn thay đổi cần làm.`
+  if (d.answer === 'some' && d.kinds.length === 0) return 'Chọn thay đổi mà thiết bị thay thế cần.'
+  return null
+}
+
+/** `changesRequired` gửi đi: [] chỉ khi đã xác nhận không cần thay đổi; có thay đổi thì gửi đúng các loại đã chọn */
+export const changesRequiredOf = (d: ChangesDraft): string[] =>
+  d.answer === 'none' ? [] : [...new Set(d.kinds)].filter((k) => CHANGE_KINDS.some((c) => c.value === k))
+
 /** Chỉ gửi khi khách đã đồng ý: `customerAgreed` luôn true, không có đường nào gửi false */
-export const purchaseBody = (device: Pick<DamagedDeviceView, 'itemId'>, note: string) => ({
+export const purchaseBody = (device: Pick<DamagedDeviceView, 'itemId'>, note: string, changes: ChangesDraft) => ({
   itemId: device.itemId!,
   customerAgreed: true as const,
   note: note.trim() || null,
+  changesRequired: changesRequiredOf(changes),
 })
+
+/**
+ * 409 AFTER_SALES_REPLACEMENT_SURVEY_REQUIRED: không dùng lại được biên bản gốc hoặc có thay đổi, không có gì được mở. Lý do bằng tiếng
+ * Việt (`details.reasons`) và các ô biên bản gốc còn thiếu (`details.missing`)
+ */
+export function surveyRequiredDetails(details: unknown): { reasons: string[]; missing: string[] } {
+  const { reasons, missing } = reassessmentDetails(details)
+  return { reasons: [...new Set(reasons)].map(reassessmentReasonText), missing }
+}
+
+/** Việc tiếp theo của một lần mua đang mở: sang báo giá (mọi lần mua mới), hoặc dùng biên bản gốc trên lịch cũ (lần mua trước dc7dc5a) */
+export type PurchaseNext =
+  { kind: 'quotation'; surveyRequestId: string } | { kind: 'legacy-survey'; appointmentId: string }
+
+/**
+ * Theo `awaitsSurvey` của backend. Máy chủ chưa có cờ này thì suy ra: còn lịch và yêu cầu khảo sát chưa Completed là lần mua cũ chờ khảo
+ * sát. Lần mua đã đóng (rút, huỷ) thì không còn việc
+ */
+export function purchaseNext(
+  p: Pick<ReplacementPurchaseFact, 'surveyRequestId' | 'appointmentId' | 'surveyRequestStatus'> &
+    Partial<Pick<ReplacementPurchaseFact, 'awaitsSurvey' | 'isOpen'>>,
+): PurchaseNext | null {
+  if (p.isOpen === false) return null
+  const awaits =
+    p.awaitsSurvey ?? (hasAppointment(p.appointmentId) && p.surveyRequestStatus?.toUpperCase() !== 'COMPLETED')
+  if (!awaits) return { kind: 'quotation', surveyRequestId: p.surveyRequestId }
+  return hasAppointment(p.appointmentId) ? { kind: 'legacy-survey', appointmentId: p.appointmentId! } : null
+}
+
+/** Kết quả của lệnh mở mua (OnSiteReplacementPurchaseView / ReplacementPurchaseView): cùng luật, theo trạng thái yêu cầu khảo sát */
+export const openedPurchaseNext = (v: {
+  surveyRequestId: string
+  appointmentId: string | null
+  surveyRequestStatus?: string | null
+}): PurchaseNext | null => purchaseNext({ ...v, surveyRequestStatus: v.surveyRequestStatus ?? null })
 
 export function declineError(reason: string): string | null {
   if (!reason.trim()) return 'Ghi lý do khách không mua.'
@@ -203,7 +283,7 @@ export const declineBody = (device: Pick<DamagedDeviceView, 'itemId'>, reason: s
   reason: reason.trim(),
 })
 
-/** Backend trả Guid rỗng khi lần mua đang mở không còn lịch khảo sát: không mở đường dẫn rỗng */
+/** Lần mua mới không có lịch (null); bản cũ trả Guid rỗng khi không còn lịch: không mở đường dẫn rỗng */
 export const hasAppointment = (id: string | null | undefined) => Boolean(id) && !/^[0-]+$/.test(id!)
 
 /** Câu báo khi ghi hư hỏng, mở hoặc từ chối mua lỗi; null thì dùng câu chung của mã lỗi */
@@ -213,7 +293,9 @@ const WRITE_ERRORS: Record<string, string> = {
   SERVICE_ITEM_NOT_FOUND: 'Hạng mục không thuộc yêu cầu này hoặc không gắn với thiết bị này. Đã tải lại.',
   SERVICE_EVIDENCE_NOT_FOUND: 'Có ảnh không thuộc buổi này. Chọn ảnh chụp trong buổi này.',
   AFTER_SALES_INVALID_STATE:
-    'Chưa làm được: buổi chưa bắt đầu (buổi kiểm tra cần báo kết quả và ở lại công trình), thiết bị không còn đang dùng, hoặc đã có thiết bị thay chờ nghiệm thu. Đã tải lại.',
+    'Chưa làm được: buổi chưa bắt đầu, yêu cầu đã đóng, thiết bị không còn đang dùng, hoặc đã có thiết bị thay chờ nghiệm thu. Đã tải lại.',
+  AFTER_SALES_REPLACEMENT_SURVEY_REQUIRED:
+    'Không dùng lại được biên bản khảo sát gốc nên chưa mở mua. Thiết bị vẫn ghi là hư. Thiết bị thay thế cần khảo sát mới: khách gửi yêu cầu khảo sát cho công trình như bình thường.',
   AFTER_SALES_DAMAGE_NOT_RECORDED: 'Ghi hư hỏng của thiết bị trước.',
   AFTER_SALES_DIAGNOSIS_UNRESOLVED: 'Chẩn đoán thiết bị trước: chọn mã lỗi cho hạng mục của thiết bị.',
   AFTER_SALES_REPAIR_POSSIBLE:
@@ -227,8 +309,6 @@ const WRITE_ERRORS: Record<string, string> = {
   AFTER_SALES_ASSET_NOT_SERIALISED: 'Thiết bị nằm trong lô: tách thiết bị khỏi lô (ghi serial) trước.',
   AFTER_SALES_REASON_REQUIRED: 'Ghi lý do khách không mua.',
   AFTER_SALES_REPLACEMENT_PURCHASE_RACE: 'Lần mua của thiết bị này vừa được mở ở nơi khác. Đã tải lại.',
-  AFTER_SALES_TECHNICIAN_UNAVAILABLE:
-    'Bạn có lịch khảo sát khác trong giờ tới. Hoàn tất hoặc dời lịch đó, hoặc để khách tự đặt lịch khảo sát.',
   AFTER_SALES_STALE_REVISION: 'Yêu cầu vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi thử lại.',
 }
 export const damageWriteErrorText = (code: string | null | undefined) => (code ? (WRITE_ERRORS[code] ?? null) : null)

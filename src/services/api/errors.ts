@@ -334,6 +334,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   // Khảo sát rút gọn của lần mua thiết bị thay thế (backend 75ce204)
   ONSITE_SURVEY_NOT_REPLACEMENT_PURCHASE:
     'Lịch này không phải mua thiết bị thay thế: khảo sát tại công trình như bình thường.',
+  // Dùng lại biên bản khảo sát gốc cho lần mua thiết bị thay thế, báo cáo công việc thay thiết bị (backend dc7dc5a)
+  AFTER_SALES_REPLACEMENT_SURVEY_REQUIRED:
+    'Không dùng lại được biên bản khảo sát gốc nên chưa mở mua thiết bị thay thế. Thiết bị thay thế cần khảo sát mới. Chưa có gì được ghi.',
+  AFTER_SALES_REPLACEMENT_DEVICE_REQUIRED:
+    'Có hạng mục thay thiết bị chưa có thiết bị thay thế. Thêm thiết bị thay thế, hoặc bỏ đánh dấu Đã làm xong nếu chưa thay được. Chưa có gì được ghi.',
   ONSITE_SURVEY_REASSESSMENT_REQUIRED:
     'Không dùng lại được biên bản khảo sát của công trình hiện hữu cho lần thay này: khảo sát đầy đủ trên cùng lịch hẹn. Chưa có gì được ghi.',
   AFTER_SALES_PARTS_REQUIRE_CATALOG_PRICING:

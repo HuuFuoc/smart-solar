@@ -426,7 +426,14 @@ function ScheduledPanel({
   )
 }
 
-export function SalesSchedulePanel({ request }: { request: SurveyRequestDetail }) {
+export function SalesSchedulePanel({
+  request,
+  reused = false,
+}: {
+  request: SurveyRequestDetail
+  /** Biên bản kế thừa biên bản khảo sát gốc (mua thiết bị thay thế, backend dc7dc5a): không có lịch nào để đặt */
+  reused?: boolean
+}) {
   const a = request.appointment
   const reschedule = useSalesRescheduleMutation()
   const [dialog, setDialog] = useState<'reassign' | 'reschedule' | null>(null)
@@ -449,13 +456,21 @@ export function SalesSchedulePanel({ request }: { request: SurveyRequestDetail }
               Lịch khảo sát
             </span>
           }
-          action={!isClosedRequest(request.status) && <Badge tone="warn">Chưa lên lịch</Badge>}
+          action={
+            !isClosedRequest(request.status) &&
+            !reused &&
+            request.status !== 'COMPLETED' && <Badge tone="warn">Chưa lên lịch</Badge>
+          }
         />
         <PanelBody>
           <p className="max-w-prose text-body text-fg-2">
-            {isClosedRequest(request.status)
-              ? 'Yêu cầu đã đóng nên không còn lịch khảo sát.'
-              : 'Khách chưa đặt giờ khảo sát. Gọi khách để nhắc nếu yêu cầu chờ lâu.'}
+            {reused
+              ? 'Không có lịch khảo sát: mua thiết bị thay thế dùng biên bản khảo sát của hệ thống hiện hữu, không khảo sát lại.'
+              : isClosedRequest(request.status)
+                ? 'Yêu cầu đã đóng nên không còn lịch khảo sát.'
+                : request.status === 'COMPLETED'
+                  ? 'Yêu cầu đã khảo sát xong, không còn lịch đang hẹn.'
+                  : 'Khách chưa đặt giờ khảo sát. Gọi khách để nhắc nếu yêu cầu chờ lâu.'}
           </p>
         </PanelBody>
       </Panel>

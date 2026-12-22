@@ -75,6 +75,7 @@ export type OnSiteReplacementPurchaseRequest = {
   itemId?: string | null
   customerAgreed?: boolean
   note?: string | null
+  changesRequired?: string[] | null
 }
 
 export type PickupItemRequest = {
@@ -94,6 +95,10 @@ export type ReplacementPurchaseDeclineRequest = {
   /** Format: uuid */
   itemId?: string | null
   reason?: string | null
+}
+
+export type ReplacementPurchaseRequest = {
+  changesRequired?: string[] | null
 }
 
 export type ReplacementRequest = {

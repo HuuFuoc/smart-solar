@@ -1,13 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Badge } from '@/components/common/ui/badge'
 import { Button } from '@/components/common/ui/button'
-import { Checkbox, Field, Radio, Textarea } from '@/components/common/ui/field'
-import { FileButton } from '@/components/common/ui/file-button'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
-import { acceptFor, fileProblem, fileTypesText, maxSizeText } from '@/features/files/fileDisplay'
+import { ChangesField } from '@/features/after-sales/ReplacementPurchaseParts'
 import { ErrorLine } from '@/features/installation-projects/formParts'
 import {
   amendmentFieldLabel,
@@ -18,37 +17,27 @@ import {
   suitabilityLabel,
 } from '@/features/onsite-survey/onSiteSurveyDisplay'
 import {
-  CHANGE_KINDS,
-  COMPATIBILITY_NOTES_MAX,
-  CRITERIA,
-  FEASIBILITY_REASONS_MAX,
+  changeReasons,
   compatibilityBody,
   compatibilityError,
   compatibilityFailure,
-  compatibilityResult,
   emptyCompatibility,
   reassessmentReasonsText,
   replacementSurveyPath,
-  type ChangeKind,
   type CompatibilityDraft,
-  type Suitability,
 } from '@/features/onsite-survey/replacementSurveyRules'
 import { Facts } from '@/features/pre-surveys/Facts'
 import { directionLabel } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
-import {
-  useConfirmReplacementCompatibilityMutation,
-  useReplacementBasisQuery,
-  useUploadSurveyEvidenceMutation,
-} from '@/hooks/useOnSiteSurvey'
+import { useConfirmReplacementCompatibilityMutation, useReplacementBasisQuery } from '@/hooks/useOnSiteSurvey'
+import { replacementPurchasePath } from '@/routes/paths'
 import { errorMessage, isApiError } from '@/services/api/errors'
 import type { OnSiteSurveyView, ReplacementSurveyBasisView } from '@/types/res/technicianOnSiteSurveyRes'
 
-// Lịch khảo sát của lần mua thiết bị thay thế (backend 75ce204). Mở lại đúng chỗ đang dừng theo cơ sở backend trả: đã xác nhận thì
-// sang báo giá; biên bản của lần mua đã hoàn thành bằng khảo sát đầy đủ thì mở lại biên bản đó; biên bản gốc không dùng lại được thì
-// ghi lý do và khảo sát đầy đủ trên cùng lịch; còn lại thì xác nhận tương thích. Số đo gốc chỉ để đọc; không chép bảng vật tư, giỏ hay giá
-
-const PURPOSE = 'ONSITE_SURVEY_EVIDENCE'
+// Lịch khảo sát của lần mua thiết bị thay thế mở trước backend dc7dc5a (lần mua mới không có lịch này). Mở lại đúng chỗ đang dừng theo
+// cơ sở backend trả: đã dùng biên bản gốc thì sang báo giá; biên bản của lần mua đã hoàn thành bằng khảo sát đầy đủ thì mở lại biên bản
+// đó; biên bản gốc không dùng lại được thì ghi lý do và khảo sát đầy đủ trên cùng lịch; còn lại thì một nút dùng biên bản gốc. Số đo gốc
+// chỉ để đọc; không chép bảng vật tư, giỏ hay giá
 const num = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 const n = (value: number | null | undefined, unit: string) => (value == null ? '—' : `${num.format(value)} ${unit}`)
 const t = (value: string | null | undefined) => (value?.trim() ? value : '—')
@@ -109,8 +98,8 @@ export function ReplacementSurveySection({ appointmentId, survey, fullSurvey }: 
     return (
       <div className="space-y-6">
         <Notice tone="info" title="Đã khảo sát đầy đủ cho lần mua này">
-          Biên bản của lần mua đã hoàn thành bằng khảo sát tại công trình, không xác nhận tương thích đè lên được. Muốn
-          sửa thì gửi bổ sung biên bản.
+          Biên bản của lần mua đã hoàn thành bằng khảo sát tại công trình, không dùng biên bản gốc đè lên được. Muốn sửa
+          thì gửi bổ sung biên bản.
         </Notice>
         {fullSurvey}
       </div>
@@ -142,7 +131,7 @@ export function ReplacementSurveySection({ appointmentId, survey, fullSurvey }: 
         </Notice>
         {b.canConfirm && serverPath === 'full' && b.purchaseSurveyStatus === 'IN_PROGRESS' && (
           <Button size="sm" variant="soft" icon="fact_check" onClick={() => setBackToConfirm(true)}>
-            Xác nhận tương thích thay vì đo lại
+            Dùng biên bản khảo sát gốc thay vì đo lại
           </Button>
         )}
         {fullSurvey}
@@ -156,7 +145,6 @@ export function ReplacementSurveySection({ appointmentId, survey, fullSurvey }: 
       <CompatibilityForm
         appointmentId={appointmentId}
         basis={b}
-        survey={survey}
         onFullSurvey={(reasons, missing) => {
           setBackToConfirm(false)
           setForced({ reasons, missing })
@@ -177,15 +165,15 @@ function ConfirmedNotice({
   return (
     <Panel raised id="survey-section">
       <PanelHeader
-        title="Đã xác nhận thiết bị thay thế lắp được"
+        title="Dùng biên bản khảo sát gốc"
         action={feasibility && <Badge tone={feasibilityTone(feasibility)}>{feasibilityLabel(feasibility)}</Badge>}
       />
       <PanelBody className="space-y-3">
         <p className="text-body text-fg-2">
-          Số đo kế thừa biên bản khảo sát lần {b.originalVersion ?? '—'} của công trình hiện hữu
-          {b.originalCompletedAt ? ` (hoàn tất ${formatMoment(b.originalCompletedAt)})` : ''}, không đo lại. Thiết bị cũ
-          serial {b.originalSerialNumber ?? '—'}.
-          {survey?.completedAt ? ` Xác nhận lúc ${formatMoment(survey.completedAt)}.` : ''}
+          Kế thừa biên bản khảo sát lần {survey?.reusedFromVersion ?? b.originalVersion ?? '—'} của công trình hiện hữu
+          {b.originalCompletedAt ? ` (hoàn tất ${formatMoment(b.originalCompletedAt)})` : ''}, không khảo sát lại. Thiết
+          bị cũ serial {b.originalSerialNumber ?? '—'}.
+          {survey?.completedAt ? ` Hoàn thành lúc ${formatMoment(survey.completedAt)}.` : ''}
         </p>
         {feasibility === 'NOT_FEASIBLE' && (
           <Notice tone="warn" title="Kết luận không lắp được">
@@ -260,60 +248,36 @@ function OriginalSurvey({ basis: b }: { basis: ReplacementSurveyBasisView }) {
   )
 }
 
+/**
+ * Lần mua mở trước backend dc7dc5a, còn chờ lịch này: bấm một lần để dùng biên bản khảo sát gốc (`changesRequired: []`). Không còn ba
+ * tiêu chí, ảnh mới hay ghi chú. Thành công thì lịch này đóng (lý do SURVEY_REUSED, không phải huỷ lần mua) và lần mua sang báo giá.
+ * Bấm lại sau khi thành công backend trả lại đúng biên bản đã hoàn thành
+ */
 function CompatibilityForm({
   appointmentId,
   basis: b,
-  survey,
   onFullSurvey,
 }: {
   appointmentId: string
   basis: ReplacementSurveyBasisView
-  survey: OnSiteSurveyView | null | undefined
   onFullSurvey: (reasons: string[], missing: string[]) => void
 }) {
   const confirm = useConfirmReplacementCompatibilityMutation(appointmentId)
-  const upload = useUploadSurveyEvidenceMutation()
+  const navigate = useNavigate()
   const [draft, setDraft] = useState<CompatibilityDraft>(emptyCompatibility)
-  const [photo, setPhoto] = useState<{ fileId: string; name: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const sending = useRef(false)
-  const busy = confirm.isPending || upload.isPending
-  // Bản nháp của lần mua đã có ảnh thì không bắt chụp thêm; có bản nháp thì gửi kèm revision
-  const draftSurvey = survey && survey.status !== 'COMPLETED' ? survey : null
-  const hasPhoto = Boolean(photo) || (draftSurvey?.attachments.length ?? 0) > 0
-  const result = compatibilityResult(draft)
-  const update = (patch: Partial<CompatibilityDraft>) => {
-    setDraft((d) => ({ ...d, ...patch }))
-    setError(null)
-  }
-
-  async function pickPhoto(files: File[]) {
-    const file = files[0]
-    if (!file) return
-    const problem = fileProblem(file, PURPOSE)
-    if (problem) return setError(`${file.name}: ${problem}`)
-    setError(null)
-    try {
-      setPhoto(await upload.mutateAsync(file))
-    } catch (e) {
-      setError(`${file.name}: ${errorMessage(e)}`)
-    }
-  }
+  const busy = confirm.isPending
 
   async function submit() {
-    const problem = compatibilityError(draft, hasPhoto)
+    const problem = compatibilityError(draft)
     if (problem) return setError(problem)
     if (sending.current) return
     sending.current = true
     try {
-      const view = await confirm.mutateAsync(
-        compatibilityBody(draft, photo?.fileId ?? null, draftSurvey ? draftSurvey.revision : null),
-      )
-      toast.success(
-        view.data.installationFeasibility === 'NOT_FEASIBLE'
-          ? 'Đã ghi kết luận không lắp được. Không lập báo giá cho lần mua này.'
-          : 'Đã xác nhận thiết bị thay thế lắp được. Lập báo giá ở khối Báo giá.',
-      )
+      await confirm.mutateAsync(compatibilityBody())
+      toast.success('Đã dùng biên bản khảo sát gốc, không khảo sát lại. Lập báo giá thiết bị thay thế.')
+      navigate(replacementPurchasePath(b.surveyRequestId))
     } catch (e) {
       const failure = isApiError(e) ? compatibilityFailure(e.code, e.details) : compatibilityFailure(null, null)
       if (failure.kind === 'reassess') {
@@ -323,8 +287,6 @@ function CompatibilityForm({
         onFullSurvey([], [])
         toast.warning(failure.message)
       } else {
-        // Ảnh đã gắn vào biên bản không dùng lại được nữa: chụp lại nếu backend báo lỗi tệp
-        if (isApiError(e) && e.code?.startsWith('FILE_')) setPhoto(null)
         setError(failure.message ?? errorMessage(e))
       }
     } finally {
@@ -334,141 +296,25 @@ function CompatibilityForm({
 
   return (
     <Panel raised>
-      <PanelHeader title="Xác nhận thiết bị thay thế lắp được" />
+      <PanelHeader title="Dùng biên bản khảo sát gốc" />
       <PanelBody className="space-y-5">
-        <fieldset className="space-y-2">
-          <legend className="text-body font-semibold text-fg">
-            Thiết bị thay thế có cần thay đổi kết cấu, đấu nối điện hay cấu hình hệ thống không?
-          </legend>
-          <Radio
-            name="replacement-changes"
-            label="Không cần thay đổi gì"
-            description="Cùng vị trí, cùng giá đỡ và cách đấu nối như thiết bị cũ."
-            checked={draft.changes === 'none'}
-            disabled={busy}
-            onChange={() => update({ changes: 'none', changeKinds: [] })}
-          />
-          <Radio
-            name="replacement-changes"
-            label="Có thay đổi"
-            checked={draft.changes === 'some'}
-            disabled={busy}
-            onChange={() => update({ changes: 'some' })}
-          />
-          {draft.changes === 'some' && (
-            <div className="space-y-2 pl-7">
-              {CHANGE_KINDS.map((c) => (
-                <Checkbox
-                  key={c.value}
-                  label={c.label}
-                  checked={draft.changeKinds.includes(c.value)}
-                  disabled={busy}
-                  onChange={() =>
-                    update({
-                      changeKinds: draft.changeKinds.includes(c.value)
-                        ? draft.changeKinds.filter((k) => k !== c.value)
-                        : [...draft.changeKinds, c.value as ChangeKind],
-                    })
-                  }
-                />
-              ))}
-              <Notice tone="warn">
-                Có thay đổi thì không dùng lại biên bản gốc được: khảo sát đầy đủ trên lịch này.
-              </Notice>
-            </div>
-          )}
-        </fieldset>
-
-        {draft.changes === 'none' && (
-          <>
-            <div className="space-y-4">
-              <p className="text-body font-semibold text-fg">Đánh giá lại tại chỗ</p>
-              {CRITERIA.map(([key, label]) => (
-                <fieldset key={key} className="space-y-1">
-                  <legend className="text-body text-fg">{label}</legend>
-                  <div className="flex flex-wrap gap-x-6 gap-y-1">
-                    {(['SUITABLE', 'NOT_SUITABLE'] as Suitability[]).map((value) => (
-                      <Radio
-                        key={value}
-                        name={`replacement-${key}`}
-                        label={suitabilityLabel(value)}
-                        checked={draft[key] === value}
-                        disabled={busy}
-                        onChange={() => update({ [key]: value })}
-                      />
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-              {result === 'NOT_FEASIBLE' && (
-                <Field
-                  label="Lý do không lắp được"
-                  htmlFor="replacement-feasibility-reasons"
-                  hint="Bắt buộc khi có tiêu chí không phù hợp. Kết luận không lắp được thì không lập báo giá."
-                >
-                  <Textarea
-                    id="replacement-feasibility-reasons"
-                    rows={3}
-                    maxLength={FEASIBILITY_REASONS_MAX}
-                    value={draft.feasibilityReasons}
-                    disabled={busy}
-                    onChange={(e) => update({ feasibilityReasons: e.target.value })}
-                  />
-                </Field>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-body font-semibold text-fg">Ảnh vị trí lắp thiết bị thay thế</p>
-              <div className="flex flex-wrap items-center gap-3">
-                <FileButton
-                  variant="soft"
-                  icon="add_a_photo"
-                  accept={acceptFor(PURPOSE)}
-                  disabled={busy}
-                  onFiles={(files) => void pickPhoto(files)}
-                >
-                  {photo ? 'Chụp lại' : 'Chụp ảnh'}
-                </FileButton>
-                <span className="text-meta text-fg-2">
-                  {upload.isPending
-                    ? 'Đang tải ảnh…'
-                    : photo
-                      ? `Đã tải ${photo.name}`
-                      : draftSurvey && draftSurvey.attachments.length > 0
-                        ? `Biên bản đã có ${draftSurvey.attachments.length} ảnh; chụp thêm nếu cần.`
-                        : `Một ảnh, ${fileTypesText(PURPOSE)}, tối đa ${maxSizeText(PURPOSE)}.`}
-                </span>
-              </div>
-            </div>
-
-            <Field label="Ghi chú" htmlFor="replacement-notes" optional>
-              <Textarea
-                id="replacement-notes"
-                rows={2}
-                maxLength={COMPATIBILITY_NOTES_MAX}
-                placeholder="Ví dụ: cùng thanh ray và cách đấu chuỗi"
-                value={draft.notes}
-                disabled={busy}
-                onChange={(e) => update({ notes: e.target.value })}
-              />
-            </Field>
-          </>
-        )}
-
+        <ChangesField
+          name="replacement-changes"
+          value={draft}
+          disabled={busy}
+          onChange={(next) => {
+            setDraft(next)
+            setError(null)
+          }}
+        />
         <ErrorLine message={error} />
         <div className="flex flex-wrap gap-3">
-          {draft.changes === 'some' ? (
+          {draft.answer === 'some' ? (
             <Button
               variant="primary"
               icon="straighten"
-              disabled={busy}
-              onClick={() =>
-                onFullSurvey(
-                  draft.changeKinds.map((k) => `${k}_CHANGE_REQUIRED`),
-                  [],
-                )
-              }
+              disabled={busy || draft.kinds.length === 0}
+              onClick={() => onFullSurvey(changeReasons(draft.kinds), [])}
             >
               Khảo sát đầy đủ
             </Button>
@@ -477,10 +323,10 @@ function CompatibilityForm({
               <Button
                 variant="primary"
                 icon="fact_check"
-                disabled={busy || draft.changes === null}
+                disabled={busy || draft.answer === null}
                 onClick={() => void submit()}
               >
-                {confirm.isPending ? 'Đang gửi…' : 'Xác nhận tương thích'}
+                {confirm.isPending ? 'Đang gửi…' : 'Dùng biên bản khảo sát gốc'}
               </Button>
               <Button variant="secondary" icon="straighten" disabled={busy} onClick={() => onFullSurvey([], [])}>
                 Khảo sát đầy đủ
@@ -490,7 +336,7 @@ function CompatibilityForm({
         </div>
         {b.purchaseSurveyStatus === 'IN_PROGRESS' && (
           <p className="text-meta text-fg-2">
-            Đã có bản nháp khảo sát đầy đủ; xác nhận thì bản nháp được hoàn thành theo biên bản gốc.
+            Đã có bản nháp khảo sát đầy đủ; dùng biên bản gốc thì bản nháp được hoàn thành theo biên bản gốc.
           </p>
         )}
       </PanelBody>

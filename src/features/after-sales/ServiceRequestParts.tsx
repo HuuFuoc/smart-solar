@@ -9,10 +9,10 @@ import {
   isCustomComponent,
   itemStatusMeta,
   quotationStatusMeta,
-  staffNote,
   visitPurposeLabel,
   visitStatusMeta,
 } from '@/features/after-sales/serviceDisplay'
+import { coverageNote } from '@/features/after-sales/coverageNote'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
 import { formatQuantity } from '@/features/quotations/quotationDisplay'
 import { formatAppointment, formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -77,8 +77,8 @@ export function ServiceItemList({ items, assets = [] }: { items: ServiceItemView
             <p className="text-body text-fg-2">Chẩn đoán: {item.diagnosis}</p>
             {item.requiredParts && <p className="text-body text-fg-2">Vật tư cần: {item.requiredParts}</p>}
             <p className="text-body text-fg-2">{coverageText(item)}</p>
-            {staffNote(item.coverageReason) && (
-              <p className="text-meta text-fg-2">Ghi chú: {staffNote(item.coverageReason)}</p>
+            {coverageNote(item.coverageReason) && (
+              <p className="text-meta text-fg-2">Ghi chú: {coverageNote(item.coverageReason)}</p>
             )}
             {item.workResult && <p className="text-body text-fg">Kết quả: {workResultText(item.workResult)}</p>}
             {item.partsUsed && <p className="text-body text-fg-2">Vật tư đã dùng: {item.partsUsed}</p>}

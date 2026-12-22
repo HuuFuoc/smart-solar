@@ -12,11 +12,11 @@ import type { OnSiteSurveyAmendmentView, OnSiteSurveyAttachmentView } from '@/ty
 export const AMENDMENT_REASON_MAX = 1000
 
 /**
- * AuthorizeAsync + AmendAsync: biên bản đã hoàn thành, thuộc đúng lịch này, và lịch vẫn là của mình (ACCEPTED / ASSIGNED,
+ * AuthorizeAsync + AmendAsync: biên bản đã hoàn thành, thuộc đúng lịch này (biên bản kế thừa không có lịch thì không sửa ở đây), và lịch vẫn là của mình (ACCEPTED / ASSIGNED,
  * hoặc COMPLETED sau khi hoàn thành)
  */
 export function canAmend(
-  survey: { status: string; appointmentId: string } | null | undefined,
+  survey: { status: string; appointmentId: string | null } | null | undefined,
   job: { appointmentId: string; status: string },
 ) {
   return (

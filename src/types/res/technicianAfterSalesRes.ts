@@ -79,11 +79,14 @@ export type DamagedDeviceView = {
   replacementPurchase: ReplacementPurchaseFact | null
 }
 
-/** POST …/damaged-devices/{assetId}/replacement-purchase; `created` false khi lần mua đang mở được trả lại */
+/**
+ * POST …/damaged-devices/{assetId}/replacement-purchase; `created` false khi lần mua đang mở được trả lại. Từ backend dc7dc5a lần mua mới
+ * không có lịch khảo sát (`appointmentId` null): biên bản khảo sát gốc được dùng lại ngay khi mở, yêu cầu khảo sát đã Completed, sang báo
+ * giá bằng `surveyRequestId`. `appointmentId` chỉ có khi lệnh lặp lại trả về lần mua mở trước bản này
+ */
 export type OnSiteReplacementPurchaseView = {
   surveyRequestId: string
-  /** Guid rỗng khi lần mua đang mở không còn lịch khảo sát */
-  appointmentId: string
+  appointmentId: string | null
   created: boolean
   originServiceRequestId: string
   originServiceItemId: string
@@ -92,4 +95,8 @@ export type OnSiteReplacementPurchaseView = {
   originalContractId: string
   propertySiteId: string
   requestStatus: string
+  /** Biên bản khảo sát riêng của lần mua (kế thừa biên bản gốc); bản cũ không có */
+  surveyReportId?: string | null
+  /** Trạng thái yêu cầu khảo sát của lần mua, viết như backend (vd. Completed) */
+  surveyRequestStatus?: string | null
 }

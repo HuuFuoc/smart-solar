@@ -45,8 +45,9 @@ export function OnSiteSurveySummary({ survey }: { survey: OnSiteSurveyView }) {
           <Badge tone={feasibilityTone(d.installationFeasibility)}>{feasibilityLabel(d.installationFeasibility)}</Badge>
         )}
         <span className="tnum text-meta text-fg-2">
-          Bắt đầu {formatMoment(survey.startedAt)}
-          {survey.completedAt ? `, hoàn thành ${formatMoment(survey.completedAt)}` : ''}
+          {survey.reusedFromReportId
+            ? `Kế thừa biên bản gốc lúc ${formatMoment(survey.completedAt ?? survey.startedAt)}`
+            : `Bắt đầu ${formatMoment(survey.startedAt)}${survey.completedAt ? `, hoàn thành ${formatMoment(survey.completedAt)}` : ''}`}
         </span>
       </div>
 

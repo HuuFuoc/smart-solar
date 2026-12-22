@@ -65,9 +65,6 @@ export function coverageText(item: {
   return `Chi phí: ${label} chi trả${covered ? ` ${covered}` : ' một phần'}; khách trả ${payable}.`
 }
 
-/** Câu nhân viên tự ghi (tiếng Việt có dấu) thì hiện; câu máy của backend (tiếng Anh, không dấu) thì bỏ */
-export const staffNote = (text: string | null | undefined) =>
-  text && /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(text) ? text.trim() : null
 export const outcomeLabel = (outcome: string) => SERVICE_OUTCOMES[outcome] ?? outcome
 export const salesTaskTypeLabel = (type: string) => SALES_TASK_TYPES[type] ?? type
 export const salesTaskStatusLabel = (status: string) => SALES_TASK_STATUSES[status] ?? status

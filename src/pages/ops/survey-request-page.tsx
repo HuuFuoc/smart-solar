@@ -84,28 +84,47 @@ function whenText(startsAt: string, endsAt: string) {
 
 // Các bước của yêu cầu theo góc nhìn của sales. `quotations`: undefined khi chưa khảo sát xong hoặc đang tải;
 // `contracts`: undefined khi chưa có báo giá khách đồng ý hoặc đang tải
+// `reusedVersion`: biên bản kế thừa biên bản khảo sát gốc lần này (mua thiết bị thay thế, backend dc7dc5a), không có đặt giờ hay khảo sát
 function trackerSteps(
   r: SurveyRequestDetail,
   quotations: QuotationView[] | undefined,
   contracts: ContractView[] | undefined,
+  reusedVersion?: number | null,
 ): TrackerStep[] {
   const a = r.appointment
   const confirmed = isConfirmed(a?.status)
   const quotation = quotations && currentQuotation(quotations)
   const contract = contracts && currentContract(contracts)
+  const head: TrackerStep[] =
+    reusedVersion !== undefined
+      ? [
+          { label: 'Mở mua thiết bị thay thế', detail: formatDateTime(r.submittedAt), state: 'done' },
+          {
+            label: 'Dùng biên bản khảo sát gốc',
+            detail: reusedVersion ? `Lần ${reusedVersion}, không khảo sát lại` : 'Không khảo sát lại',
+            state: 'done',
+          },
+        ]
+      : [
+          { label: 'Khách gửi yêu cầu', detail: formatDateTime(r.submittedAt), state: 'done' },
+          {
+            label: 'Khách đặt giờ',
+            detail: a ? formatDateTime(a.bookedAt) : 'Chưa đặt',
+            state: a ? 'done' : 'current',
+          },
+          {
+            label: a?.status === 'ESCALATED' ? 'Cần phân công' : 'Kỹ thuật viên nhận',
+            detail: confirmed ? (a?.assignedTechnicianName ?? undefined) : a ? 'Đang chờ' : undefined,
+            state: confirmed ? 'done' : a ? 'current' : 'todo',
+          },
+          {
+            label: 'Khảo sát tại công trình',
+            detail: a ? whenText(a.startsAt, a.endsAt) : undefined,
+            state: r.status === 'COMPLETED' ? 'done' : confirmed ? 'current' : 'todo',
+          },
+        ]
   const steps: TrackerStep[] = [
-    { label: 'Khách gửi yêu cầu', detail: formatDateTime(r.submittedAt), state: 'done' },
-    { label: 'Khách đặt giờ', detail: a ? formatDateTime(a.bookedAt) : 'Chưa đặt', state: a ? 'done' : 'current' },
-    {
-      label: a?.status === 'ESCALATED' ? 'Cần phân công' : 'Kỹ thuật viên nhận',
-      detail: confirmed ? (a?.assignedTechnicianName ?? undefined) : a ? 'Đang chờ' : undefined,
-      state: confirmed ? 'done' : a ? 'current' : 'todo',
-    },
-    {
-      label: 'Khảo sát tại công trình',
-      detail: a ? whenText(a.startsAt, a.endsAt) : undefined,
-      state: r.status === 'COMPLETED' ? 'done' : confirmed ? 'current' : 'todo',
-    },
+    ...head,
     {
       label: 'Báo giá',
       detail: quotation ? quotationStatusMeta(quotation, 'staff').label : undefined,
@@ -184,6 +203,7 @@ function nextStep(
   r: SurveyRequestDetail,
   quotations: QuotationView[] | undefined,
   contracts: ContractView[] | undefined,
+  reused = false,
 ): TrackerNext {
   const a = r.appointment
   if (r.status === 'CLOSED') return { tone: 'neutral', title: 'Yêu cầu đã đóng' }
@@ -192,6 +212,12 @@ function nextStep(
   const accepted = quotations && acceptedQuotation(quotations)
   if (accepted && contracts) return contractStep(contracts)
   if (r.status === 'COMPLETED' && quotations) return quotationNextStep(quotations)
+  if (r.status === 'COMPLETED' && reused)
+    return {
+      tone: 'neutral',
+      title: 'Dùng biên bản khảo sát gốc, không khảo sát lại',
+      body: 'Mua thiết bị thay thế dùng biên bản của hệ thống hiện hữu. Kỹ thuật viên lập báo giá thiết bị thay thế.',
+    }
   if (r.status === 'COMPLETED')
     return {
       tone: 'neutral',
@@ -305,6 +331,8 @@ export function OpsSurveyRequestPage() {
   const onsiteEnabled = query.data?.status === 'COMPLETED' || isConfirmed(query.data?.appointment?.status)
   const onsite = useStaffOnSiteSurveyQuery(id, { enabled: onsiteEnabled })
   const surveyCompleted = onsite.data?.status === 'COMPLETED'
+  // Biên bản kế thừa biên bản khảo sát gốc (mua thiết bị thay thế): không có lịch, không khảo sát tại công trình
+  const reused = Boolean(onsite.data?.reusedFromReportId)
   const quotations = useQuotationsQuery(id, { enabled: surveyCompleted })
   // Cùng khoá query với khối Hợp đồng; chỉ có hợp đồng khi khách đã đồng ý báo giá
   const contracts = useSurveyRequestContractsQuery(id, {
@@ -382,15 +410,20 @@ export function OpsSurveyRequestPage() {
 
             <div className="sv-card">
               <ProgressTracker
-                steps={trackerSteps(r, quotations.data, contracts.data)}
-                next={nextStep(r, quotations.data, contracts.data)}
+                steps={trackerSteps(
+                  r,
+                  quotations.data,
+                  contracts.data,
+                  reused ? (onsite.data?.reusedFromVersion ?? null) : undefined,
+                )}
+                next={nextStep(r, quotations.data, contracts.data, reused)}
               />
             </div>
 
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
               <div className="min-w-0 space-y-6 lg:col-span-2">
                 <div id="survey-schedule" className="sv-card scroll-mt-6">
-                  <SalesSchedulePanel request={r} />
+                  <SalesSchedulePanel request={r} reused={reused} />
                 </div>
                 <div className="sv-card">
                   <OnSiteSurveyResultPanel surveyRequestId={r.surveyRequestId} enabled={onsiteEnabled} />

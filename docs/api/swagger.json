@@ -14641,6 +14641,13 @@
           { "name": "visitId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "pickupItemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReplacementPurchaseRequest" } },
+            "text/json": { "schema": { "$ref": "#/components/schemas/ReplacementPurchaseRequest" } },
+            "application/*+json": { "schema": { "$ref": "#/components/schemas/ReplacementPurchaseRequest" } }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -21951,7 +21958,8 @@
         "properties": {
           "itemId": { "type": "string", "format": "uuid", "nullable": true },
           "customerAgreed": { "type": "boolean" },
-          "note": { "type": "string", "nullable": true }
+          "note": { "type": "string", "nullable": true },
+          "changesRequired": { "type": "array", "items": { "type": "string" }, "nullable": true }
         },
         "additionalProperties": false
       },
@@ -21959,7 +21967,7 @@
         "type": "object",
         "properties": {
           "surveyRequestId": { "type": "string", "format": "uuid" },
-          "appointmentId": { "type": "string", "format": "uuid" },
+          "appointmentId": { "type": "string", "format": "uuid", "nullable": true },
           "created": { "type": "boolean" },
           "originServiceRequestId": { "type": "string", "format": "uuid" },
           "originServiceItemId": { "type": "string", "format": "uuid" },
@@ -21967,7 +21975,9 @@
           "originalSerialNumber": { "type": "string", "nullable": true },
           "originalContractId": { "type": "string", "format": "uuid" },
           "propertySiteId": { "type": "string", "format": "uuid" },
-          "requestStatus": { "type": "string", "nullable": true }
+          "requestStatus": { "type": "string", "nullable": true },
+          "surveyReportId": { "type": "string", "format": "uuid", "nullable": true },
+          "surveyRequestStatus": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },
@@ -23307,22 +23317,32 @@
           "openedAt": { "type": "string", "format": "date-time" },
           "assetId": { "type": "string", "format": "uuid", "nullable": true },
           "serviceItemId": { "type": "string", "format": "uuid", "nullable": true },
-          "isOpen": { "type": "boolean", "readOnly": true }
+          "surveyReportId": { "type": "string", "format": "uuid", "nullable": true },
+          "surveyReportStatus": { "type": "string", "nullable": true },
+          "isOpen": { "type": "boolean", "readOnly": true },
+          "awaitsSurvey": { "type": "boolean", "readOnly": true }
         },
+        "additionalProperties": false
+      },
+      "ReplacementPurchaseRequest": {
+        "type": "object",
+        "properties": { "changesRequired": { "type": "array", "items": { "type": "string" }, "nullable": true } },
         "additionalProperties": false
       },
       "ReplacementPurchaseView": {
         "type": "object",
         "properties": {
           "surveyRequestId": { "type": "string", "format": "uuid" },
-          "appointmentId": { "type": "string", "format": "uuid" },
+          "appointmentId": { "type": "string", "format": "uuid", "nullable": true },
           "created": { "type": "boolean" },
           "originServiceRequestId": { "type": "string", "format": "uuid" },
           "originPickupItemId": { "type": "string", "format": "uuid" },
           "originalAssetId": { "type": "string", "format": "uuid" },
           "originalSerialNumber": { "type": "string", "nullable": true },
           "originalContractId": { "type": "string", "format": "uuid" },
-          "propertySiteId": { "type": "string", "format": "uuid" }
+          "propertySiteId": { "type": "string", "format": "uuid" },
+          "surveyReportId": { "type": "string", "format": "uuid", "nullable": true },
+          "surveyRequestStatus": { "type": "string", "nullable": true }
         },
         "additionalProperties": false
       },

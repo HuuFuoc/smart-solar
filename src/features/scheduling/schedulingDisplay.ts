@@ -226,8 +226,13 @@ export function appointmentStatusMeta(
 export function technicianProgressMeta(
   a: { status: string; startsAt: string; endsAt: string; isOverdue: boolean },
   now = Date.now(),
+  /** Nguồn của yêu cầu khảo sát (chi tiết lịch có, danh sách không có) */
+  source?: string | null,
 ): { label: string; tone: Tone } {
   if (a.status === 'COMPLETED') return { label: 'Đã khảo sát', tone: 'neutral' }
+  // Lịch của lần mua thiết bị thay thế đóng vì dùng biên bản khảo sát gốc (SURVEY_REUSED): lần mua không bị huỷ
+  if (a.status === 'CANCELLED' && source === 'REPLACEMENT_PURCHASE')
+    return { label: 'Không khảo sát lại', tone: 'neutral' }
   if (a.status === 'CANCELLED') return { label: 'Đã huỷ', tone: 'neutral' }
   if (a.isOverdue) return { label: 'Quá giờ, chưa khảo sát', tone: 'danger' }
   const start = new Date(a.startsAt).getTime()
@@ -267,10 +272,23 @@ export function acceptanceStatusMeta(status: string): { label: string; tone: Ton
 }
 
 // Gộp trạng thái yêu cầu + lịch hẹn thành một nhãn. Chưa đặt giờ là việc của khách nên tô đỏ
-export function customerProgress(r: Pick<CustomerSurveyRequestView, 'status' | 'appointment'>): {
+/**
+ * Yêu cầu mua thiết bị thay thế đã dùng biên bản khảo sát của hệ thống hiện hữu (backend dc7dc5a): hoàn thành mà không có lịch đang hiệu
+ * lực. Lần mua mới không có lịch; lần mua cũ dùng biên bản gốc thì lịch cũ đóng (không phải huỷ lần mua)
+ */
+export function reusedOriginalSurvey(
+  r: Pick<CustomerSurveyRequestView, 'status' | 'appointment'> & { source?: string | null },
+) {
+  return r.source === 'REPLACEMENT_PURCHASE' && r.status === 'COMPLETED' && !r.appointment
+}
+
+export function customerProgress(
+  r: Pick<CustomerSurveyRequestView, 'status' | 'appointment'> & { source?: string | null },
+): {
   label: string
   tone: Tone
 } {
+  if (reusedOriginalSurvey(r)) return { label: 'Không cần khảo sát lại', tone: 'neutral' }
   if (r.status === 'COMPLETED') return { label: 'Đã khảo sát xong', tone: 'neutral' }
   if (r.status === 'CANCELLED') return { label: 'Đã rút yêu cầu', tone: 'neutral' }
   if (r.status === 'CLOSED') return { label: 'Đã đóng', tone: 'neutral' }

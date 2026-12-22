@@ -9,7 +9,8 @@ import type { PackageView, ServicePackageKind } from '@/types/res/customerAfterS
 import type { QuotationPaymentView, QuotationView } from '@/types/res/quotationsRes'
 
 // Giỏ báo giá của kỹ thuật viên. Lệnh ghi thành công thì thay ngay bản đó trong danh sách; xong (kể cả lỗi 409 vì bản vừa đổi ở
-// nơi khác) thì tải lại để lệnh sau luôn dùng revision mới nhất của backend. Không tự gửi lại lệnh cũ
+// nơi khác) thì tải lại để lệnh sau luôn dùng revision mới nhất của backend. Không tự gửi lại lệnh cũ. Chỉ chờ tải lại khi lệnh lỗi
+// (bản đang giữ đã cũ) hoặc lệnh đổi cả dữ liệu khác; lệnh giỏ thành công đã có bản mới nhất nên tải lại chạy nền, không giữ nút
 
 export const technicianQuotationKeys = {
   all: ['technician-quotations'] as const,
@@ -53,10 +54,12 @@ function useCartWrite<V>(
           ? list.map((q) => (q.quotationId === view.quotationId ? view : q))
           : [...(list ?? []), view],
       ),
-    onSettled: () =>
-      Promise.all(
+    onSettled: (_view, error) => {
+      const refresh = Promise.all(
         [technicianQuotationKeys.all, ...alsoRefresh].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
+      )
+      return error || alsoRefresh.length > 0 ? refresh : undefined
+    },
   })
 }
 

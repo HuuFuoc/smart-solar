@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import { isRouteErrorResponse, useRouteError } from 'react-router'
 import { Button, ButtonLink } from '@/components/common/ui/button'
+import { PageSkeleton } from '@/components/common/ui/states'
+import { RELOAD_DELAY_MS, canReloadNow, reloadPage } from '@/routes/loadFailure'
 import { ROUTES } from '@/routes/paths'
 import { homePathForRole } from '@/config/roles'
 import { useAuth } from '@/context/AuthProvider'
@@ -13,6 +16,20 @@ export function NotFoundPage() {
   // Đã đăng nhập thì nút chính về trang làm việc của vai trò; chưa đăng nhập thì về landing.
   const { user } = useAuth()
   const home = user ? homePathForRole(user.role) : ROUTES.home
+  // Rớt mạng thoáng qua khi đang tải trang: tự tải lại một lần, chưa được mới hiện lỗi
+  const [reloading] = useState(() => canReloadNow(error))
+  useEffect(() => {
+    if (!reloading) return
+    const timer = setTimeout(reloadPage, RELOAD_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [reloading])
+
+  if (reloading)
+    return (
+      <main className="px-6 py-16">
+        <PageSkeleton />
+      </main>
+    )
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col justify-center px-6 py-16">

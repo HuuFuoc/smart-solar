@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PURCHASE_METHODS } from '@/common/afterSales'
+import { BusyOverlay } from '@/components/common/ui/busy-overlay'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Field, Select } from '@/components/common/ui/field'
@@ -25,7 +26,7 @@ import {
 import { useDisclosureGate } from '@/features/after-sales/useDisclosureGate'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
 import { usePanelCoverageQuery, usePurchaseMutation } from '@/hooks/useCustomerAfterSales'
-import type { PaymentAttemptView, SubscriptionView } from '@/types/res/customerAfterSalesRes'
+import type { PanelEligibilityView, PaymentAttemptView, SubscriptionView } from '@/types/res/customerAfterSalesRes'
 import { formatMoney } from '@/utils/format'
 
 // Gia hạn một kỳ gói theo tấm pin (`renewsSubscriptionId`), kỳ mới bắt đầu đúng lúc kỳ cũ hết (liền kỳ, không chờ lại). Backend
@@ -51,7 +52,10 @@ export function RenewalDialog({
   const [packageId, setPackageId] = useState('')
   const [method, setMethod] = useState<Method>('ONLINE')
   const [error, setError] = useState<string | null>(null)
-  const view = coverage.data && s && coverage.data.contractId === s.contractId ? coverage.data : undefined
+  // Số tấm lúc bấm gia hạn, giữ tới khi có kết quả: đơn vừa tạo chiếm lượt gia hạn nên số tải lại giữa chừng báo không gia hạn được
+  const [submitted, setSubmitted] = useState<PanelEligibilityView | null>(null)
+  const live = coverage.data && s && coverage.data.contractId === s.contractId ? coverage.data : undefined
+  const view = submitted ?? live
   const packages = view && s ? perPanelPackagesOfKind(view, s.kind) : []
   // Mặc định là gói cùng tên với kỳ đang gia hạn nếu vẫn còn bán
   const chosen =
@@ -83,13 +87,14 @@ export function RenewalDialog({
   }
 
   async function confirm() {
-    if (!s || !chosen || !renewable || busy) return
+    if (!s || !view || !chosen || !renewable || busy) return
     if (gate.blocking) {
       if (!gate.loading && !gate.failed)
         setError('Đọc thông tin tấm pin đang mang đi sửa và tick ô đồng ý trước khi gia hạn.')
       return
     }
     setError(null)
+    setSubmitted(view)
     try {
       // Ghi nhận đồng ý của chính khách cho bản công bố đang hiện, rồi gia hạn kèm token đó
       const token = await gate.acknowledge()
@@ -111,6 +116,8 @@ export function RenewalDialog({
       // 409 kèm bản công bố mới: hiện bản đó và bỏ đồng ý cũ; lỗi vẫn báo để khách biết vì sao phải tick lại
       gate.take(e)
       setError(panelPurchaseErrorMessage(e))
+    } finally {
+      setSubmitted(null)
     }
   }
 
@@ -244,6 +251,11 @@ export function RenewalDialog({
                     : 'Gia hạn và thanh toán'}
             </Button>
           </DialogFooter>
+          <BusyOverlay
+            show={busy}
+            label={method === 'CASH' ? 'Đang tạo đơn trả tiền mặt…' : 'Đang tạo mã QR thanh toán…'}
+            detail="Chờ trong giây lát, không đóng trang."
+          />
         </>
       )}
     </ModalDialog>

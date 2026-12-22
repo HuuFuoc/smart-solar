@@ -13,6 +13,7 @@ import {
   faultErrors,
   inspectionBody,
   inspectionError,
+  isReplacementItem,
   itemAssetIds,
   ITEM_DESCRIPTION_MAX,
   ITEM_DIAGNOSIS_MAX,
@@ -20,6 +21,8 @@ import {
   REPLACEMENT_FIELD_MAX,
   REPORT_MAX,
   replaceableAssets,
+  replacementDeviceRequiredItems,
+  replacementDeviceRequiredText,
   replacementDraftErrors,
   replacementsMissing,
   replacementsWithoutWork,
@@ -33,7 +36,7 @@ import { ContractConfirmDialog } from '@/features/contracts/ContractConfirmDialo
 import { formatTime } from '@/features/scheduling/schedulingDisplay'
 import { useActiveFaultsQuery, useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
 import { useInspectionReportMutation, useWorkReportMutation } from '@/hooks/useTechnicianAfterSales'
-import { errorMessage } from '@/services/api/errors'
+import { errorMessage, isApiError } from '@/services/api/errors'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Báo cáo cuối buổi hẹn của kỹ thuật viên. Backend bắt có ít nhất một ảnh của buổi này trước khi nhận báo cáo
@@ -259,10 +262,13 @@ const emptyReplacement = (): WorkReplacementDraft => ({
 export function WorkReportForm({
   visit,
   offSite = new Set(),
+  repairedOffSite = new Set(),
   blocked = false,
 }: {
   visit: TechnicianVisitView
   offSite?: Set<string>
+  /** Hạng mục có thiết bị mang đi sửa được, đã lắp lại: thay thiết bị không cần thiết bị mới */
+  repairedOffSite?: Set<string>
   blocked?: boolean
 }) {
   const send = useWorkReportMutation()
@@ -283,6 +289,8 @@ export function WorkReportForm({
   const [replacementErrors, setReplacementErrors] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Hạng mục backend báo thiếu thiết bị thay thế (409 AFTER_SALES_REPLACEMENT_DEVICE_REQUIRED): đánh dấu ở dòng hạng mục, giữ bản nháp
+  const [needsDevice, setNeedsDevice] = useState<Set<string>>(() => new Set())
   // Chỉ thay thiết bị của hạng mục được phép thay (cách sửa thay thiết bị đã chốt, hoặc hạng mục cũ đã được làm); chưa đọc được thì chưa
   // thay được thiết bị nào
   const context = useWarrantyContextQuery(visit.visitId)
@@ -330,17 +338,34 @@ export function WorkReportForm({
       problems[key] ??= 'Đánh dấu Đã làm xong ở hạng mục thay thiết bị cũ này trước khi ghi thiết bị thay thế.'
     setReplacementErrors(problems)
     if (Object.keys(problems).length > 0) return setError('Kiểm tra lại các dòng thiết bị thay thế.')
-    const missing = replacementsMissing(reported, context.data?.items ?? [], replacements, visit.assets)
+    const missing = replacementsMissing(
+      reported,
+      context.data?.items ?? [],
+      replacements,
+      visit.assets,
+      repairedOffSite,
+    )
     if (missing.length > 0)
       return setError(
         `Hạng mục thay thiết bị cần ghi thiết bị mới: ${missing
           .map((a) => `${a.manufacturer} ${a.model}${a.serialNumber ? ` serial ${a.serialNumber}` : ''}`)
           .join(
             '; ',
-          )}. Bấm Thêm thiết bị thay thế, chọn thiết bị cũ này và ghi hãng, mẫu, serial của thiết bị mới. Không ghi thì thiết bị cũ vẫn ghi hư và không thành Đã thay thế khi khách nghiệm thu.`,
+          )}. Bấm Thêm thiết bị thay thế, chọn thiết bị cũ này và ghi hãng, mẫu, serial của thiết bị mới. Chưa thay được thì bỏ đánh dấu Đã làm xong: hạng mục giữ chờ buổi sau.`,
       )
     setError(null)
+    setNeedsDevice(new Set())
     setConfirming(true)
+  }
+
+  // Lỗi thì không mất gì đã nhập: form giữ nguyên, hạng mục thiếu thiết bị được đánh dấu để sửa rồi gửi lại
+  const formatSubmitError = (e: unknown) => {
+    if (isApiError(e) && e.code === 'AFTER_SALES_REPLACEMENT_DEVICE_REQUIRED') {
+      const missing = replacementDeviceRequiredItems(e.details)
+      setNeedsDevice(new Set(missing.map((m) => m.itemId)))
+      return replacementDeviceRequiredText(missing)
+    }
+    return errorMessage(e)
   }
 
   const submit = () =>
@@ -373,35 +398,52 @@ export function WorkReportForm({
       </Field>
       {authorized.length > 0 && (
         <ul className="divide-y divide-line">
-          {authorized.map((item) => (
-            <li key={item.itemId} className="space-y-3 py-4 first:pt-0">
-              <p className="text-title font-semibold text-fg">{item.description}</p>
-              <Checkbox
-                label="Đã làm xong hạng mục này"
-                checked={done[item.itemId] === true}
-                disabled={send.isPending}
-                onChange={(e) => setDone((all) => ({ ...all, [item.itemId]: e.target.checked }))}
-              />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Kết quả" htmlFor={`result-${item.itemId}`}>
-                  <Input
-                    id={`result-${item.itemId}`}
-                    maxLength={2000}
-                    value={resultOf(item.itemId).workResult}
-                    onChange={(e) => setResult(item.itemId, { workResult: e.target.value })}
-                  />
-                </Field>
-                <Field label="Vật tư đã dùng" htmlFor={`parts-${item.itemId}`}>
-                  <Input
-                    id={`parts-${item.itemId}`}
-                    maxLength={1000}
-                    value={resultOf(item.itemId).partsUsed}
-                    onChange={(e) => setResult(item.itemId, { partsUsed: e.target.value })}
-                  />
-                </Field>
-              </div>
-            </li>
-          ))}
+          {authorized.map((item) => {
+            const diagnosis = context.data?.items.find((i) => i.itemId === item.itemId)
+            const swap = diagnosis ? isReplacementItem(diagnosis) && !repairedOffSite.has(item.itemId) : false
+            return (
+              <li key={item.itemId} className="space-y-3 py-4 first:pt-0">
+                <p className="text-title font-semibold text-fg">{item.description}</p>
+                <Checkbox
+                  label="Đã làm xong hạng mục này"
+                  description={swap ? 'Thay thiết bị: chỉ đánh dấu khi đã ghi thiết bị thay thế bên dưới.' : undefined}
+                  checked={done[item.itemId] === true}
+                  disabled={send.isPending}
+                  onChange={(e) => {
+                    setDone((all) => ({ ...all, [item.itemId]: e.target.checked }))
+                    setNeedsDevice((all) => {
+                      const next = new Set(all)
+                      next.delete(item.itemId)
+                      return next
+                    })
+                  }}
+                />
+                {needsDevice.has(item.itemId) && (
+                  <p className="text-meta text-danger" role="alert">
+                    Chưa có thiết bị thay thế cho hạng mục này. Thêm thiết bị thay thế, hoặc bỏ đánh dấu Đã làm xong.
+                  </p>
+                )}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Kết quả" htmlFor={`result-${item.itemId}`}>
+                    <Input
+                      id={`result-${item.itemId}`}
+                      maxLength={2000}
+                      value={resultOf(item.itemId).workResult}
+                      onChange={(e) => setResult(item.itemId, { workResult: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Vật tư đã dùng" htmlFor={`parts-${item.itemId}`}>
+                    <Input
+                      id={`parts-${item.itemId}`}
+                      maxLength={1000}
+                      value={resultOf(item.itemId).partsUsed}
+                      onChange={(e) => setResult(item.itemId, { partsUsed: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
       {away > 0 && (
@@ -559,7 +601,7 @@ export function WorkReportForm({
                 ? 'Đã gửi báo cáo. Hạng mục chưa xong chờ buổi sau.'
                 : 'Đã gửi báo cáo. Khách sẽ nghiệm thu.'
           }
-          formatError={errorMessage}
+          formatError={formatSubmitError}
           run={submit}
           onClose={() => setConfirming(false)}
         >

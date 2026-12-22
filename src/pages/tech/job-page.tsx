@@ -35,7 +35,7 @@ import { ReplacementSurveySection } from '@/features/onsite-survey/ReplacementSu
 import { TechnicianQuotationPanel } from '@/features/quotations/TechnicianQuotationPanel'
 import { useMyOnSiteSurveyQuery, useStartOnSiteSurveyMutation } from '@/hooks/useOnSiteSurvey'
 import { useMyAppointmentQuery, useReleaseAppointmentMutation } from '@/hooks/useTechnicianJobs'
-import { ROUTES } from '@/routes/paths'
+import { ROUTES, replacementPurchasePath } from '@/routes/paths'
 import { errorMessage } from '@/services/api/errors'
 import type { TechnicianJobView } from '@/types/res/technicianAppointmentsRes'
 
@@ -130,7 +130,7 @@ export function TechJobPage() {
         const s = job.preSurvey
         const sim = job.selectedSimulation
         const map = addressMapUrl(formatAddress(p))
-        const progress = technicianProgressMeta(job, now)
+        const progress = technicianProgressMeta(job, now, job.source)
 
         const w = weekdayOf(job.startsAt)
         const dayStyle = DAY_STYLES[w]
@@ -147,8 +147,10 @@ export function TechJobPage() {
         const telHref = customerPhone ? `tel:${customerPhone}` : undefined
 
         const survey = surveyQuery.data
-        // Lịch mua thiết bị thay thế (backend 75ce204): xác nhận tương thích từ biên bản của công trình hiện hữu thay vì đo lại
+        // Lịch mua thiết bị thay thế (chỉ lần mua mở trước backend dc7dc5a): dùng biên bản của công trình hiện hữu thay vì đo lại. Dùng
+        // xong thì backend đóng lịch (CANCELLED, lý do SURVEY_REUSED): không phải lần mua bị huỷ, báo giá làm ở trang lần mua
         const replacement = job.source === 'REPLACEMENT_PURCHASE'
+        const replacementClosed = replacement && job.status === 'CANCELLED'
         const isSurveyCompleted = job.status === 'COMPLETED' || survey?.status === 'COMPLETED'
         const isSurveyStarted = isSurveyCompleted || survey?.status === 'IN_PROGRESS'
 
@@ -162,37 +164,50 @@ export function TechJobPage() {
         }
 
         const overdue = progress.tone === 'danger'
-        const steps: TrackerStep[] = [
-          { label: 'Nhận lịch', detail: formatMoment(job.acceptedAt ?? job.assignedAt), state: 'done' },
-          {
-            label: replacement ? 'Xác nhận lắp được hoặc khảo sát' : 'Khảo sát tại công trình',
-            detail: `${dateStr}/${monthStr}, ${timeRangeFormatted}`,
-            state: isSurveyCompleted ? 'done' : 'current',
-          },
-          { label: 'Hoàn thành biên bản', state: isSurveyCompleted ? 'done' : 'todo' },
-        ]
-        const next: TrackerNext | null = isSurveyCompleted
-          ? { tone: 'ok', title: 'Đã hoàn thành khảo sát', body: 'Lập báo giá cho khách ở khối Báo giá bên dưới.' }
-          : replacement && !isSurveyStarted
-            ? {
-                tone: 'danger',
-                title: 'Xác nhận thiết bị thay thế lắp được',
-                body: 'Dùng lại biên bản khảo sát của công trình hiện hữu; có thay đổi thì khảo sát đầy đủ.',
-                action: { label: 'Tới khối khảo sát', icon: 'fact_check', target: 'survey-section' },
-              }
-            : isSurveyStarted
+        const steps: TrackerStep[] = replacementClosed
+          ? [
+              { label: 'Nhận lịch', detail: formatMoment(job.acceptedAt ?? job.assignedAt), state: 'done' },
+              { label: 'Dùng biên bản khảo sát gốc', detail: 'Không khảo sát lại', state: 'done' },
+              { label: 'Lập báo giá', state: 'current' },
+            ]
+          : [
+              { label: 'Nhận lịch', detail: formatMoment(job.acceptedAt ?? job.assignedAt), state: 'done' },
+              {
+                label: replacement ? 'Dùng biên bản gốc hoặc khảo sát' : 'Khảo sát tại công trình',
+                detail: `${dateStr}/${monthStr}, ${timeRangeFormatted}`,
+                state: isSurveyCompleted ? 'done' : 'current',
+              },
+              { label: 'Hoàn thành biên bản', state: isSurveyCompleted ? 'done' : 'todo' },
+            ]
+        const next: TrackerNext | null = replacementClosed
+          ? {
+              tone: 'danger',
+              title: 'Lập báo giá thiết bị thay thế',
+              body: 'Lịch này đã đóng vì lần mua dùng biên bản khảo sát gốc, không khảo sát lại.',
+              action: { label: 'Tới khối báo giá', icon: 'request_quote', target: 'survey-section' },
+            }
+          : isSurveyCompleted
+            ? { tone: 'ok', title: 'Đã hoàn thành khảo sát', body: 'Lập báo giá cho khách ở khối Báo giá bên dưới.' }
+            : replacement && !isSurveyStarted
               ? {
                   tone: 'danger',
-                  title: 'Nhập số đo, chụp ảnh mái rồi hoàn thành khảo sát',
-                  action: { label: 'Tới biên bản', icon: 'edit_note', target: 'survey-section' },
+                  title: 'Dùng biên bản khảo sát gốc',
+                  body: 'Thiết bị thay thế không cần thay đổi gì thì dùng lại biên bản của công trình hiện hữu; có thay đổi thì khảo sát đầy đủ.',
+                  action: { label: 'Tới khối khảo sát', icon: 'fact_check', target: 'survey-section' },
                 }
-              : overdue
+              : isSurveyStarted
                 ? {
                     tone: 'danger',
-                    title: 'Đã qua giờ hẹn mà chưa bắt đầu khảo sát',
-                    action: { label: 'Tới khối khảo sát', icon: 'play_arrow', target: 'survey-section' },
+                    title: 'Nhập số đo, chụp ảnh mái rồi hoàn thành khảo sát',
+                    action: { label: 'Tới biên bản', icon: 'edit_note', target: 'survey-section' },
                   }
-                : null
+                : overdue
+                  ? {
+                      tone: 'danger',
+                      title: 'Đã qua giờ hẹn mà chưa bắt đầu khảo sát',
+                      action: { label: 'Tới khối khảo sát', icon: 'play_arrow', target: 'survey-section' },
+                    }
+                  : null
 
         // Khảo sát đầy đủ: lịch thường, hoặc lịch mua thiết bị khi không dùng lại được biên bản gốc (cùng lịch hẹn)
         const fullSurvey = !isSurveyStarted ? (
@@ -281,7 +296,25 @@ export function TechJobPage() {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
-                {replacement && WORKING_STATUSES.has(job.status) ? (
+                {replacementClosed ? (
+                  <Panel raised id="survey-section">
+                    <PanelHeader title="Không khảo sát lại" />
+                    <PanelBody className="space-y-4">
+                      <p className="text-body text-fg-2">
+                        Lần mua thiết bị thay thế dùng biên bản khảo sát của công trình hiện hữu nên lịch này đã đóng.
+                        Lần mua vẫn tiếp tục: lập báo giá, hợp đồng mới, ký, cọc 30%, lắp đặt, nghiệm thu, thanh toán
+                        70%.
+                      </p>
+                      <ButtonLink
+                        variant="primary"
+                        icon="request_quote"
+                        to={replacementPurchasePath(job.surveyRequestId)}
+                      >
+                        Lập báo giá thiết bị thay thế
+                      </ButtonLink>
+                    </PanelBody>
+                  </Panel>
+                ) : replacement && WORKING_STATUSES.has(job.status) ? (
                   <ReplacementSurveySection appointmentId={job.appointmentId} survey={survey} fullSurvey={fullSurvey} />
                 ) : (
                   fullSurvey

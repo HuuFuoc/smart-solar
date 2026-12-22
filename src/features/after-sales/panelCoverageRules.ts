@@ -224,6 +224,13 @@ export function purchaseBlock(
   return capacity.availableUnits > 0 ? null : 'sold-out'
 }
 
+/**
+ * Đơn mua gói chưa từng trả tiền mà đã huỷ hoặc hết hạn thanh toán: chưa bao giờ là gói đã mua. `purchasedPackages` của backend trả cả
+ * các đơn này. Gói đã trả tiền rồi mới huỷ, hay đã hết hạn, vẫn là gói đã mua
+ */
+export const isAbandonedOrder = (s: Pick<SubscriptionView, 'status' | 'paidAt'>) =>
+  !s.paidAt && (s.status === 'CANCELLED' || s.status === 'CHECKOUT_EXPIRED')
+
 /** Kỳ gói đang giữ quyền lợi theo backend (SubscriptionStatuses.HoldsTerm) */
 const HOLDS_TERM = ['PAID', 'ACTIVE', 'CANCELLATION_REQUESTED']
 

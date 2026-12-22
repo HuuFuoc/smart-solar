@@ -409,6 +409,22 @@ export const replacementSaleItems = <
   repairMethods: Record<string, string | null> = {},
 ) => items.filter((i) => i.status === 'OPEN' && isReplacementSale(i, repairMethods[i.itemId]))
 
+/**
+ * Buổi sửa mà việc còn lại chỉ là thay thiết bị mới khách tự trả. Backend 5774ff4 xếp được buổi này (READY_FOR_WORK) nhưng không cho bắt
+ * đầu vì chưa hạng mục nào AUTHORIZED (StartAsync, AFTER_SALES_PAYMENT_REQUIRED), mà chưa bắt đầu thì không ghi hư hỏng, không mời mua
+ * được. Chỉ dùng để giải thích khi backend đã từ chối, không tự chặn nút Bắt đầu
+ */
+export const REPLACEMENT_SALE_START_BLOCKED =
+  'Chưa bắt đầu được: việc còn lại là thay thiết bị mới khách tự trả, hệ thống không cho bắt đầu một buổi sửa riêng cho việc này. Mở buổi kiểm tra đã gửi kết quả của yêu cầu này: ghi hư hỏng và mời khách mua ở đó, không cần ở lại công trình.'
+
+export const onlyReplacementSaleLeft = (
+  v: Pick<TechnicianVisitView, 'purpose' | 'items'>,
+  repairMethods: Record<string, string | null> = {},
+) =>
+  v.purpose === 'REPAIR' &&
+  !v.items.some((i) => i.status === 'AUTHORIZED') &&
+  replacementSaleItems(v.items, repairMethods).length > 0
+
 /** Báo giá được khi yêu cầu không phải bảo trì của gói, buổi hẹn chưa bị từ chối và còn hạng mục khách phải trả */
 export const canQuoteRepair = (
   v: Pick<TechnicianVisitView, 'requestKind' | 'status' | 'items'>,
@@ -698,25 +714,30 @@ export function approvedReplacements<T extends { assetId: string }>(
 }
 
 /**
- * Thiết bị cũ của hạng mục thay thiết bị (đã chốt) đang báo xong mà chưa có thiết bị mới: chưa có dòng thay thế trong form và chưa có
- * thiết bị mới chờ nghiệm thu từ báo cáo trước. Backend không bắt dòng thay thế, nhưng báo xong mà thiếu thì thiết bị cũ không bao giờ
- * thành "Đã thay thế" và vẫn ghi hư mãi (dấu hư chỉ xoá khi sửa, không xoá khi thay). Web chặn để sổ thiết bị đúng
+ * Thiết bị cũ của hạng mục thay thiết bị (đã chốt, có chẩn đoán) đang báo xong mà chưa có thiết bị mới: chưa có dòng thay thế trong form,
+ * chưa có thiết bị mới chờ nghiệm thu từ báo cáo trước, và thiết bị không phải đã mang đi sửa được rồi lắp lại (`repairedOffSite`, mã hạng
+ * mục). Backend dc7dc5a từ chối cả báo cáo trong trường hợp này (409 AFTER_SALES_REPLACEMENT_DEVICE_REQUIRED, không ghi gì); web chặn
+ * trước để không mất công gửi. Hạng mục cũ chưa có chẩn đoán giữ luật cũ, không chặn
  */
 export function replacementsMissing<T extends ReplaceableAsset>(
   reported: readonly string[],
-  items: readonly Pick<
+  items: readonly (Pick<
     ServiceItemDiagnosisView,
     'itemId' | 'assetId' | 'repairMethod' | 'repairMethodApproved' | 'status'
-  >[],
+  > &
+    Partial<Pick<ServiceItemDiagnosisView, 'diagnosisState'>>)[],
   drafts: readonly Pick<WorkReplacementDraft, 'replacedAssetId'>[],
   assets: T[],
+  repairedOffSite: ReadonlySet<string> = new Set(),
 ): T[] {
   const ids = new Set(
     items
       .filter(
         (i) =>
           reported.includes(i.itemId) &&
+          !repairedOffSite.has(i.itemId) &&
           i.assetId &&
+          i.diagnosisState !== null &&
           i.repairMethod === 'REPLACEMENT' &&
           i.repairMethodApproved &&
           i.status === 'AUTHORIZED',
@@ -730,6 +751,37 @@ export function replacementsMissing<T extends ReplaceableAsset>(
       pendingReplacements(assets, a.assetId).length === 0 &&
       !drafts.some((d) => d.replacedAssetId === a.assetId),
   )
+}
+
+/** Hạng mục thay thiết bị đã chốt: báo xong thì phải có thiết bị thay thế (hoặc thiết bị đã sửa được ngoài xưởng) */
+export const isReplacementItem = (
+  i: Pick<ServiceItemDiagnosisView, 'repairMethod' | 'repairMethodApproved'> & { diagnosisState?: string | null },
+) => i.diagnosisState !== null && i.repairMethod === 'REPLACEMENT' && Boolean(i.repairMethodApproved)
+
+/** 409 AFTER_SALES_REPLACEMENT_DEVICE_REQUIRED: hạng mục và thiết bị cũ chưa được thay (`details.items`) */
+export function replacementDeviceRequiredItems(
+  details: unknown,
+): { itemId: string; assetId: string; serialNumber: string | null }[] {
+  const items = (details && typeof details === 'object' ? (details as { items?: unknown }).items : null) ?? []
+  if (!Array.isArray(items)) return []
+  return items.flatMap((x) => {
+    const i = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+    return typeof i.itemId === 'string' && typeof i.assetId === 'string'
+      ? [
+          {
+            itemId: i.itemId,
+            assetId: i.assetId,
+            serialNumber: typeof i.serialNumber === 'string' ? i.serialNumber : null,
+          },
+        ]
+      : []
+  })
+}
+
+/** Câu báo lỗi của 409 AFTER_SALES_REPLACEMENT_DEVICE_REQUIRED: không có gì được ghi, bản nháp giữ nguyên */
+export function replacementDeviceRequiredText(missing: readonly { serialNumber: string | null }[]) {
+  const serials = missing.map((m) => m.serialNumber).filter(Boolean)
+  return `Chưa gửi được: ${serials.length > 0 ? `thiết bị ${serials.join(', ')}` : 'thiết bị của hạng mục thay thiết bị'} chưa có thiết bị thay thế. Thêm thiết bị thay thế cho thiết bị cũ đó, hoặc bỏ đánh dấu Đã làm xong nếu chưa thay được (hạng mục giữ chờ buổi sau). Chưa có gì được ghi.`
 }
 
 /**

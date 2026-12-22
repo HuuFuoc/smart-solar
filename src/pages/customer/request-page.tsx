@@ -25,6 +25,7 @@ import {
   formatTimeRange,
   historyStatusLabel,
   isClosedCustomerRequest,
+  reusedOriginalSurvey,
   vnDate,
 } from '@/features/scheduling/schedulingDisplay'
 import { useMyRequestQuery } from '@/hooks/useBooking'
@@ -37,6 +38,8 @@ import type { CustomerSurveyRequestDetailView, CustomerSurveyRequestView } from 
 /* Một câu nói khách đang ở đâu và việc tiếp theo là của ai */
 function describe(r: CustomerSurveyRequestView) {
   if (r.status === 'CLOSED') return 'Bộ phận kinh doanh đã đóng yêu cầu này.'
+  if (reusedOriginalSurvey(r))
+    return 'Mua thiết bị thay thế dùng biên bản khảo sát của hệ thống đang có, không cần khảo sát lại. Kỹ thuật viên lập báo giá cho bạn.'
   const a = r.appointment
   if (!a) return undefined
   if (a.acceptanceStatus === 'WAITING_FOR_TECHNICIAN')
@@ -55,36 +58,44 @@ function Progress({ r, dispatchStatus }: { r: CustomerSurveyRequestView; dispatc
   const completed = r.status === 'COMPLETED'
   // Yêu cầu đã đóng thì không còn bước nào đang làm
   const closed = isClosedCustomerRequest(r)
-  const items: ActivityItem[] = [
-    { title: 'Gửi yêu cầu', time: formatDateTime(r.submittedAt), state: 'done' },
-    {
-      title: 'Đặt giờ khảo sát',
-      time: a
-        ? formatDateTime(a.bookedAt)
-        : dispatchStatus === 'PROPOSAL_PENDING'
-          ? 'Chờ bạn xác nhận giờ đề xuất'
-          : dispatching
-            ? 'Smart Solar đang xếp kỹ thuật viên'
-            : 'Chưa đặt',
-      state: a ? 'done' : 'current',
-    },
-    {
-      title: 'Kỹ thuật viên nhận lịch',
-      time: confirmed
-        ? (a?.assignedTechnicianName ?? 'Đã nhận')
-        : a
-          ? 'Đang chờ'
-          : dispatching
-            ? 'Sau khi có giờ khảo sát'
-            : 'Sau khi bạn đặt giờ',
-      state: confirmed ? 'done' : a ? 'current' : 'todo',
-    },
-    {
-      title: 'Khảo sát tại công trình',
-      time: a ? formatAppointment(a.startsAt, a.endsAt) : '—',
-      state: completed ? 'done' : confirmed ? 'current' : 'todo',
-    },
-  ]
+  // Mua thiết bị thay thế dùng biên bản gốc: không có bước đặt giờ hay khảo sát tại công trình
+  const reused = reusedOriginalSurvey(r)
+  const items: ActivityItem[] = reused
+    ? [
+        { title: 'Mở yêu cầu mua thiết bị thay thế', time: formatDateTime(r.submittedAt), state: 'done' },
+        { title: 'Dùng biên bản khảo sát gốc', time: 'Không khảo sát lại', state: 'done' },
+        { title: 'Báo giá và hợp đồng mới', time: 'Kỹ thuật viên lập báo giá, bạn đồng ý rồi ký', state: 'current' },
+      ]
+    : [
+        { title: 'Gửi yêu cầu', time: formatDateTime(r.submittedAt), state: 'done' },
+        {
+          title: 'Đặt giờ khảo sát',
+          time: a
+            ? formatDateTime(a.bookedAt)
+            : dispatchStatus === 'PROPOSAL_PENDING'
+              ? 'Chờ bạn xác nhận giờ đề xuất'
+              : dispatching
+                ? 'Smart Solar đang xếp kỹ thuật viên'
+                : 'Chưa đặt',
+          state: a ? 'done' : 'current',
+        },
+        {
+          title: 'Kỹ thuật viên nhận lịch',
+          time: confirmed
+            ? (a?.assignedTechnicianName ?? 'Đã nhận')
+            : a
+              ? 'Đang chờ'
+              : dispatching
+                ? 'Sau khi có giờ khảo sát'
+                : 'Sau khi bạn đặt giờ',
+          state: confirmed ? 'done' : a ? 'current' : 'todo',
+        },
+        {
+          title: 'Khảo sát tại công trình',
+          time: a ? formatAppointment(a.startsAt, a.endsAt) : '—',
+          state: completed ? 'done' : confirmed ? 'current' : 'todo',
+        },
+      ]
   return (
     <ActivityList
       items={closed ? items.map((item) => (item.state === 'current' ? { ...item, state: 'todo' } : item)) : items}
@@ -257,6 +268,17 @@ export function CustomerRequestPage() {
                       />
                     </div>
                   )
+                ) : reusedOriginalSurvey(r) ? (
+                  <Panel>
+                    <PanelHeader title="Không cần khảo sát lại" />
+                    <PanelBody>
+                      <p className="text-body text-fg-2">
+                        Thiết bị thay thế lắp như thiết bị cũ nên dùng biên bản khảo sát của hệ thống đang có. Bạn nhận
+                        báo giá thiết bị mới, đồng ý rồi ký hợp đồng mới; sau đó trả 30%, Smart Solar lắp đặt, bạn
+                        nghiệm thu rồi trả 70%. Thiết bị cũ chỉ được ghi là đã thay khi bạn nghiệm thu thiết bị mới.
+                      </p>
+                    </PanelBody>
+                  </Panel>
                 ) : a ? (
                   showReschedule ? (
                     <BookingPanel
@@ -289,7 +311,7 @@ export function CustomerRequestPage() {
                   </PanelBody>
                 </Panel>
                 {/* Chỉ hiện khi có lần đặt khác lịch đang hiệu lực (đã huỷ / đã đổi giờ). */}
-                {history.length > (a ? 1 : 0) && (
+                {history.length > (a ? 1 : 0) && !reusedOriginalSurvey(r) && (
                   <Panel>
                     <PanelHeader title="Các lần đặt giờ" />
                     <PanelBody>

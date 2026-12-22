@@ -448,7 +448,12 @@ describe('Hậu mãi: thay miễn phí, mua thiết bị, từ chối, bảo hà
     assert.equal(nextActionInfo('DISASTER_SUPPORTED_WORK').label, nextActionInfo('NONE').label)
   })
   test('đồng ý mua luôn gửi customerAgreed true kèm hạng mục; từ chối phải có lý do', () => {
-    assert.deepEqual(purchaseBody({ itemId: 'i1' }, ''), { itemId: 'i1', customerAgreed: true, note: null })
+    assert.deepEqual(purchaseBody({ itemId: 'i1' }, '', { answer: 'none', kinds: [] }), {
+      itemId: 'i1',
+      customerAgreed: true,
+      note: null,
+      changesRequired: [],
+    })
     assert.ok(declineError('   '))
     assert.deepEqual(declineBody({ itemId: 'i1' }, ' Đắt quá '), { itemId: 'i1', reason: 'Đắt quá' })
   })

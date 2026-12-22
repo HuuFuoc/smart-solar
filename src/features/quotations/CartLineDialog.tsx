@@ -63,6 +63,9 @@ function LineForm({
   const [quantity, setQuantity] = useState(line ? String(line.quantity).replace('.', ',') : '1')
   const [errors, setErrors] = useState<{ product?: string; quantity?: string }>({})
   const [error, setError] = useState<string | null>(null)
+  // Giữ giỏ lúc bấm lưu: lưu xong giỏ đã có dòng mới trước khi hộp đóng, tính theo giỏ mới thì cộng số lượng hai lần
+  const [submittedLines, setSubmittedLines] = useState<QuotationLineView[] | null>(null)
+  const lines = submittedLines ?? quotation.lines
   const money = (amount: number) => formatQuotationMoney(amount, quotation.currency)
 
   // Chỉ sản phẩm đang bán, có giá VND mới vào được giỏ (backend: QUOTATION_PRODUCT_UNAVAILABLE, QUOTATION_PRICE_MISSING)
@@ -83,13 +86,13 @@ function LineForm({
 
   const qty = readQuantity(quantity)
   const unitPrice = editing ? line.unitPrice : (product?.unitPrice ?? null)
-  const finalQuantity = product?.id ? addedQuantity(quotation.lines, product.id, qty) : qty
+  const finalQuantity = product?.id ? addedQuantity(lines, product.id, qty) : qty
   // Backend ghi mã loại sản phẩm vào `description` của dòng giỏ
   const type = editing ? line.description : product?.productType
   const counted = Boolean(type) && isCountedType(type)
   const preview =
     cartQuantityError(qty, counted) === null && unitPrice != null ? Math.round(finalQuantity * unitPrice) : null
-  const alreadyInCart = product?.id ? quotation.lines.find((l) => l.productId === product.id) : undefined
+  const alreadyInCart = product?.id ? lines.find((l) => l.productId === product.id) : undefined
   const unit = editing ? line.unit : product?.unit
 
   async function submit() {
@@ -101,6 +104,7 @@ function LineForm({
     setErrors(next)
     if (Object.keys(next).length > 0) return
     setError(null)
+    setSubmittedLines(quotation.lines)
     setPending(true)
     try {
       if (editing)
@@ -121,6 +125,7 @@ function LineForm({
       onClose()
     } catch (e) {
       setError(quotationErrorMessage(e))
+      setSubmittedLines(null)
     } finally {
       setPending(false)
     }

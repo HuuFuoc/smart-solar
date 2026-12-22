@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { DISASTER_TYPES } from '@/common/afterSales'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
-import { DateField, Field, Select, Textarea, TimeSelect } from '@/components/common/ui/field'
+import { DateField, Field, Input, Select, Textarea, TimeSelect } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import {
   activeDisasterTerms,
@@ -14,7 +14,9 @@ import {
   fullContractTerm,
   incidentTimeError,
   needsDamagedPanel,
+  parseTimeText,
   termCoveringPanel,
+  TIME_TEXT_ERROR,
 } from '@/features/after-sales/customerServiceRules'
 import { assetName, equipmentWarrantyText } from '@/features/after-sales/serviceDisplay'
 import { formatMoment, todayVn, vnTimestamp } from '@/features/scheduling/schedulingDisplay'
@@ -80,6 +82,8 @@ function FaultForm({
   const [disasterType, setDisasterType] = useState('')
   const [incidentDate, setIncidentDate] = useState('')
   const [incidentTime, setIncidentTime] = useState('')
+  // Chữ trong ô tự nhập giờ; giờ gửi đi luôn là incidentTime, chung với ô chọn giờ
+  const [timeText, setTimeText] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [incidentError, setIncidentError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -93,10 +97,21 @@ function FaultForm({
     ? (covering?.coverageStartsAt ?? fullContractTerm(disasterTerms, assets)?.coverageStartsAt ?? null)
     : (disasterTerm?.coverageStartsAt ?? null)
 
+  /**
+   * Gõ xong thì đọc giờ và viết lại cho đúng dạng; gõ sai thì bỏ giờ cũ để không gửi nhầm giờ khách không thấy. Lỗi báo lúc gửi, không
+   * báo ở đây: thêm bớt dòng lỗi lúc rời ô làm nút Gửi nhảy chỗ, hụt cú bấm
+   */
+  function commitTimeText() {
+    const time = parseTimeText(timeText)
+    setIncidentTime(time ?? '')
+    if (time) setTimeText(time)
+  }
+
   async function submit() {
     const incidentAt = incidentDate && incidentTime ? vnTimestamp(incidentDate, incidentTime) : ''
     const descriptionProblem = faultDescriptionError(description, null)
-    const incidentProblem = disaster ? incidentTimeError(incidentAt, coverageStartsAt) : null
+    const timeProblem = timeText.trim() && !incidentTime ? TIME_TEXT_ERROR : null
+    const incidentProblem = disaster ? (timeProblem ?? incidentTimeError(incidentAt, coverageStartsAt)) : null
     setFieldError(descriptionProblem)
     setIncidentError(incidentProblem)
     if (descriptionProblem || incidentProblem) return
@@ -187,10 +202,11 @@ function FaultForm({
             htmlFor="fault-incident-date"
             required
             error={incidentError ?? undefined}
-            hint="Hệ thống tự xét hỗ trợ theo gói sau khi kỹ thuật viên kiểm tra; gửi báo lỗi chưa phải là đã được hỗ trợ."
+            hint="Chọn giờ có sẵn hoặc tự gõ giờ, vd 14:35. Hệ thống tự xét hỗ trợ theo gói sau khi kỹ thuật viên kiểm tra; gửi báo lỗi chưa phải là đã được hỗ trợ."
           >
-            <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_7rem]">
               <DateField
+                className="col-span-2 sm:col-span-1"
                 id="fault-incident-date"
                 label="Ngày xảy ra"
                 value={incidentDate}
@@ -205,7 +221,24 @@ function FaultForm({
                 aria-invalid={incidentError ? true : undefined}
                 emptyLabel="Giờ"
                 value={incidentTime}
-                onChange={setIncidentTime}
+                onChange={(time) => {
+                  setIncidentTime(time)
+                  setTimeText(time)
+                  setIncidentError(null)
+                }}
+              />
+              <Input
+                aria-label="Tự nhập giờ xảy ra"
+                aria-invalid={incidentError ? true : undefined}
+                autoComplete="off"
+                maxLength={7}
+                placeholder="vd 14:35"
+                value={timeText}
+                onChange={(e) => {
+                  setTimeText(e.target.value)
+                  setIncidentError(null)
+                }}
+                onBlur={commitTimeText}
               />
             </div>
           </Field>

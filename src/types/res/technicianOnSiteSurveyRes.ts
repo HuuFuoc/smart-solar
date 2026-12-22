@@ -76,7 +76,8 @@ export type OnSiteSurveyAmendmentView = {
 export type OnSiteSurveyView = {
   reportId: string
   surveyRequestId: string
-  appointmentId: string
+  /** null với biên bản kế thừa của lần mua thiết bị thay thế (backend dc7dc5a): không ai tới khảo sát nên không có lịch */
+  appointmentId: string | null
   technicianUserId: string
   /** DRAFT | IN_PROGRESS | COMPLETED */
   status: string
@@ -91,6 +92,9 @@ export type OnSiteSurveyView = {
   attachments: OnSiteSurveyAttachmentView[]
   amendments: OnSiteSurveyAmendmentView[]
   updatedAt: string
+  /** Biên bản gốc của công trình hiện hữu được dùng lại và lần (version) của nó lúc dùng; null khi biên bản đo tại công trình */
+  reusedFromReportId?: string | null
+  reusedFromVersion?: number | null
 }
 
 /** GET .../attachments/{attachmentId}/url (AttachedFileUrlView) */

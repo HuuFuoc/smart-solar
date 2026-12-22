@@ -1,12 +1,13 @@
-// Khảo sát rút gọn của lần mua thiết bị thay thế, mua từ buổi trả thiết bị, tổng hợp đồng một dòng (backend 75ce204). Chạy: npm test
+// Khảo sát của lần mua thiết bị thay thế (backend 75ce204, dc7dc5a: dùng lại biên bản gốc, không lịch mới), mua từ buổi trả thiết bị,
+// tổng hợp đồng một dòng. Chạy: npm test
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
+  changeReasons,
   compatibilityBody,
   compatibilityError,
   compatibilityFailure,
-  compatibilityResult,
   emptyCompatibility,
   hasAppointmentId,
   reassessmentDetails,
@@ -24,14 +25,6 @@ import {
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const basis = (over = {}) => ({ confirmed: false, purchaseSurveyStatus: null, canConfirm: true, ...over })
-const ready = (over = {}) => ({
-  ...emptyCompatibility(),
-  changes: 'none',
-  fireSafetySuitability: 'SUITABLE',
-  structuralSuitability: 'SUITABLE',
-  electricalSuitability: 'SUITABLE',
-  ...over,
-})
 
 describe('Màn của lịch khảo sát mua thiết bị', () => {
   test('đã xác nhận thì sang báo giá, không xác nhận lại', () => {
@@ -52,7 +45,7 @@ describe('Màn của lịch khảo sát mua thiết bị', () => {
   test('đang có bản nháp khảo sát đầy đủ thì mở lại bản nháp', () => {
     assert.equal(replacementSurveyPath(basis({ purchaseSurveyStatus: 'IN_PROGRESS' })), 'full')
   })
-  test('còn lại thì xác nhận tương thích', () => {
+  test('còn lại thì dùng biên bản gốc', () => {
     assert.equal(replacementSurveyPath(basis()), 'confirm')
   })
   test('lý do khảo sát lại bằng tiếng Việt, mã lạ không hiện mã', () => {
@@ -70,70 +63,50 @@ describe('Màn của lịch khảo sát mua thiết bị', () => {
   })
 })
 
-describe('Mẫu xác nhận tương thích', () => {
-  test('không chọn sẵn: câu hỏi thay đổi và ba tiêu chí đều trống', () => {
+describe('Lần mua cũ: một nút dùng biên bản khảo sát gốc (dc7dc5a)', () => {
+  test('không chọn sẵn; chỉ còn câu hỏi có thay đổi không', () => {
     const d = emptyCompatibility()
-    assert.equal(d.changes, null)
-    assert.equal(d.fireSafetySuitability, null)
-    assert.equal(d.structuralSuitability, null)
-    assert.equal(d.electricalSuitability, null)
-    assert.match(compatibilityError(d, true), /Trả lời câu hỏi/)
+    assert.deepEqual(d, { answer: null, kinds: [] })
+    assert.match(compatibilityError(d), /Trả lời câu hỏi/)
+    assert.equal(compatibilityError({ answer: 'none', kinds: [] }), null)
   })
-  test('có thay đổi thì không gửi xác nhận, phải khảo sát đầy đủ', () => {
-    assert.match(compatibilityError(ready({ changes: 'some', changeKinds: ['ELECTRICAL'] }), true), /khảo sát đầy đủ/)
+  test('có thay đổi thì không gửi, chuyển khảo sát đầy đủ với lý do đúng mã backend', () => {
+    assert.match(compatibilityError({ answer: 'some', kinds: ['ELECTRICAL'] }), /khảo sát đầy đủ/)
+    assert.deepEqual(changeReasons(['ELECTRICAL', 'STRUCTURAL', 'ELECTRICAL']), [
+      'ELECTRICAL_CHANGE_REQUIRED',
+      'STRUCTURAL_CHANGE_REQUIRED',
+    ])
   })
-  test('phải tự đánh giá đủ ba tiêu chí', () => {
-    assert.match(compatibilityError(ready({ electricalSuitability: null }), true), /Khả năng đấu nối điện/)
-    assert.match(compatibilityError(ready({ fireSafetySuitability: null }), true), /PCCC/)
+  test('thân lệnh chỉ có changesRequired rỗng: không ba tiêu chí, không ảnh, không revision', () => {
+    assert.deepEqual(compatibilityBody(), { changesRequired: [] })
   })
-  test('một tiêu chí không phù hợp là không lắp được và phải ghi lý do', () => {
-    const d = ready({ structuralSuitability: 'NOT_SUITABLE' })
-    assert.equal(compatibilityResult(d), 'NOT_FEASIBLE')
-    assert.match(compatibilityError(d, true), /lý do/)
-    assert.equal(compatibilityError({ ...d, feasibilityReasons: 'Mái xuống cấp' }, true), null)
-  })
-  test('cần một ảnh mới, trừ khi bản nháp của lần mua đã có ảnh', () => {
-    assert.match(compatibilityError(ready(), false), /ảnh/)
-    assert.equal(compatibilityError(ready(), true), null)
-  })
-  test('thân lệnh: không thay đổi, ba tiêu chí, ảnh SITE, revision chỉ khi có bản nháp', () => {
-    const body = compatibilityBody(ready({ notes: '  cùng ray  ', feasibilityReasons: 'bỏ qua' }), 'file-1', null)
-    assert.deepEqual(body, {
-      changesRequired: [],
-      fireSafetySuitability: 'SUITABLE',
-      structuralSuitability: 'SUITABLE',
-      electricalSuitability: 'SUITABLE',
-      feasibilityReasons: null,
-      evidenceFileId: 'file-1',
-      evidenceCategory: 'SITE',
-      notes: 'cùng ray',
-      revision: null,
-    })
-    const notFeasible = compatibilityBody(
-      ready({ electricalSuitability: 'NOT_SUITABLE', feasibilityReasons: ' Tủ điện quá tải ' }),
-      null,
-      4,
-    )
-    assert.equal(notFeasible.feasibilityReasons, 'Tủ điện quá tải')
-    assert.equal(notFeasible.evidenceFileId, null)
-    assert.equal(notFeasible.revision, 4)
-  })
-  test('lỗi gửi: 409 khảo sát lại, bản cũ, đã hoàn thành, thiếu ảnh, không phải lần mua, lỗi tệp', () => {
+  test('lỗi gửi: 409 khảo sát lại (cả tiêu chí không phù hợp), đã hoàn thành, không phải lần mua, lịch không còn', () => {
     assert.deepEqual(
       compatibilityFailure('ONSITE_SURVEY_REASSESSMENT_REQUIRED', { reasons: ['CONFIGURATION_CHANGE_REQUIRED'] }),
       { kind: 'reassess', reasons: ['CONFIGURATION_CHANGE_REQUIRED'], missing: [] },
     )
-    assert.equal(compatibilityFailure('ONSITE_SURVEY_STALE_REVISION').kind, 'reload')
+    assert.match(reassessmentReasonText('CRITERION_NOT_SUITABLE'), /không phù hợp/)
     assert.equal(compatibilityFailure('ONSITE_SURVEY_ALREADY_COMPLETED').kind, 'reload')
+    assert.equal(compatibilityFailure('INVALID_STATE_TRANSITION').kind, 'reload')
     assert.equal(compatibilityFailure('ONSITE_SURVEY_NOT_REPLACEMENT_PURCHASE').kind, 'not-purchase')
-    assert.match(compatibilityFailure('ONSITE_SURVEY_EVIDENCE_REQUIRED').message, /ảnh/)
-    assert.match(compatibilityFailure('FILE_NOT_VERIFIED').message, /xác minh/)
+    assert.match(compatibilityFailure('ONSITE_APPOINTMENT_NOT_FOUND').message, /không còn là của bạn/)
     assert.deepEqual(compatibilityFailure('VALIDATION_FAILED'), { kind: 'message', message: null })
+  })
+  test('màn dùng lại không còn ba tiêu chí, ảnh mới hay ghi chú; thành công thì sang trang báo giá của lần mua', () => {
+    const panel = read('src/features/onsite-survey/ReplacementSurveyPanel.tsx')
+    assert.doesNotMatch(panel, /FileButton|CRITERIA|suitabilityLabel\(value\)|replacement-notes/)
+    assert.match(panel, /compatibilityBody\(\)/)
+    assert.match(panel, /navigate\(replacementPurchasePath\(b\.surveyRequestId\)\)/)
+    assert.match(panel, /Dùng biên bản khảo sát gốc/)
   })
 })
 
 describe('Nguồn số liệu khảo sát của hợp đồng', () => {
   test('kế thừa biên bản hiện hữu đúng câu yêu cầu; mã lạ có câu chung; không có thì không vẽ', () => {
+    assert.equal(
+      surveySourceLabel('REUSED_ORIGINAL_SURVEY'),
+      'Kế thừa biên bản khảo sát của hệ thống hiện hữu, không khảo sát lại',
+    )
     assert.equal(surveySourceLabel('CONFIRMED_ORIGINAL_SURVEY'), 'Kế thừa khảo sát hệ thống hiện hữu, xác nhận tại chỗ')
     assert.match(surveySourceLabel('ON_SITE_MEASUREMENT'), /tại công trình/)
     assert.equal(surveySourceLabel('FUTURE_SOURCE'), 'Nguồn số liệu khác')
@@ -164,6 +137,14 @@ describe('Mua thiết bị thay thế từ buổi trả thiết bị', () => {
     assert.equal(canOfferPickupPurchase(visit, receipt, item({ repairOutcome: 'REPAIRED' })), false)
     assert.equal(canOfferPickupPurchase({ ...visit, status: 'SCHEDULED' }, receipt, item()), false)
     assert.equal(canOfferPickupPurchase(visit, { status: 'PENDING_ACKNOWLEDGEMENT' }, item()), false)
+  })
+  test('buổi trả đã báo cáo vẫn mời mua được nếu thiết bị đã giao lại trong buổi đó (dc7dc5a)', () => {
+    const reported = { purpose: 'REPAIR', status: 'REPORTED', assignmentStatus: 'COMPLETED' }
+    const returned = item({ status: 'RETURNED', handedBackAt: '2026-12-20T03:00:00Z' })
+    assert.equal(canOfferPickupPurchase(reported, receipt, returned), true)
+    assert.equal(canOfferPickupPurchase(reported, receipt, item({ status: 'RETURNED', handedBackAt: null })), false)
+    assert.equal(canOfferPickupPurchase(reported, receipt, item({ handedBackAt: '2026-12-20T03:00:00Z' })), false)
+    assert.equal(canOfferPickupPurchase({ ...reported, purpose: 'INSPECTION' }, receipt, returned), false)
   })
   test('thiết bị thay thế miễn phí đã duyệt thì không bán', () => {
     assert.equal(canOfferPickupPurchase(visit, receipt, item({ replacement: { serialNumber: 'NEW-1' } })), false)
@@ -202,13 +183,25 @@ describe('Nối dây trên Web', () => {
     assert.match(e, /\/pickup-items\/\$\{encode\(pickupItemId\)\}\/replacement-purchase`/)
     assert.match(e, /\/damaged-devices\/\$\{encode\(assetId\)\}\/replacement-purchase\/decline`/)
   })
-  test('trang việc của kỹ thuật viên (portal technician) chỉ mở màn xác nhận cho lịch REPLACEMENT_PURCHASE', () => {
+  test('trang việc của kỹ thuật viên (portal technician) chỉ mở màn dùng biên bản gốc cho lịch REPLACEMENT_PURCHASE', () => {
     const routes = read('src/routes/protectedRoutes.tsx')
     assert.match(routes, /role: 'technician',[\s\S]*?\{ path: tech\.job, lazy: TechJobPage \}/)
+    assert.match(routes, /\{ path: tech\.replacementPurchase, lazy: TechReplacementPurchasePage \}/)
     const page = read('src/pages/tech/job-page.tsx')
     assert.match(page, /job\.source === 'REPLACEMENT_PURCHASE'/)
     assert.match(page, /replacement && WORKING_STATUSES\.has\(job\.status\) \?[\s\S]*?<ReplacementSurveySection/)
     assert.match(page, /replacementPurchase=\{replacement\}/)
+    // Lịch đóng vì dùng biên bản gốc (SURVEY_REUSED) không phải lần mua bị huỷ: dẫn sang báo giá
+    assert.match(page, /replacementClosed = replacement && job\.status === 'CANCELLED'/)
+    assert.match(page, /replacementPurchasePath\(job\.surveyRequestId\)/)
+  })
+  test('trang báo giá của lần mua dùng lại khối báo giá có sẵn, không lịch khảo sát', () => {
+    const page = read('src/pages/tech/replacement-purchase-page.tsx')
+    assert.match(
+      page,
+      /<TechnicianQuotationPanel surveyRequestId=\{id\} feasibility=\{undefined\} replacementPurchase \/>/,
+    )
+    assert.doesNotMatch(page, /appointmentId/)
   })
   test('giỏ mua thiết bị thay thế không có chỗ chọn gói, không lấy bảng vật tư', () => {
     const panel = read('src/features/quotations/TechnicianQuotationPanel.tsx')

@@ -179,6 +179,18 @@ const awayItems = (receipts: PickupReceiptView[]) =>
 export const offSiteItemIds = (receipts: PickupReceiptView[]) =>
   new Set(awayItems(receipts).map((i) => i.serviceItemId))
 
+/**
+ * Hạng mục có thiết bị mang đi sửa được, đã về và đã lắp lại (backend dc7dc5a): hạng mục thay thiết bị của thiết bị đó báo xong mà không
+ * cần thiết bị thay thế
+ */
+export const repairedOffSiteItemIds = (receipts: PickupReceiptView[]) =>
+  new Set(
+    receipts
+      .flatMap((r) => r.items)
+      .filter((i) => i.status === 'RETURNED' && i.repairOutcome === 'REPAIRED' && Boolean(i.reinstalledAt))
+      .map((i) => i.serviceItemId),
+  )
+
 /** Thiết bị đang ở nơi sửa hoặc nằm trong phiếu chờ xác nhận: không mang đi lần nữa */
 export const offSiteAssetIds = (receipts: PickupReceiptView[]) => new Set(awayItems(receipts).map((i) => i.assetId))
 
@@ -251,19 +263,31 @@ export const canTryUnrepairedReturn = (
   (!('returnReadyAt' in item) || Boolean(item.unrepairedReturnAuthorizedAt && item.returnReadyAt))
 
 /**
- * Mua thiết bị thay thế từ buổi trả thiết bị (backend eaea35b, 75ce204): thiết bị sửa không được, quản lý đã cho trả nguyên trạng, chưa có
- * thiết bị thay thế đã duyệt, phiếu còn hiệu lực, trong buổi đang làm của mình. Đã có lần mua đang mở thì không mở thêm (mở lại lần đó).
- * Backend vẫn kiểm lại lúc bấm (một lần mua mở cho mỗi thiết bị, dù mở tại công trình hay từ đây)
+ * Buổi trả thiết bị của mình đã gửi báo cáo mà thiết bị không sửa được đã được giao lại (backend dc7dc5a): vẫn mở mua được từ buổi này,
+ * kể cả khi yêu cầu đã đóng NOT_COMPLETED sau khi khách xác nhận nhận lại. Web không có mã buổi trả của thiết bị nên chỉ xét thiết bị đã
+ * giao lại; backend kiểm đúng buổi (trả lỗi nếu thiết bị được giao lại ở buổi khác)
+ */
+const reportedReturnVisit = (v: VisitLike, item: Pick<PickupItemView, 'status'> & { handedBackAt?: string | null }) =>
+  (v.purpose === 'REPAIR' || v.purpose === 'REWORK') &&
+  v.status === 'REPORTED' &&
+  (v.assignmentStatus === 'ACCEPTED' || v.assignmentStatus === 'COMPLETED') &&
+  item.status === 'RETURNED' &&
+  Boolean(item.handedBackAt)
+
+/**
+ * Mua thiết bị thay thế từ buổi trả thiết bị (backend eaea35b, 75ce204, dc7dc5a): thiết bị sửa không được, quản lý đã cho trả nguyên
+ * trạng, chưa có thiết bị thay thế đã duyệt, phiếu còn hiệu lực, trong buổi đang làm của mình hoặc buổi trả đã báo cáo. Đã có lần mua
+ * đang mở thì không mở thêm (làm tiếp lần đó). Backend vẫn kiểm lại lúc bấm (một lần mua mở cho mỗi thiết bị)
  */
 export const canOfferPickupPurchase = (
   v: VisitLike,
   receipt: Pick<PickupReceiptView, 'status'>,
   item: Pick<
     PickupItemView,
-    'status' | 'repairOutcome' | 'replacement' | 'unrepairedReturnAuthorizedAt' | 'replacementPurchase'
+    'status' | 'repairOutcome' | 'replacement' | 'unrepairedReturnAuthorizedAt' | 'replacementPurchase' | 'handedBackAt'
   >,
 ) =>
-  onSite(v) &&
+  (onSite(v) || reportedReturnVisit(v, item)) &&
   receipt.status === 'CONFIRMED' &&
   (item.status === 'UNDER_REPAIR' || item.status === 'RETURNED') &&
   item.repairOutcome === 'NOT_REPAIRED' &&

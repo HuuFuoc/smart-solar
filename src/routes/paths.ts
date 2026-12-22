@@ -93,6 +93,11 @@ export const ROUTES = {
     /** Buổi hẹn bảo hành, sửa chữa, bảo trì; chi tiết theo mã buổi hẹn */
     afterSales: '/tech/after-sales',
     afterSalesVisit: '/tech/after-sales/:id',
+    /**
+     * Mua thiết bị thay thế (backend dc7dc5a): báo giá theo mã yêu cầu khảo sát của lần mua, không có lịch khảo sát. `?buoi=` là buổi hẹn
+     * đã mở lần mua, để quay lại
+     */
+    replacementPurchase: '/tech/after-sales/replacement-purchases/:id',
     schedule: '/tech/schedule',
     products: '/tech/products',
     product: '/tech/products/:id',
@@ -198,4 +203,10 @@ export const ROUTES = {
 
 export function withId(pattern: string, id: string) {
   return pattern.replace(':id', id)
+}
+
+/** Trang báo giá của lần mua thiết bị thay thế (không lịch khảo sát); `visitId` để quay lại buổi đã mở lần mua */
+export function replacementPurchasePath(surveyRequestId: string, visitId?: string | null) {
+  const path = withId(ROUTES.tech.replacementPurchase, surveyRequestId)
+  return visitId ? `${path}?buoi=${encodeURIComponent(visitId)}` : path
 }

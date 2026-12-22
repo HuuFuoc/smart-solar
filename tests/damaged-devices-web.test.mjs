@@ -16,6 +16,14 @@ import {
   nextActionInfo,
   nonOperationalReasonText,
   purchaseBody,
+  changesError,
+  changesRequiredOf,
+  emptyChanges,
+  NO_CHANGE_CONFIRMATION,
+  surveyRequiredDetails,
+  purchaseNext,
+  openedPurchaseNext,
+  damageWriteErrorText,
   visitEvidence,
   workResultText,
 } from '../src/features/after-sales/damagedDeviceRules.ts'
@@ -66,8 +74,17 @@ test('serial phải khớp thiết bị, có tình trạng, nguyên nhân và 1 
   )
 })
 
-test('đồng ý luôn gửi customerAgreed true; không mua phải có lý do', () => {
-  assert.deepEqual(purchaseBody(device(), ' '), { itemId: 'i1', customerAgreed: true, note: null })
+test('đồng ý luôn gửi customerAgreed true kèm changesRequired đã xác nhận; không mua phải có lý do', () => {
+  assert.deepEqual(purchaseBody(device(), ' ', { answer: 'none', kinds: [] }), {
+    itemId: 'i1',
+    customerAgreed: true,
+    note: null,
+    changesRequired: [],
+  })
+  assert.deepEqual(
+    purchaseBody(device(), 'x', { answer: 'some', kinds: ['ELECTRICAL', 'ELECTRICAL'] }).changesRequired,
+    ['ELECTRICAL'],
+  )
   assert.match(declineError('  '), /lý do/)
   assert.equal(declineError('Đắt quá'), null)
 })
@@ -189,5 +206,77 @@ describe('Báo xong hạng mục thay thiết bị phải ghi thiết bị mới
   test('hạng mục sửa (không thay) hoặc không báo ở lần này thì không bắt', () => {
     assert.equal(replacementsMissing(['i1'], [{ ...item, repairMethod: 'ON_SITE' }], [], [old]).length, 0)
     assert.equal(replacementsMissing([], [item], [], [old]).length, 0)
+  })
+})
+
+describe('Xác nhận thay đổi trước khi mở mua (dc7dc5a)', () => {
+  test('không chọn sẵn; có thay đổi phải chọn loại; chỉ gửi [] khi đã xác nhận không cần thay đổi', () => {
+    assert.match(changesError(emptyChanges()), /không cần thay đổi kết cấu, đấu nối điện hay cấu hình hệ thống/)
+    assert.match(changesError({ answer: 'some', kinds: [] }), /Chọn thay đổi/)
+    assert.equal(changesError({ answer: 'none', kinds: [] }), null)
+    assert.deepEqual(changesRequiredOf({ answer: 'none', kinds: ['STRUCTURAL'] }), [])
+    assert.deepEqual(changesRequiredOf({ answer: 'some', kinds: ['STRUCTURAL', 'BOGUS'] }), ['STRUCTURAL'])
+    assert.equal(
+      NO_CHANGE_CONFIRMATION,
+      'Thiết bị thay thế không cần thay đổi kết cấu, đấu nối điện hay cấu hình hệ thống',
+    )
+  })
+  test('409 cần khảo sát mới: lý do tiếng Việt, ô còn thiếu', () => {
+    const r = surveyRequiredDetails({
+      reasons: ['STRUCTURAL_CHANGE_REQUIRED', 'ORIGINAL_SURVEY_INCOMPLETE'],
+      missing: { fireSafetySuitability: ['x'] },
+      originalSurveyRequestId: 's0',
+    })
+    assert.equal(r.reasons.length, 2)
+    assert.match(r.reasons[0], /kết cấu/)
+    assert.deepEqual(r.missing, ['fireSafetySuitability'])
+    assert.match(damageWriteErrorText('AFTER_SALES_REPLACEMENT_SURVEY_REQUIRED'), /khảo sát mới/)
+  })
+})
+
+describe('Việc tiếp theo của lần mua: báo giá theo surveyRequestId, lịch cũ chỉ khi awaitsSurvey', () => {
+  const fact = (over = {}) => ({
+    surveyRequestId: 's1',
+    appointmentId: null,
+    surveyRequestStatus: 'Completed',
+    isOpen: true,
+    ...over,
+  })
+  test('lần mua mới (không lịch) sang thẳng báo giá', () => {
+    assert.deepEqual(purchaseNext(fact({ awaitsSurvey: false })), { kind: 'quotation', surveyRequestId: 's1' })
+    assert.deepEqual(purchaseNext(fact()), { kind: 'quotation', surveyRequestId: 's1' })
+  })
+  test('lần mua cũ còn chờ lịch thì mở lịch để dùng biên bản gốc', () => {
+    assert.deepEqual(
+      purchaseNext(fact({ awaitsSurvey: true, appointmentId: 'a1', surveyRequestStatus: 'Scheduled' })),
+      {
+        kind: 'legacy-survey',
+        appointmentId: 'a1',
+      },
+    )
+    // Máy chủ chưa có cờ: còn lịch và yêu cầu chưa Completed
+    assert.equal(purchaseNext(fact({ appointmentId: 'a1', surveyRequestStatus: 'Scheduled' })).kind, 'legacy-survey')
+  })
+  test('lịch cũ đã đóng vì dùng biên bản gốc (CANCELLED, yêu cầu Completed) không phải lần mua bị huỷ: sang báo giá', () => {
+    assert.deepEqual(
+      purchaseNext(fact({ appointmentId: 'a1', appointmentStatus: 'CANCELLED', surveyRequestStatus: 'Completed' })),
+      { kind: 'quotation', surveyRequestId: 's1' },
+    )
+  })
+  test('lần mua đã rút / đóng thì không còn việc', () => {
+    assert.equal(purchaseNext(fact({ isOpen: false })), null)
+  })
+  test('kết quả lệnh mở mua: appointmentId null là lần mua mới', () => {
+    assert.deepEqual(
+      openedPurchaseNext({ surveyRequestId: 's2', appointmentId: null, surveyRequestStatus: 'Completed' }),
+      {
+        kind: 'quotation',
+        surveyRequestId: 's2',
+      },
+    )
+    assert.equal(
+      openedPurchaseNext({ surveyRequestId: 's2', appointmentId: 'a9', surveyRequestStatus: 'Scheduled' }).kind,
+      'legacy-survey',
+    )
   })
 })

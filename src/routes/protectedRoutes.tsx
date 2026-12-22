@@ -62,6 +62,10 @@ const TechInstallationSchedulesPage = page(
 )
 const TechAfterSalesPage = page(() => import('@/pages/tech/after-sales-page'), 'TechAfterSalesPage')
 const TechAfterSalesVisitPage = page(() => import('@/pages/tech/after-sales-visit-page'), 'TechAfterSalesVisitPage')
+const TechReplacementPurchasePage = page(
+  () => import('@/pages/tech/replacement-purchase-page'),
+  'TechReplacementPurchasePage',
+)
 const TechSchedulePage = page(() => import('@/pages/tech/schedule-page'), 'TechSchedulePage')
 const TechCatalogPage = page(() => import('@/pages/catalog-page'), 'TechCatalogPage')
 const TechCatalogProductPage = page(() => import('@/pages/catalog-product-page'), 'TechCatalogProductPage')
@@ -273,6 +277,7 @@ export const protectedRoutes: RouteObject[] = [
       { path: tech.contractReview, lazy: TechContractReviewPage },
       { path: tech.afterSales, lazy: TechAfterSalesPage },
       { path: tech.afterSalesVisit, lazy: TechAfterSalesVisitPage },
+      { path: tech.replacementPurchase, lazy: TechReplacementPurchasePage },
       { path: tech.schedule, lazy: TechSchedulePage },
       { path: tech.products, lazy: TechCatalogPage },
       { path: tech.product, lazy: TechCatalogProductPage },

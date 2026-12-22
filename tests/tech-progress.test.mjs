@@ -42,3 +42,24 @@ describe('Tiến độ khảo sát của kỹ thuật viên', () => {
     assert.equal(meta.label, 'Bạn đã nhận')
   })
 })
+
+describe('Lịch của lần mua thiết bị thay thế đóng vì dùng biên bản gốc (dc7dc5a)', async () => {
+  const {
+    technicianProgressMeta: meta,
+    customerProgress: progress,
+    reusedOriginalSurvey,
+  } = await import('../src/features/scheduling/schedulingDisplay.ts')
+  const a = { status: 'CANCELLED', startsAt: '2026-12-20T01:00:00Z', endsAt: '2026-12-20T02:00:00Z', isOverdue: false }
+  test('kỹ thuật viên không thấy Đã huỷ cho lịch mua thiết bị thay thế', () => {
+    assert.equal(meta(a, Date.now(), 'REPLACEMENT_PURCHASE').label, 'Không khảo sát lại')
+    assert.equal(meta(a, Date.now(), 'PRE_SURVEY').label, 'Đã huỷ')
+    assert.equal(meta(a).label, 'Đã huỷ')
+  })
+  test('khách thấy Không cần khảo sát lại cho yêu cầu mua đã dùng biên bản gốc', () => {
+    const r = { status: 'COMPLETED', appointment: null, source: 'REPLACEMENT_PURCHASE' }
+    assert.equal(reusedOriginalSurvey(r), true)
+    assert.equal(progress(r).label, 'Không cần khảo sát lại')
+    assert.equal(progress({ ...r, source: 'PRE_SURVEY' }).label, 'Đã khảo sát xong')
+    assert.equal(reusedOriginalSurvey({ ...r, status: 'PENDING' }), false)
+  })
+})

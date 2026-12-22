@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PURCHASE_METHODS } from '@/common/afterSales'
+import { BusyOverlay } from '@/components/common/ui/busy-overlay'
 import { Button } from '@/components/common/ui/button'
 import { DialogFooter, DialogTitle, ModalDialog } from '@/components/common/ui/dialog'
 import { Checkbox, Field, Radio, Select } from '@/components/common/ui/field'
@@ -42,7 +43,12 @@ import { contractStatusLabel } from '@/features/contracts/contractDisplay'
 import { usePanelCoverageQuery, usePurchaseMutation } from '@/hooks/useCustomerAfterSales'
 import { useMyContractsQuery } from '@/hooks/useCustomerContracts'
 import { isApiError } from '@/services/api/errors'
-import type { PackageView, PanelAssetView, PaymentAttemptView } from '@/types/res/customerAfterSalesRes'
+import type {
+  PackageView,
+  PanelAssetView,
+  PanelEligibilityView,
+  PaymentAttemptView,
+} from '@/types/res/customerAfterSalesRes'
 import { formatMoney } from '@/utils/format'
 
 // Mua gói tính theo tấm pin sau bàn giao (backend 763cb0b): chọn hợp đồng, chọn tấm pin cần bảo vệ, chọn cách trả. Loại gói và gói đã
@@ -147,11 +153,14 @@ export function PanelPurchaseDialog({
   const [method, setMethod] = useState<Method>('ONLINE')
   const [checked, setChecked] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Số tấm lúc bấm mua, giữ tới khi có kết quả: đơn vừa tạo giữ chỗ chính các tấm này nên số tải lại giữa chừng báo hết tấm
+  const [submitted, setSubmitted] = useState<PanelEligibilityView | null>(null)
   // Bản cũ đã bị thay (phụ lục) không mua gói được
   const options = (contracts.data ?? []).filter((c) => c.status !== 'SUPERSEDED')
   const contractId = picked || (options.length === 1 ? options[0]!.contractId : '')
   const coverage = usePanelCoverageQuery(contractId || null, { enabled: pkg !== null })
-  const view = coverage.data && coverage.data.contractId === contractId ? coverage.data : undefined
+  const live = coverage.data && coverage.data.contractId === contractId ? coverage.data : undefined
+  const view = submitted ?? live
   const kind = pkg?.kind ?? ''
   const block = view ? purchaseBlock(view, kind) : null
   const fallback = view ? defaultUnits(view, kind) : 0
@@ -201,6 +210,7 @@ export function PanelPurchaseDialog({
         setError('Đọc thông tin tấm pin đang mang đi sửa và tick ô đồng ý trước khi mua.')
       return
     }
+    setSubmitted(view)
     try {
       // Ghi nhận đồng ý của chính khách cho đúng bản đang hiện; lệnh mua sau đó dùng lần đồng ý này (cùng token, cùng các tấm)
       const token = await gate.acknowledge()
@@ -223,6 +233,8 @@ export function PanelPurchaseDialog({
         setSelection({})
         resetDisclosure()
       }
+    } finally {
+      setSubmitted(null)
     }
   }
 
@@ -483,6 +495,11 @@ export function PanelPurchaseDialog({
                     : `Mua ${units} tấm và thanh toán`}
             </Button>
           </DialogFooter>
+          <BusyOverlay
+            show={busy}
+            label={method === 'CASH' ? 'Đang tạo đơn trả tiền mặt…' : 'Đang tạo mã QR thanh toán…'}
+            detail="Chờ trong giây lát, không đóng trang."
+          />
         </>
       )}
     </ModalDialog>

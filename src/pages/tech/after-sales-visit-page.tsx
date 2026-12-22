@@ -30,6 +30,8 @@ import {
   canReportInspection,
   canReportWork,
   quotableItems,
+  REPLACEMENT_SALE_START_BLOCKED,
+  onlyReplacementSaleLeft,
   repairMethodsOf,
 } from '@/features/after-sales/technicianVisitRules'
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
@@ -42,7 +44,13 @@ import { SupplementaryItemDialog } from '@/features/after-sales/SupplementaryIte
 import { VisitWarrantyPanel } from '@/features/after-sales/VisitWarrantyPanel'
 import { DeviceCheckPanel } from '@/features/after-sales/DeviceCheckPanel'
 import { TechPickupPanel } from '@/features/after-sales/TechPickupPanel'
-import { offSiteItemIds, onSite, pickupAwaitingCustomer, returnableItems } from '@/features/after-sales/pickupRules'
+import {
+  offSiteItemIds,
+  onSite,
+  pickupAwaitingCustomer,
+  repairedOffSiteItemIds,
+  returnableItems,
+} from '@/features/after-sales/pickupRules'
 import { addressMapUrl } from '@/features/pre-surveys/preSurveyDisplay'
 import { formatAppointmentStart } from '@/features/scheduling/schedulingDisplay'
 import {
@@ -53,7 +61,7 @@ import {
   useStartVisitMutation,
 } from '@/hooks/useTechnicianAfterSales'
 import { useWarrantyContextQuery } from '@/hooks/useStructuredAfterSales'
-import { errorMessage } from '@/services/api/errors'
+import { errorMessage, isApiError } from '@/services/api/errors'
 import { getEvidenceUrl } from '@/services/technicianAfterSalesService'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 import type { PickupReceiptView } from '@/types/res/equipmentPickupRes'
@@ -113,12 +121,12 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
     return { tone: 'danger', title: v.purpose === 'INSPECTION' ? 'Gửi kết quả kiểm tra' : 'Gửi báo cáo công việc' }
   // Chưa có ảnh thì không nhắc ở đây: khối Ảnh hiện trường bên dưới đã đủ
   if (v.status === 'IN_PROGRESS') return null
-  // Có thiết bị khách mua thay thế: việc chưa xong, làm tiếp ở lịch khảo sát của lần mua (xác nhận lắp được, báo giá, hợp đồng mới)
+  // Có thiết bị khách mua thay thế: việc chưa xong, làm tiếp báo giá của lần mua (dùng biên bản khảo sát gốc, hợp đồng mới)
   if (v.status === 'REPORTED' && v.items.some((i) => boughtReplacement(i.workResult)))
     return {
       tone: 'danger',
       title: 'Đã gửi báo cáo. Làm tiếp mua thiết bị thay thế',
-      body: 'Mở khảo sát mua thiết bị: xác nhận thiết bị mới lắp được, lập báo giá rồi ghi khách đồng ý để có hợp đồng mới.',
+      body: 'Lập báo giá thiết bị thay thế (dùng biên bản khảo sát gốc, không khảo sát lại) rồi ghi khách đồng ý để có hợp đồng mới.',
       action: { label: 'Tới thiết bị hư hỏng', icon: 'shopping_cart', target: 'visit-damaged-devices' },
     }
   // Hệ thống chưa xét được bảo hành (thiếu mã lỗi, cách sửa hoặc bằng chứng): kỹ thuật viên của buổi sửa chẩn đoán rồi xét lại, cả
@@ -139,10 +147,13 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
 
 function ActionPanel({
   visit,
+  methods,
   onDecline,
   onAbsent,
 }: {
   visit: TechnicianVisitView
+  /** Cách sửa theo mã hạng mục */
+  methods: Record<string, string | null>
   onDecline: () => void
   onAbsent: () => void
 }) {
@@ -157,7 +168,9 @@ function ActionPanel({
       await action()
       toast.success(done)
     } catch (e) {
-      setError(errorMessage(e))
+      const saleOnly =
+        isApiError(e) && e.code === 'AFTER_SALES_PAYMENT_REQUIRED' && onlyReplacementSaleLeft(visit, methods)
+      setError(saleOnly ? REPLACEMENT_SALE_START_BLOCKED : errorMessage(e))
     }
   }
 
@@ -278,6 +291,7 @@ export function TechAfterSalesVisitPage() {
                   <div className="sv-card">
                     <ActionPanel
                       visit={v}
+                      methods={methods}
                       onDecline={() => setDialog('decline')}
                       onAbsent={() => setDialog('absent')}
                     />
@@ -372,6 +386,7 @@ export function TechAfterSalesVisitPage() {
                           <WorkReportForm
                             visit={v}
                             offSite={offSiteItemIds(receipts)}
+                            repairedOffSite={repairedOffSiteItemIds(receipts)}
                             blocked={pickupAwaitingCustomer(receipts, v.visitId)}
                           />
                         </PanelBody>

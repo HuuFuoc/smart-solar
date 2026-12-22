@@ -185,11 +185,14 @@ export function recordDamage(
   return post<DamagedDeviceView>(api.damagedDevices(visitId), body)
 }
 
-/** Khách đồng ý mua thiết bị mới (hợp đồng mới, Flow 2). Lần mua đang mở thì trả lại đúng lần đó với `created` false */
+/**
+ * Khách đồng ý mua thiết bị mới (hợp đồng mới, Flow 2). `changesRequired` bắt buộc (backend dc7dc5a): [] khi kỹ thuật viên xác nhận thiết
+ * bị thay thế không cần đổi kết cấu, đấu nối điện hay cấu hình. Lần mua đang mở thì trả lại đúng lần đó với `created` false
+ */
 export function startDevicePurchase(
   visitId: string,
   assetId: string,
-  body: { itemId: string; customerAgreed: true; note: string | null },
+  body: { itemId: string; customerAgreed: true; note: string | null; changesRequired: string[] },
 ) {
   return post<OnSiteReplacementPurchaseView>(api.damagedDevicePurchase(visitId, assetId), body)
 }
@@ -200,9 +203,9 @@ export function declineDevicePurchase(visitId: string, assetId: string, body: { 
 }
 
 /**
- * Khách mua thiết bị mới thay thiết bị sửa không được (hợp đồng mới), mở trong buổi trả thiết bị, không có thân lệnh. Lần mua đang mở
- * thì trả lại đúng lần đó với `created` false (backend 75ce204)
+ * Khách mua thiết bị mới thay thiết bị sửa không được (hợp đồng mới), từ buổi trả thiết bị (đang làm hoặc đã báo cáo, backend dc7dc5a).
+ * Thân lệnh `{ changesRequired }` bắt buộc như lần mua tại công trình. Lần mua đang mở thì trả lại đúng lần đó với `created` false
  */
-export function startPickupPurchase(visitId: string, pickupItemId: string) {
-  return post<PickupReplacementPurchaseView>(api.pickupItemPurchase(visitId, pickupItemId))
+export function startPickupPurchase(visitId: string, pickupItemId: string, body: { changesRequired: string[] }) {
+  return post<PickupReplacementPurchaseView>(api.pickupItemPurchase(visitId, pickupItemId), body)
 }

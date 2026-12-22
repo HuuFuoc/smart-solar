@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/common/ui/badge'
-import { Button, ButtonLink } from '@/components/common/ui/button'
-import { Checkbox, Field, Input, Textarea } from '@/components/common/ui/field'
+import { Button } from '@/components/common/ui/button'
+import { Field, Input, Textarea } from '@/components/common/ui/field'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { ErrorState, Skeleton } from '@/components/common/ui/states'
@@ -15,6 +15,7 @@ import {
   SERIAL_MAX,
   blockerText,
   byUrgency,
+  changesError,
   splitDamagedDevices,
   canRecordDamage,
   canWorkOnDamage,
@@ -25,19 +26,26 @@ import {
   declineBody,
   declineError,
   diagnosedForDamage,
+  emptyChanges,
   emptyDamage,
   faultLabel,
-  hasAppointment,
   isDamaged,
   deviceConditionMeta,
   nextActionInfo,
   nonOperationalReasonText,
+  openedPurchaseNext,
   purchaseBody,
+  purchaseNext,
+  surveyRequiredDetails,
   visitEvidence,
+  type ChangesDraft,
   type DamageDraft,
+  type PurchaseNext,
 } from '@/features/after-sales/damagedDeviceRules'
 import { ReplacementPurchaseFacts } from '@/features/after-sales/ReplacementPurchaseFacts'
+import { ChangesField, PurchaseNextLink, SurveyRequiredNotice } from '@/features/after-sales/ReplacementPurchaseParts'
 import { coverageLabel, itemStatusMeta } from '@/features/after-sales/serviceDisplay'
+import { ServicePhotoPicker } from '@/features/after-sales/ServicePhotos'
 import { ErrorLine } from '@/features/installation-projects/formParts'
 import { assetTypeLabel } from '@/features/installations/installationDisplay'
 import { formatMoment } from '@/features/scheduling/schedulingDisplay'
@@ -51,12 +59,14 @@ import {
 } from '@/hooks/useTechnicianAfterSales'
 import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage, isApiError } from '@/services/api/errors'
+import { getEvidenceUrl } from '@/services/technicianAfterSalesService'
 import type { DamagedDeviceView, TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
-// Thiết bị hư của công trình trong buổi hẹn (backend 9bff5a9, khảo sát rút gọn 75ce204), bản Web của khối "Thiết bị hư hỏng" trên app di động: ghi hư hỏng theo
-// serial đọc trên thiết bị, rồi theo việc tiếp theo backend tính. Thiết bị phải thay mà không có bảo hành chịu thiết bị thì mời khách mua
-// thiết bị mới theo hợp đồng mới (Flow 2), hoặc ghi khách không mua. Không có phiếu nhận, không tạo yêu cầu báo lỗi mới; lịch khảo sát
-// do backend xếp cho chính kỹ thuật viên. Web không tự xét bảo hành hay quyền lợi
+// Thiết bị hư của công trình trong buổi hẹn (backend 9bff5a9, 75ce204, dc7dc5a), bản Web của khối "Thiết bị hư hỏng" trên app di động: ghi
+// hư hỏng theo serial đọc trên thiết bị, rồi theo việc tiếp theo backend tính. Thiết bị phải thay mà không có bảo hành chịu thiết bị thì mời
+// khách mua thiết bị mới theo hợp đồng mới (Flow 2), hoặc ghi khách không mua. Mở mua phải xác nhận rõ có cần thay đổi không; lần mua mới
+// không có lịch khảo sát, dùng biên bản khảo sát gốc và sang thẳng báo giá. Không có phiếu nhận, không tạo yêu cầu báo lỗi mới. Web không
+// tự xét bảo hành hay quyền lợi
 
 const writeError = (e: unknown) => (isApiError(e) ? damageWriteErrorText(e.code) : null) ?? errorMessage(e)
 
@@ -82,7 +92,7 @@ export function DamagedDevicesPanel({
   /** Lớp của khung bọc theo bố cục trang (vd. thẻ của trang buổi hẹn); khối ẩn thì không vẽ khung */
   wrapperClassName?: string
 }) {
-  // Buổi của mình: đang nhận (ACCEPTED) hoặc đã báo cáo xong (COMPLETED). Sau báo cáo vẫn phải thấy lần mua để mở khảo sát mua thiết bị
+  // Buổi của mình: đang nhận (ACCEPTED) hoặc đã báo cáo xong (COMPLETED). Sau báo cáo vẫn phải thấy lần mua để làm tiếp báo giá của nó
   const accepted = isOwnVisit(visit)
   const query = useDamagedDevicesQuery(visit.visitId, accepted)
   const open = canWorkOnDamage(visit)
@@ -195,6 +205,15 @@ function DeviceRow({
         <div className="space-y-1">
           <Badge tone={action.tone}>{action.label}</Badge>
           <p className="text-meta text-fg-2">{action.detail}</p>
+          {!open && (d.nextAction === 'RECORD_DAMAGE' || d.nextAction === 'OFFER_REPLACEMENT_PURCHASE') && (
+            <p className="text-meta text-warn">
+              {visit.status === 'SCHEDULED'
+                ? 'Bắt đầu buổi hẹn thì mới có nút để làm việc này.'
+                : visit.purpose === 'INSPECTION' && visit.status === 'IN_PROGRESS'
+                  ? 'Gửi kết quả kiểm tra trước: sau đó làm được ở buổi này, kể cả khi không ở lại công trình.'
+                  : 'Chỉ làm được khi buổi hẹn đang mở hoặc là buổi kiểm tra đã gửi kết quả. Buổi này không còn mở.'}
+            </p>
+          )}
         </div>
       )}
       {!elsewhere && blocker && d.nextAction !== 'OFFER_REPLACEMENT_PURCHASE' && (
@@ -213,16 +232,7 @@ function DeviceRow({
             viewer="staff"
             contractHref={(id) => withId(ROUTES.tech.contract, id)}
           />
-          {d.replacementPurchase.appointmentId && hasAppointment(d.replacementPurchase.appointmentId) && (
-            <ButtonLink
-              icon="assignment"
-              size="sm"
-              variant="soft"
-              to={withId(ROUTES.tech.job, d.replacementPurchase.appointmentId)}
-            >
-              Mở khảo sát mua thiết bị
-            </ButtonLink>
-          )}
+          <PurchaseNextLink next={purchaseNext(d.replacementPurchase)} visitId={visit.visitId} />
         </>
       )}
       {open &&
@@ -258,6 +268,7 @@ function DamageForm({
   const record = useRecordDamageMutation()
   const once = useOnce()
   const photos = visitEvidence(visit)
+  const getUrl = useCallback((evidenceId: string) => getEvidenceUrl(visit.visitId, evidenceId), [visit.visitId])
   const [draft, setDraft] = useState<DamageDraft>(emptyDamage)
   const [error, setError] = useState<string | null>(null)
   const busy = record.isPending
@@ -322,25 +333,15 @@ function DamageForm({
           <legend className="text-body text-fg">
             Ảnh của buổi này (1 đến {EVIDENCE_MAX}, đã chọn {draft.evidenceIds.length})
           </legend>
-          {photos.map((e, i) => {
-            const picked = draft.evidenceIds.includes(e.evidenceId)
-            return (
-              <Checkbox
-                key={e.evidenceId}
-                label={`Ảnh ${i + 1}${e.caption ? `: ${e.caption}` : ''}`}
-                description={formatMoment(e.addedAt)}
-                checked={picked}
-                disabled={busy || (!picked && draft.evidenceIds.length >= EVIDENCE_MAX)}
-                onChange={() =>
-                  update({
-                    evidenceIds: picked
-                      ? draft.evidenceIds.filter((x) => x !== e.evidenceId)
-                      : [...draft.evidenceIds, e.evidenceId],
-                  })
-                }
-              />
-            )
-          })}
+          <p className="text-meta text-fg-2">Bấm vào ảnh để chọn hoặc bỏ chọn.</p>
+          <ServicePhotoPicker
+            photos={photos}
+            getUrl={getUrl}
+            selected={draft.evidenceIds}
+            max={EVIDENCE_MAX}
+            disabled={busy}
+            onChange={(evidenceIds) => update({ evidenceIds })}
+          />
         </fieldset>
       ) : (
         <p className="text-meta text-warn">
@@ -360,39 +361,63 @@ function DamageForm({
   )
 }
 
-/** Hỏi khách tại chỗ: đồng ý thì mở mua thiết bị mới (hợp đồng mới), không đồng ý thì ghi lý do. Không có lựa chọn mặc định */
+/**
+ * Hỏi khách tại chỗ: đồng ý thì mở mua thiết bị mới (hợp đồng mới), không đồng ý thì ghi lý do. Không có lựa chọn mặc định. Mở mua phải
+ * trả lời rõ thiết bị thay thế có cần thay đổi gì không; có thay đổi thì backend không mở gì và báo cần khảo sát mới
+ */
 function PurchaseDecision({ visitId, device }: { visitId: string; device: DamagedDeviceView }) {
   const start = useStartDevicePurchaseMutation()
   const decline = useDeclineDevicePurchaseMutation()
   const once = useOnce()
   const [mode, setMode] = useState<'agree' | 'confirm' | 'decline' | null>(null)
   const [note, setNote] = useState('')
+  const [changes, setChanges] = useState<ChangesDraft>(emptyChanges)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ text: string; appointmentId: string | null } | null>(null)
+  const [surveyRequired, setSurveyRequired] = useState<{ reasons: string[]; missing: string[] } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; next: PurchaseNext | null } | null>(null)
   const busy = start.isPending || decline.isPending
   const id = `purchase-${device.assetId}`
   const name = `${device.manufacturer} ${device.model}, serial ${device.serialNumber ?? ''}`
 
+  function review() {
+    const problem = changesError(changes)
+    if (problem) return setError(problem)
+    setError(null)
+    setMode('confirm')
+  }
+
   function agree() {
     void once(async () => {
       setError(null)
+      setSurveyRequired(null)
       try {
-        const done = await start.mutateAsync({ visitId, assetId: device.assetId, body: purchaseBody(device, note) })
+        // Gửi lại cùng thân lệnh khi mạng lỗi là an toàn: backend trả lần mua đang mở (created false), không mở thêm
+        const done = await start.mutateAsync({
+          visitId,
+          assetId: device.assetId,
+          body: purchaseBody(device, note, changes),
+        })
+        const next = openedPurchaseNext(done)
         setMode(null)
-        if (!hasAppointment(done.appointmentId))
-          return setNotice({
-            text: 'Đã có lần mua đang mở nhưng chưa có lịch khảo sát cho bạn. Liên hệ văn phòng Smart Solar để xếp lịch.',
-            appointmentId: null,
-          })
         setNotice({
-          text: done.created
-            ? 'Đã mở mua thiết bị thay thế. Mở khảo sát mua thiết bị để xác nhận thiết bị mới lắp được theo biên bản khảo sát hiện hữu (không đo lại), rồi lập báo giá và hợp đồng mới.'
-            : 'Thiết bị đã có lần mua đang mở, không mở thêm. Mở lại khảo sát đã có.',
-          appointmentId: done.appointmentId,
+          text:
+            next?.kind === 'legacy-survey'
+              ? 'Thiết bị đã có lần mua đang mở từ trước, còn chờ lịch khảo sát cũ. Mở lịch đó để dùng biên bản khảo sát gốc, rồi lập báo giá.'
+              : done.created
+                ? 'Đã mở mua thiết bị thay thế. Dùng biên bản khảo sát gốc, không khảo sát lại: lập báo giá thiết bị thay thế, rồi hợp đồng mới.'
+                : 'Thiết bị đã có lần mua đang mở, không mở thêm. Làm tiếp báo giá của lần mua đó.',
+          next,
         })
         toast.success(done.created ? 'Đã mở mua thiết bị thay thế.' : 'Thiết bị đã có lần mua đang mở.')
       } catch (e) {
+        if (isApiError(e) && e.code === 'AFTER_SALES_REPLACEMENT_SURVEY_REQUIRED') {
+          setMode(null)
+          setSurveyRequired(surveyRequiredDetails(e.details))
+          return
+        }
+        // Lỗi kiểm dữ liệu (thiếu xác nhận thay đổi): quay lại mẫu, giữ những gì đã nhập
+        if (isApiError(e) && e.code === 'AFTER_SALES_VALIDATION_FAILED') setMode('agree')
         setError(writeError(e))
       }
     })
@@ -406,9 +431,10 @@ function PurchaseDecision({ visitId, device }: { visitId: string; device: Damage
       try {
         await decline.mutateAsync({ visitId, assetId: device.assetId, body: declineBody(device, reason) })
         setMode(null)
+        setSurveyRequired(null)
         setNotice({
           text: 'Đã ghi khách không mua. Thiết bị vẫn ghi là hư; hạng mục thay thiết bị không làm và không tính tiền.',
-          appointmentId: null,
+          next: null,
         })
       } catch (e) {
         setError(writeError(e))
@@ -428,6 +454,7 @@ function PurchaseDecision({ visitId, device }: { visitId: string; device: Damage
           </Button>
         </div>
       )}
+      {surveyRequired && mode === null && !notice && <SurveyRequiredNotice {...surveyRequired} />}
       {(mode === 'agree' || mode === 'confirm') && (
         <div className="space-y-3 rounded-container border border-line p-3">
           <p className="text-body text-fg">
@@ -435,6 +462,15 @@ function PurchaseDecision({ visitId, device }: { visitId: string; device: Damage
             bị mới. Hợp đồng hiện tại và bảo hành của thiết bị cũ giữ nguyên, không chuyển sang thiết bị mới. Thiết bị
             cũ chỉ thành Đã thay khi khách nghiệm thu thiết bị mới.
           </p>
+          <ChangesField
+            name={`${id}-changes`}
+            value={changes}
+            disabled={busy || mode === 'confirm'}
+            onChange={(next) => {
+              setChanges(next)
+              setError(null)
+            }}
+          />
           <Field label="Ghi chú" htmlFor={`${id}-note`} optional>
             <Textarea
               id={`${id}-note`}
@@ -446,7 +482,11 @@ function PurchaseDecision({ visitId, device }: { visitId: string; device: Damage
             />
           </Field>
           {mode === 'confirm' && (
-            <Notice tone="warn">Khách đã đồng ý mua thiết bị mới? Mở mua thiết bị thay thế cho {name}.</Notice>
+            <Notice tone="warn">
+              {changes.answer === 'none'
+                ? `Khách đã đồng ý mua thiết bị mới? Mở mua thiết bị thay thế cho ${name}, dùng biên bản khảo sát gốc.`
+                : `Có thay đổi nên hệ thống sẽ không mở mua cho ${name} mà báo cần khảo sát mới. Vẫn gửi?`}
+            </Notice>
           )}
           <div className="flex flex-wrap gap-2">
             <Button
@@ -462,7 +502,7 @@ function PurchaseDecision({ visitId, device }: { visitId: string; device: Damage
               icon="check_circle"
               variant="primary"
               disabled={busy}
-              onClick={() => (mode === 'confirm' ? agree() : setMode('confirm'))}
+              onClick={() => (mode === 'confirm' ? agree() : review())}
             >
               {busy ? 'Đang ghi…' : mode === 'confirm' ? 'Khách đồng ý, mở mua' : 'Ghi khách đồng ý'}
             </Button>
@@ -501,11 +541,9 @@ function PurchaseDecision({ visitId, device }: { visitId: string; device: Damage
       {notice && (
         <Notice tone="ok">
           {notice.text}
-          {notice.appointmentId && (
+          {notice.next && (
             <span className="mt-2 block">
-              <ButtonLink icon="assignment" size="sm" variant="soft" to={withId(ROUTES.tech.job, notice.appointmentId)}>
-                Mở khảo sát mua thiết bị
-              </ButtonLink>
+              <PurchaseNextLink next={notice.next} visitId={visitId} />
             </span>
           )}
         </Notice>

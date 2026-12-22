@@ -12,7 +12,8 @@ import { getStaffOnSiteSurveyAttachmentUrl } from '@/services/onSiteSurveyServic
 import { errorMessage } from '@/services/api/errors'
 
 // Biên bản khảo sát tại công trình cho kinh doanh / quản lý, chỉ đọc. Chưa có biên bản thì không hiện gì
-// (khối Tình hình đã cho biết lịch khảo sát đang ở đâu)
+// (khối Tình hình đã cho biết lịch khảo sát đang ở đâu). Biên bản của lần mua thiết bị thay thế có thể kế thừa biên bản gốc của công
+// trình hiện hữu (backend dc7dc5a, `reusedFromReportId`): ghi rõ nguồn và lần; không có đường đọc biên bản theo mã nên không dẫn link
 export function OnSiteSurveyResultPanel({ surveyRequestId, enabled }: { surveyRequestId: string; enabled: boolean }) {
   const query = useStaffOnSiteSurveyQuery(surveyRequestId, { enabled })
   const getUrl = useCallback(
@@ -46,6 +47,12 @@ export function OnSiteSurveyResultPanel({ surveyRequestId, enabled }: { surveyRe
         }
       />
       <PanelBody className="space-y-6">
+        {survey.reusedFromReportId && (
+          <p className="text-body text-fg-2">
+            Kế thừa biên bản khảo sát gốc của hệ thống hiện hữu
+            {survey.reusedFromVersion ? ` (lần ${survey.reusedFromVersion})` : ''}, không khảo sát lại.
+          </p>
+        )}
         {survey.status === 'COMPLETED' ? (
           <>
             <OnSiteSurveySummary survey={survey} />

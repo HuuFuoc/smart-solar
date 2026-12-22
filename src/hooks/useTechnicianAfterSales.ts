@@ -281,7 +281,7 @@ export function useDamagedDevicesQuery(visitId: string, enabled: boolean) {
   })
 }
 
-/** Lệnh trên thiết bị hư: tải lại buổi hẹn, thiết bị hư, phiếu nhận và lịch khảo sát (mở mua thì có lịch khảo sát mới) */
+/** Lệnh trên thiết bị hư: tải lại buổi hẹn, thiết bị hư, phiếu nhận và việc của kỹ thuật viên (lần mua cũ còn lịch khảo sát) */
 function useDamageWrite<V, R>(write: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient()
   return useMutation<R, ApiError, V>({
@@ -311,8 +311,9 @@ export const useDeclineDevicePurchaseMutation = () =>
       visitService.declineDevicePurchase(visitId, assetId, body),
   )
 
-/** Mua thiết bị thay thế từ buổi trả thiết bị không sửa được (backend 75ce204) */
+/** Mua thiết bị thay thế từ buổi trả thiết bị không sửa được (backend 75ce204; dc7dc5a bắt buộc `changesRequired`) */
 export const useStartPickupPurchaseMutation = () =>
-  useDamageWrite(({ visitId, pickupItemId }: { visitId: string; pickupItemId: string }) =>
-    visitService.startPickupPurchase(visitId, pickupItemId),
+  useDamageWrite(
+    ({ visitId, pickupItemId, body }: { visitId: string; pickupItemId: string; body: { changesRequired: string[] } }) =>
+      visitService.startPickupPurchase(visitId, pickupItemId, body),
   )

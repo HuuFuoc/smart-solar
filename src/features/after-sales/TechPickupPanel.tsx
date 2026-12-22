@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Button, ButtonLink } from '@/components/common/ui/button'
+import { Button } from '@/components/common/ui/button'
 import { Notice } from '@/components/common/ui/lists'
 import { Panel, PanelBody, PanelHeader } from '@/components/common/ui/panel'
 import { PickupReceiptList } from '@/features/after-sales/PickupReceiptList'
@@ -15,22 +15,31 @@ import {
   pickupAwaitingCustomer,
   returnableItems,
 } from '@/features/after-sales/pickupRules'
-import { damageWriteErrorText } from '@/features/after-sales/damagedDeviceRules'
+import {
+  changesError,
+  changesRequiredOf,
+  damageWriteErrorText,
+  emptyChanges,
+  openedPurchaseNext,
+  purchaseNext,
+  surveyRequiredDetails,
+  type ChangesDraft,
+} from '@/features/after-sales/damagedDeviceRules'
+import { ChangesField, PurchaseNextLink, SurveyRequiredNotice } from '@/features/after-sales/ReplacementPurchaseParts'
 import { ErrorLine } from '@/features/installation-projects/formParts'
-import { hasAppointmentId } from '@/features/onsite-survey/replacementSurveyRules'
 import {
   useCancelPickupMutation,
   useReturnPickupItemMutation,
   useStartPickupPurchaseMutation,
 } from '@/hooks/useTechnicianAfterSales'
-import { ROUTES, withId } from '@/routes/paths'
 import { errorMessage, isApiError } from '@/services/api/errors'
 import type { PickupItemView, PickupReceiptView } from '@/types/res/equipmentPickupRes'
 import type { TechnicianVisitView } from '@/types/res/technicianAfterSalesRes'
 
 // Thiết bị mang đi sửa trong buổi sửa / làm lại. Kỹ thuật viên không lập phiếu nhận mới trên web nữa; khối chỉ hiện khi đã có
 // phiếu nhận để rút phiếu khách chưa xác nhận và lắp lại thiết bị đã về. Thiết bị sửa không được thì khách có thể mua thiết bị mới
-// thay thế theo hợp đồng mới (backend 75ce204): mở lần mua rồi sang màn xác nhận lắp được của lịch khảo sát backend xếp
+// thay thế theo hợp đồng mới (backend 75ce204, dc7dc5a): xác nhận rõ có cần thay đổi không, mở lần mua (cả ở buổi trả đã báo cáo), rồi
+// sang thẳng báo giá bằng biên bản khảo sát gốc, không lịch khảo sát
 
 export function TechPickupPanel({ visit, receipts }: { visit: TechnicianVisitView; receipts: PickupReceiptView[] }) {
   const cancel = useCancelPickupMutation()
@@ -152,34 +161,46 @@ function PickupPurchaseAction({
   const start = useStartPickupPurchaseMutation()
   const sending = useRef(false)
   const [confirming, setConfirming] = useState(false)
+  const [changes, setChanges] = useState<ChangesDraft>(emptyChanges)
   const [error, setError] = useState<string | null>(null)
+  const [surveyRequired, setSurveyRequired] = useState<{ reasons: string[]; missing: string[] } | null>(null)
   const open = openPurchaseOf(item)
-  const appointmentId = open?.appointmentId ?? null
 
   if (open)
-    return hasAppointmentId(appointmentId) ? (
+    return purchaseNext(open) ? (
       <div className="pt-2">
-        <ButtonLink icon="fact_check" size="sm" variant="soft" to={withId(ROUTES.tech.job, appointmentId!)}>
-          Mở khảo sát mua thiết bị
-        </ButtonLink>
+        <PurchaseNextLink next={purchaseNext(open)} visitId={visit.visitId} />
       </div>
     ) : null
   if (!canOfferPickupPurchase(visit, receipt, item)) return null
 
   async function agree() {
+    const problem = changesError(changes)
+    if (problem) return setError(problem)
     if (sending.current) return
     sending.current = true
     setError(null)
+    setSurveyRequired(null)
     try {
-      const done = await start.mutateAsync({ visitId: visit.visitId, pickupItemId: item.pickupItemId })
+      // Gửi lại khi mạng lỗi là an toàn: backend trả lần mua đang mở (created false), không mở thêm
+      const done = await start.mutateAsync({
+        visitId: visit.visitId,
+        pickupItemId: item.pickupItemId,
+        body: { changesRequired: changesRequiredOf(changes) },
+      })
       setConfirming(false)
+      const next = openedPurchaseNext(done)
       toast.success(done.created ? 'Đã mở mua thiết bị thay thế.' : 'Thiết bị đã có lần mua đang mở, không mở thêm.', {
-        description: hasAppointmentId(done.appointmentId)
-          ? 'Mở khảo sát mua thiết bị để xác nhận thiết bị mới lắp được.'
-          : 'Chưa có lịch khảo sát cho bạn. Liên hệ văn phòng để xếp lịch.',
+        description:
+          next?.kind === 'legacy-survey'
+            ? 'Lần mua cũ còn chờ lịch khảo sát: mở lịch đó để dùng biên bản khảo sát gốc.'
+            : 'Dùng biên bản khảo sát gốc, không khảo sát lại. Lập báo giá thiết bị thay thế.',
       })
     } catch (e) {
-      setError((isApiError(e) ? damageWriteErrorText(e.code) : null) ?? errorMessage(e))
+      if (isApiError(e) && e.code === 'AFTER_SALES_REPLACEMENT_SURVEY_REQUIRED') {
+        setConfirming(false)
+        setSurveyRequired(surveyRequiredDetails(e.details))
+      } else setError((isApiError(e) ? damageWriteErrorText(e.code) : null) ?? errorMessage(e))
     } finally {
       sending.current = false
     }
@@ -191,6 +212,17 @@ function PickupPurchaseAction({
         <Notice tone="warn" title="Khách đồng ý mua thiết bị mới?">
           Thiết bị mới thuộc hợp đồng mới, khách trả đủ giá; bảo hành và gói của hợp đồng cũ không chuyển sang. Thiết bị
           cũ {item.originalSerialNumber} chỉ thành Đã thay khi khách nghiệm thu thiết bị mới.
+          <span className="mt-3 block">
+            <ChangesField
+              name={`pickup-changes-${item.pickupItemId}`}
+              value={changes}
+              disabled={start.isPending}
+              onChange={(next) => {
+                setChanges(next)
+                setError(null)
+              }}
+            />
+          </span>
           <span className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" disabled={start.isPending} onClick={() => setConfirming(false)}>
               Thôi
@@ -216,6 +248,7 @@ function PickupPurchaseAction({
           </span>
         </div>
       )}
+      {surveyRequired && !confirming && <SurveyRequiredNotice {...surveyRequired} />}
       <ErrorLine message={error} />
     </div>
   )

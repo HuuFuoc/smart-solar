@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 640" role="img" aria-label="Sơ đồ điện thiết bị đo dòng: nguồn DC qua ACS712 tới quạt DC, tín hiệu OUT qua cầu chia áp 10k/10k vào GPIO34 của ESP32, ESP32 gửi số đo qua Wi-Fi về backend Smart Solar" font-family="Arial, 'Segoe UI', sans-serif" font-size="15" fill="#101418">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#101418"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1240e0"/></marker>
+  </defs>
+  <rect width="1420" height="640" fill="#ffffff"/>
+  <text x="40" y="46" font-size="24" font-weight="700">Smart Solar: sơ đồ điện thiết bị đo dòng IoT (ESP32 + ACS712)</text>
+
+  <g font-size="16" font-weight="700" text-anchor="middle">
+    <text x="230" y="112" fill="#1240e0">Mạch DC cần đo</text>
+    <text x="530" y="112">Cảm biến dòng</text>
+    <text x="765" y="112">Chia áp và lọc nhiễu</text>
+    <text x="1005" y="112">Vi điều khiển</text>
+    <text x="1280" y="112">Nguồn và đường dữ liệu</text>
+  </g>
+
+  <!-- Mach cong suat -->
+  <g fill="none" stroke="#1240e0" stroke-width="4" stroke-linejoin="round">
+    <path d="M110 368V220H440"/>
+    <path d="M440 400H320V580H110V432"/>
+    <path d="M240 220H285" marker-end="url(#b)"/>
+  </g>
+  <circle cx="110" cy="400" r="32" fill="#fff" stroke="#1240e0" stroke-width="3"/>
+  <g font-size="22" font-weight="700" text-anchor="middle" fill="#1240e0"><text x="110" y="396">+</text><text x="110" y="419">−</text></g>
+  <text x="156" y="406">Nguồn DC</text>
+  <text x="265" y="204" text-anchor="middle" font-weight="700" fill="#1240e0">I</text>
+  <circle cx="320" cy="490" r="36" fill="#fff" stroke="#1240e0" stroke-width="3"/>
+  <g fill="#1240e0"><ellipse cx="320" cy="474" rx="8" ry="14"/><ellipse cx="320" cy="474" rx="8" ry="14" transform="rotate(120 320 490)"/><ellipse cx="320" cy="474" rx="8" ry="14" transform="rotate(240 320 490)"/></g><circle cx="320" cy="490" r="5" fill="#fff" stroke="#1240e0" stroke-width="2"/>
+  <text x="370" y="495">Quạt DC</text>
+
+  <!-- ACS712 -->
+  <rect x="440" y="150" width="180" height="300" rx="4" fill="#eef2ff" stroke="#101418" stroke-width="2"/>
+  <text x="530" y="178" text-anchor="middle" font-size="17" font-weight="700">ACS712</text>
+  <text x="530" y="197" text-anchor="middle" font-size="13">loại 20A hoặc 30A</text>
+  <path d="M440 220H490V400H440" fill="none" stroke="#1240e0" stroke-width="4"/><path d="M490 290V325" stroke="#1240e0" stroke-width="4" marker-end="url(#b)"/>
+  <path d="M524 214V418" stroke="#101418" stroke-width="1.5" stroke-dasharray="6 5"/><text x="524" y="438" text-anchor="middle" font-size="13">cách ly điện</text>
+  <rect x="546" y="289" width="50" height="42" fill="#fff" stroke="#101418" stroke-width="1.5"/><text x="571" y="315" text-anchor="middle" font-size="14">Hall</text>
+  <path d="M596 310H620" stroke="#b34a00" stroke-width="2.5"/>
+  <g font-size="14" font-weight="700"><text x="432" y="209" text-anchor="end">IP+</text><text x="432" y="389" text-anchor="end">IP−</text><text x="627" y="211">VCC</text><text x="627" y="301">OUT</text><text x="627" y="391">GND</text></g>
+
+  <!-- 5V -->
+  <path d="M620 220H900" stroke="#c8201e" stroke-width="2.5"/><text x="765" y="211" text-anchor="middle" fill="#c8201e" font-weight="700">5 V</text>
+
+  <!-- Tin hieu -->
+  <path d="M620 310H900M770 310V390M830 310V418" fill="none" stroke="#b34a00" stroke-width="2.5"/>
+  <rect x="665" y="298" width="70" height="24" fill="#fff" stroke="#b34a00" stroke-width="2.5"/><text x="700" y="288" text-anchor="middle">R1 10 kΩ</text>
+  <circle cx="770" cy="310" r="5" fill="#b34a00"/><circle cx="830" cy="310" r="5" fill="#b34a00"/>
+
+  <!-- GND -->
+  <g fill="none" stroke="#101418" stroke-width="2.5">
+    <path d="M620 400H650V520H960V480M770 460V520M830 430V520M715 520V542"/>
+    <path d="M699 542H731M705 549H725M711 556H719"/>
+    <rect x="758" y="390" width="24" height="70" fill="#fff" stroke="#b34a00"/>
+    <path d="M814 418H846M814 430H846" stroke-width="3.5"/>
+  </g>
+  <circle cx="770" cy="520" r="5"/><circle cx="830" cy="520" r="5"/><circle cx="715" cy="520" r="5"/>
+  <text x="748" y="421" text-anchor="end">R2</text><text x="748" y="440" text-anchor="end">10 kΩ</text>
+  <text x="851" y="419" font-size="13">C1</text><text x="851" y="437" font-size="13">100 nF</text>
+  <text x="742" y="552">GND chung của ESP32 và ACS712</text>
+
+  <!-- ESP32 -->
+  <rect x="900" y="150" width="210" height="330" rx="4" fill="#eef2ff" stroke="#101418" stroke-width="2"/>
+  <text x="1005" y="180" text-anchor="middle" font-size="17" font-weight="700">ESP32 DevKit</text>
+  <g font-size="14" font-weight="700"><text x="910" y="225">5V (VIN)</text><text x="910" y="315">GPIO34</text><text x="960" y="470" text-anchor="middle">GND</text><text x="1101" y="225" text-anchor="end">USB</text><text x="1101" y="345" text-anchor="end">Wi-Fi</text></g>
+  <text x="910" y="333" font-size="13">ADC1_CH6</text>
+
+  <!-- Nguon va du lieu -->
+  <path d="M1110 220H1180" stroke="#c8201e" stroke-width="2.5"/>
+  <g fill="#fff" stroke="#101418" stroke-width="2"><rect x="1180" y="190" width="200" height="60" rx="4"/><rect x="1180" y="310" width="200" height="60" rx="4"/><rect x="1180" y="430" width="200" height="60" rx="4"/><rect x="1180" y="550" width="200" height="60" rx="4"/></g>
+  <g text-anchor="middle" font-weight="700"><text x="1280" y="216">Adapter USB</text><text x="1280" y="336">Router Wi-Fi</text><text x="1280" y="456">Backend Smart Solar</text><text x="1280" y="576">Web và app khách</text></g>
+  <g text-anchor="middle" font-size="13"><text x="1280" y="236">5 V, từ 1 A</text><text x="1280" y="356">2,4 GHz</text><text x="1280" y="476">lưu PostgreSQL</text><text x="1280" y="596">dòng điện, lịch sử</text></g>
+  <g fill="none" stroke="#101418" stroke-width="2" stroke-dasharray="7 5"><path d="M1110 340H1178" marker-end="url(#a)"/><path d="M1205 370V428" marker-end="url(#a)"/><path d="M1205 490V548" marker-end="url(#a)"/></g>
+  <g font-size="14"><text x="1218" y="405">HTTPS POST, 10 giây/lần</text><text x="1218" y="525">đọc số đo</text></g>
+</svg>

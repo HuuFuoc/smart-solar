@@ -1,11 +1,11 @@
 import type { ReplacementCompatibilityRequest } from '@/types/req/technicianOnSiteSurveyReq'
 import type { ReplacementSurveyBasisView } from '@/types/res/technicianOnSiteSurveyRes'
 
-// Khảo sát rút gọn của lần mua thiết bị thay thế (backend 75ce204, OnSiteSurveyReplacementCompatibility.cs). Lần mua mở tại công trình
-// (thiết bị hư) hoặc từ buổi trả thiết bị không sửa được đều là một yêu cầu khảo sát REPLACEMENT_PURCHASE có lịch khảo sát của chính kỹ
-// thuật viên. Thay vì đo lại, kỹ thuật viên xác nhận tại chỗ thiết bị thay thế không cần đổi kết cấu, đấu nối điện hay cấu hình, đánh
-// giá lại ba tiêu chí và chụp một ảnh; backend chép số đo của biên bản gốc (không chép bảng vật tư, giỏ hàng hay giá). Không xác nhận
-// được thì khảo sát đầy đủ trên cùng lịch hẹn. Chỉ import kiểu để chạy được bằng node --test
+// Biên bản khảo sát của lần mua thiết bị thay thế (backend 75ce204, dc7dc5a). Từ dc7dc5a lần mua mới không có lịch khảo sát: biên bản gốc
+// của công trình hiện hữu được dùng lại ngay khi mở (số đo, vật cản, ba tiêu chí, kết luận lắp được), không chép bảng vật tư, giỏ hay giá.
+// Chỉ lần mua mở trước bản đó còn chờ lịch khảo sát cũ (`awaitsSurvey`): kỹ thuật viên bấm một lần "Dùng biên bản khảo sát gốc" với
+// `changesRequired: []` (không còn ba tiêu chí, không cần ảnh mới); thành công thì lịch đó thành CANCELLED (lý do SURVEY_REUSED, không
+// phải giao dịch bị huỷ) và lần mua sang báo giá. Có thay đổi thì khảo sát đầy đủ trên cùng lịch. Chỉ import kiểu để chạy được bằng node --test
 
 export const CHANGE_KINDS = [
   { value: 'STRUCTURAL', label: 'Kết cấu, giá đỡ hoặc vị trí lắp' },
@@ -13,19 +13,6 @@ export const CHANGE_KINDS = [
   { value: 'CONFIGURATION', label: 'Cấu hình hệ thống (chuỗi pin, công suất, chủng loại)' },
 ] as const
 export type ChangeKind = (typeof CHANGE_KINDS)[number]['value']
-
-export const CRITERIA = [
-  ['fireSafetySuitability', 'An toàn PCCC'],
-  ['structuralSuitability', 'Kết cấu mái'],
-  ['electricalSuitability', 'Khả năng đấu nối điện'],
-] as const
-export type CriterionKey = (typeof CRITERIA)[number][0]
-export type Suitability = 'SUITABLE' | 'NOT_SUITABLE'
-
-export const FEASIBILITY_REASONS_MAX = 2000
-export const COMPATIBILITY_NOTES_MAX = 1000
-/** Hạng mục ảnh mặc định của backend; gửi rõ để không phụ thuộc mặc định */
-export const COMPATIBILITY_EVIDENCE_CATEGORY = 'SITE'
 
 /**
  * Màn nào cho lịch khảo sát mua thiết bị, theo đúng trạng thái backend trả:
@@ -56,6 +43,7 @@ const REASONS: Record<string, string> = {
     'Biên bản khảo sát gốc thiếu số đo hoặc tiêu chí bắt buộc (biên bản cũ chưa có tiêu chí PCCC chẳng hạn).',
   ORIGINAL_SURVEY_NOT_FEASIBLE:
     'Biên bản khảo sát gốc không kết luận lắp được với cả ba tiêu chí phù hợp, nên không dùng lại được.',
+  CRITERION_NOT_SUITABLE: 'Có tiêu chí được đánh giá không phù hợp: cần khảo sát lại tại công trình.',
 }
 
 /** Lý do phải khảo sát đầy đủ, bằng tiếng Việt; mã lạ thì ghi câu chung, không hiện mã */
@@ -73,74 +61,28 @@ export function reassessmentDetails(details: unknown): { reasons: string[]; miss
   return { reasons, missing }
 }
 
-export type CompatibilityDraft = {
-  /** null: chưa trả lời; 'none': không cần đổi gì; 'some': có thay đổi (phải khảo sát đầy đủ) */
-  changes: 'none' | 'some' | null
-  changeKinds: ChangeKind[]
-  fireSafetySuitability: Suitability | null
-  structuralSuitability: Suitability | null
-  electricalSuitability: Suitability | null
-  feasibilityReasons: string
-  notes: string
-}
+/** null: chưa trả lời; 'none': không cần đổi gì; 'some': có thay đổi (phải khảo sát đầy đủ). Cùng dạng với xác nhận lúc mở mua */
+export type CompatibilityDraft = { answer: 'none' | 'some' | null; kinds: ChangeKind[] }
 
-/** Không chọn sẵn gì: kỹ thuật viên phải tự trả lời và tự đánh giá cả ba tiêu chí */
-export const emptyCompatibility = (): CompatibilityDraft => ({
-  changes: null,
-  changeKinds: [],
-  fireSafetySuitability: null,
-  structuralSuitability: null,
-  electricalSuitability: null,
-  feasibilityReasons: '',
-  notes: '',
-})
+/** Không chọn sẵn gì: kỹ thuật viên phải tự trả lời */
+export const emptyCompatibility = (): CompatibilityDraft => ({ answer: null, kinds: [] })
 
-/** Như OnSiteSurveyVocabulary.DeriveFeasibility: một tiêu chí không phù hợp là không lắp được; chưa đủ ba thì chưa có kết luận */
-export function compatibilityResult(d: Pick<CompatibilityDraft, CriterionKey>): 'FEASIBLE' | 'NOT_FEASIBLE' | null {
-  const values = CRITERIA.map(([key]) => d[key])
-  if (values.some((v) => v === 'NOT_SUITABLE')) return 'NOT_FEASIBLE'
-  return values.every((v) => v === 'SUITABLE') ? 'FEASIBLE' : null
-}
-
-/**
- * Kiểm trước khi gửi. `hasPhoto`: đã tải một ảnh mới hoặc biên bản của lần mua đã có ảnh. Có thay đổi thì không gửi xác nhận (backend
- * chắc chắn trả 409 và không ghi gì): chuyển sang khảo sát đầy đủ
- */
-export function compatibilityError(d: CompatibilityDraft, hasPhoto: boolean): string | null {
-  if (d.changes === null)
+/** Kiểm trước khi gửi. Có thay đổi thì không gửi (backend chắc chắn trả 409 và không ghi gì): chuyển sang khảo sát đầy đủ */
+export function compatibilityError(d: CompatibilityDraft): string | null {
+  if (d.answer === null)
     return 'Trả lời câu hỏi thiết bị thay thế có cần thay đổi kết cấu, đấu nối điện hay cấu hình không.'
-  if (d.changes === 'some') return 'Có thay đổi thì phải khảo sát đầy đủ: bấm Khảo sát đầy đủ.'
-  for (const [key, label] of CRITERIA) if (!d[key]) return `Đánh giá lại tiêu chí ${label} tại chỗ.`
-  const reasons = d.feasibilityReasons.trim()
-  if (compatibilityResult(d) === 'NOT_FEASIBLE' && !reasons)
-    return 'Có tiêu chí không phù hợp: ghi lý do không lắp được.'
-  if (reasons.length > FEASIBILITY_REASONS_MAX) return `Lý do tối đa ${FEASIBILITY_REASONS_MAX} ký tự.`
-  if (d.notes.trim().length > COMPATIBILITY_NOTES_MAX) return `Ghi chú tối đa ${COMPATIBILITY_NOTES_MAX} ký tự.`
-  if (!hasPhoto) return 'Chụp một ảnh vị trí lắp thiết bị thay thế.'
+  if (d.answer === 'some') return 'Có thay đổi thì phải khảo sát đầy đủ: bấm Khảo sát đầy đủ.'
   return null
 }
 
+/** Lý do khảo sát đầy đủ theo các thay đổi đã chọn, cùng mã backend trả (STRUCTURAL_CHANGE_REQUIRED …) */
+export const changeReasons = (kinds: readonly string[]) => [...new Set(kinds)].map((k) => `${k}_CHANGE_REQUIRED`)
+
 /**
- * Thân lệnh POST …/onsite-survey/replacement-compatibility. Chỉ gửi khi không có thay đổi (`changesRequired` rỗng). `revision` chỉ khi
- * biên bản của lần mua đã có bản nháp; lý do không lắp được chỉ gửi khi kết luận là không lắp được
+ * Thân lệnh POST …/onsite-survey/replacement-compatibility (backend dc7dc5a): chỉ `changesRequired: []`. Ba tiêu chí, ảnh, ghi chú,
+ * revision không gửi: backend dùng lại tiêu chí của biên bản gốc và hoàn thành cả bản nháp đang dở (giữ giờ bắt đầu và ảnh)
  */
-export function compatibilityBody(
-  d: CompatibilityDraft,
-  evidenceFileId: string | null,
-  revision: number | null,
-): ReplacementCompatibilityRequest {
-  return {
-    changesRequired: [],
-    fireSafetySuitability: d.fireSafetySuitability,
-    structuralSuitability: d.structuralSuitability,
-    electricalSuitability: d.electricalSuitability,
-    feasibilityReasons: compatibilityResult(d) === 'NOT_FEASIBLE' ? d.feasibilityReasons.trim() : null,
-    evidenceFileId,
-    evidenceCategory: COMPATIBILITY_EVIDENCE_CATEGORY,
-    notes: d.notes.trim() || null,
-    revision,
-  }
-}
+export const compatibilityBody = (): ReplacementCompatibilityRequest => ({ changesRequired: [] })
 
 /** Kết quả khi gửi xác nhận lỗi: màn tiếp theo và câu báo */
 export type CompatibilityFailure =
@@ -153,8 +95,6 @@ export function compatibilityFailure(code: string | null | undefined, details: u
   switch (code) {
     case 'ONSITE_SURVEY_REASSESSMENT_REQUIRED':
       return { kind: 'reassess', ...reassessmentDetails(details) }
-    case 'ONSITE_SURVEY_STALE_REVISION':
-      return { kind: 'reload', message: 'Biên bản vừa được cập nhật ở nơi khác. Đã tải lại, kiểm tra rồi gửi lại.' }
     case 'ONSITE_SURVEY_ALREADY_COMPLETED':
       return {
         kind: 'reload',
@@ -163,21 +103,21 @@ export function compatibilityFailure(code: string | null | undefined, details: u
       }
     case 'ONSITE_SURVEY_NOT_REPLACEMENT_PURCHASE':
       return { kind: 'not-purchase', message: 'Lịch này không phải mua thiết bị thay thế: khảo sát như bình thường.' }
-    case 'ONSITE_SURVEY_EVIDENCE_REQUIRED':
-      return { kind: 'message', message: 'Cần một ảnh mới của vị trí lắp thiết bị thay thế.' }
     case 'ONSITE_APPOINTMENT_NOT_FOUND':
       return { kind: 'message', message: 'Lịch khảo sát này không còn là của bạn. Tải lại trang.' }
+    case 'INVALID_STATE_TRANSITION':
+      return {
+        kind: 'reload',
+        message:
+          'Lịch không còn được giao cho bạn, hoặc yêu cầu khảo sát của lần mua không còn chờ khảo sát. Đã tải lại.',
+      }
     default:
-      if (code?.startsWith('FILE_'))
-        return {
-          kind: 'message',
-          message: 'Ảnh chưa được hệ thống xác minh hoặc đã dùng ở nơi khác. Chụp và tải ảnh khác.',
-        }
       return { kind: 'message', message: null }
   }
 }
 
 const SOURCES: Record<string, string> = {
+  REUSED_ORIGINAL_SURVEY: 'Kế thừa biên bản khảo sát của hệ thống hiện hữu, không khảo sát lại',
   CONFIRMED_ORIGINAL_SURVEY: 'Kế thừa khảo sát hệ thống hiện hữu, xác nhận tại chỗ',
   ON_SITE_MEASUREMENT: 'Đo đạc, đánh giá tại công trình',
   SIMULATION_ESTIMATE: 'Ước tính từ mô phỏng, chưa đo thực tế',

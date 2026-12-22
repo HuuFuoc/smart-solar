@@ -41,7 +41,7 @@ const assetName = (a: InstalledAssetView) => `${assetTypeLabel(a.assetType)} ${a
 
 /**
  * Một thiết bị hỏng hoặc có lần mua thiết bị thay thế (backend 9bff5a9): serial, trạng thái vòng đời, hỏng từ lúc nào, thiết bị mới đã
- * thay, và tiến độ mua (khảo sát, báo giá, hợp đồng riêng). Chỉ dẫn link tới trang khách có quyền xem (yêu cầu gốc, lịch khảo sát,
+ * thay, và tiến độ mua (khảo sát, báo giá, hợp đồng riêng). Chỉ dẫn link tới trang khách có quyền xem (yêu cầu gốc, yêu cầu mua,
  * hợp đồng mới). Bảo hành của thiết bị cũ không chuyển sang thiết bị mới
  */
 function DamagedAssetCard({ asset, assets }: { asset: InstalledAssetView; assets: InstalledAssetView[] }) {
@@ -86,9 +86,14 @@ function DamagedAssetCard({ asset, assets }: { asset: InstalledAssetView; assets
             >
               Xem yêu cầu gốc
             </ButtonLink>
-            {purchase.isOpen && purchase.appointmentId && (
-              <ButtonLink icon="calendar_month" size="sm" variant="soft" to={ROUTES.customer.requests}>
-                Xem lịch khảo sát
+            {purchase.isOpen && (
+              <ButtonLink
+                icon="request_quote"
+                size="sm"
+                variant="soft"
+                to={withId(ROUTES.customer.request, purchase.surveyRequestId)}
+              >
+                Xem yêu cầu mua thiết bị
               </ButtonLink>
             )}
           </div>

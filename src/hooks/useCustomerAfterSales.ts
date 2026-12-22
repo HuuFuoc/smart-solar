@@ -64,12 +64,15 @@ export function usePurchaseMutation() {
     mutationFn: afterSalesService.purchase,
     onSuccess: (view) =>
       queryClient.setQueryData(customerAfterSalesKeys.payment(view.checkout.paymentAttemptId), view.checkout),
-    // Lỗi gói ngừng bán / hợp đồng đã thanh toán / tấm pin vừa có người mua cũng cần danh sách mới (kể cả số tấm còn mua được)
-    onSettled: () =>
-      Promise.all([
+    // Lỗi gói ngừng bán / hợp đồng đã thanh toán / tấm pin vừa có người mua cũng cần danh sách mới (kể cả số tấm còn mua được), và đợi
+    // có số mới rồi mới cho chọn lại. Mua được thì tải lại ở nền: có đơn là mở ngay mã QR, không bắt khách chờ
+    onSettled: (_view, error) => {
+      const refresh = Promise.all([
         queryClient.invalidateQueries({ queryKey: customerAfterSalesKeys.all }),
         queryClient.invalidateQueries({ queryKey: customerContractKeys.all }),
-      ]),
+      ])
+      return error ? refresh : undefined
+    },
   })
 }
 
