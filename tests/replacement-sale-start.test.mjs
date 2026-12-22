@@ -36,6 +36,8 @@ describe('Buổi kiểm tra đã gửi kết quả (backend dc7dc5a)', () => {
     assert.equal(isReportedInspection(v()), true)
     assert.equal(canWorkOnDamage(v()), true)
     assert.equal(canWorkOnDamage(v({ assignmentStatus: 'ACCEPTED' })), true)
+    // Máy chủ thật: phân công COMPLETED không có trong view buổi hẹn nên assignmentStatus là null
+    assert.equal(canWorkOnDamage(v({ assignmentStatus: null })), true)
   })
   test('buổi của người khác, buổi sửa đã báo cáo hoặc buổi kiểm tra chưa gửi kết quả thì không', () => {
     assert.equal(canWorkOnDamage(v({ assignmentStatus: 'DECLINED' })), false)

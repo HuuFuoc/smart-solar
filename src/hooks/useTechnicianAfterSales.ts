@@ -281,23 +281,34 @@ export function useDamagedDevicesQuery(visitId: string, enabled: boolean) {
   })
 }
 
-/** Lệnh trên thiết bị hư: tải lại buổi hẹn, thiết bị hư, phiếu nhận và việc của kỹ thuật viên (lần mua cũ còn lịch khảo sát) */
-function useDamageWrite<V, R>(write: (variables: V) => Promise<R>) {
+/**
+ * Lệnh trên thiết bị hư: tải lại buổi hẹn, thiết bị hư, phiếu nhận và việc của kỹ thuật viên (lần mua cũ còn lịch khảo sát). Không chờ tải
+ * lại xong mới trả: nút "Đang ghi…" chỉ kéo dài bằng lệnh ghi, dữ liệu mới về sau
+ */
+function useDamageWrite<V, R>(write: (variables: V) => Promise<R>, onSuccess?: (result: R, variables: V) => void) {
   const queryClient = useQueryClient()
   return useMutation<R, ApiError, V>({
     mutationFn: write,
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all }),
-        queryClient.invalidateQueries({ queryKey: technicianJobKeys.all }),
-      ]),
+    onSuccess,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: technicianAfterSalesKeys.all })
+      void queryClient.invalidateQueries({ queryKey: technicianJobKeys.all })
+    },
   })
 }
 
-export const useRecordDamageMutation = () =>
-  useDamageWrite(({ visitId, body }: { visitId: string; body: Parameters<typeof visitService.recordDamage>[1] }) =>
-    visitService.recordDamage(visitId, body),
+export function useRecordDamageMutation() {
+  const queryClient = useQueryClient()
+  return useDamageWrite(
+    ({ visitId, body }: { visitId: string; body: Parameters<typeof visitService.recordDamage>[1] }) =>
+      visitService.recordDamage(visitId, body),
+    // Thiết bị backend trả sau khi ghi: thay ngay trong danh sách để không thấy lại nút Ghi hư hỏng trong lúc chờ tải lại
+    (device, { visitId }) =>
+      queryClient.setQueryData<DamagedDeviceView[]>(technicianAfterSalesKeys.damagedDevices(visitId), (list) =>
+        list?.map((d) => (d.assetId === device.assetId ? device : d)),
+      ),
   )
+}
 
 export const useStartDevicePurchaseMutation = () =>
   useDamageWrite<

@@ -33,6 +33,7 @@ import {
   REPLACEMENT_SALE_START_BLOCKED,
   onlyReplacementSaleLeft,
   repairMethodsOf,
+  replacementSaleItems,
 } from '@/features/after-sales/technicianVisitRules'
 import { RepairQuotationDialog } from '@/features/after-sales/RepairQuotationDialog'
 import { DamagedDevicesPanel } from '@/features/after-sales/DamagedDevicesPanel'
@@ -87,7 +88,11 @@ function trackerSteps(v: TechnicianVisitView): TrackerStep[] {
 }
 
 // Đỏ khi kỹ thuật viên phải làm ngay, xanh lá khi đã ổn
-function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): TrackerNext | null {
+function nextStep(
+  v: TechnicianVisitView,
+  receipts: PickupReceiptView[],
+  methods: Record<string, string | null>,
+): TrackerNext | null {
   // Chưa nhận buổi hẹn: không nhắc ở đây, khối nhận / từ chối bên dưới đã đủ
   if (awaitsAnswer(v)) return null
   if (v.status === 'SCHEDULED') {
@@ -137,6 +142,15 @@ function nextStep(v: TechnicianVisitView, receipts: PickupReceiptView[]): Tracke
       title: 'Đã gửi báo cáo. Bảo hành của hạng mục chưa xét xong',
       body: 'Hệ thống chưa xác định được ai trả chi phí vì còn thiếu thông tin. Xem lý do ở khối Bảo hành theo hợp đồng, sửa chẩn đoán (mã lỗi, cách sửa) rồi bấm Xét lại.',
       action: { label: 'Tới bảo hành', icon: 'verified_user', target: 'visit-warranty' },
+    }
+  // Buổi kiểm tra đã gửi kết quả mà không ở lại: thay thiết bị mới khách tự trả chưa được quyết định. Ghi hư hỏng rồi mời khách mua
+  // ngay ở buổi này (backend dc7dc5a), không hẹn buổi sửa riêng
+  if (v.status === 'REPORTED' && v.purpose === 'INSPECTION' && replacementSaleItems(v.items, methods).length > 0)
+    return {
+      tone: 'danger',
+      title: 'Đã gửi báo cáo. Mời khách mua thiết bị thay thế',
+      body: 'Thiết bị phải thay mới và khách tự trả. Ghi hư hỏng của thiết bị rồi hỏi khách: đồng ý thì mở mua theo hợp đồng mới, không đồng ý thì ghi lý do.',
+      action: { label: 'Tới thiết bị hư hỏng', icon: 'report', target: 'visit-damaged-devices' },
     }
   if (v.status === 'REPORTED') return { tone: 'ok', title: 'Đã gửi báo cáo' }
   if (v.status === 'CUSTOMER_ABSENT')
@@ -251,7 +265,7 @@ export function TechAfterSalesVisitPage() {
     <QueryBoundary query={query}>
       {(v) => {
         const status = technicianVisitMeta(v)
-        const next = nextStep(v, receipts)
+        const next = nextStep(v, receipts, methods)
         const map = v.siteAddress ? addressMapUrl(v.siteAddress) : null
         return (
           <>

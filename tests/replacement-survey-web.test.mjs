@@ -234,6 +234,16 @@ describe('Sau khi gửi báo cáo', () => {
     assert.equal(isOwnVisit({ assignmentStatus: 'PENDING' }), false)
     assert.equal(isOwnVisit({ assignmentStatus: 'REPLACED' }), false)
   })
+  test('view buổi hẹn bỏ phân công COMPLETED (assignmentStatus null): buổi đã báo cáo vẫn là của mình', () => {
+    assert.equal(isOwnVisit({ status: 'REPORTED', assignmentStatus: null }), true)
+    assert.equal(isOwnVisit({ status: 'SCHEDULED', assignmentStatus: null }), false)
+    assert.equal(isOwnVisit({ status: 'REPORTED', assignmentStatus: 'PENDING' }), false)
+  })
+  test('buổi kiểm tra đã báo cáo còn thay thiết bị khách trả thì khung tiến độ dẫn tới thiết bị hư hỏng', () => {
+    const page = readFileSync(new URL('../src/pages/tech/after-sales-visit-page.tsx', import.meta.url), 'utf8')
+    assert.match(page, /replacementSaleItems\(v\.items, methods\)\.length > 0/)
+    assert.match(page, /Mời khách mua thiết bị thay thế/)
+  })
   test('nhận ra hạng mục đóng vì khách mua thiết bị thay thế để nhắc làm tiếp', () => {
     assert.equal(
       boughtReplacement(

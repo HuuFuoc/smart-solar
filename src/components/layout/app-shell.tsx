@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation } from 'react-router'
 import { type Portal } from '@/config/portals'
+import { ROUTES } from '@/routes/paths'
 import { cx } from '@/utils/cx'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Icon } from '@/components/common/stitch-ui/Icon'
@@ -116,10 +117,10 @@ export function AppShell({
       </a>
 
       <header className="rail-dark sticky top-0 z-20 flex h-12 items-center justify-between gap-4 border-b border-line bg-rail px-4 text-fg md:px-6 lg:hidden">
-        <span className="flex items-center gap-2 text-body font-semibold">
+        <Link to={ROUTES.home} className="flex items-center gap-2 rounded-control text-body font-semibold">
           <BrandMark className="size-6" />
           Smart Solar
-        </span>
+        </Link>
         <div className="flex min-w-0 items-center gap-3">
           {collapsedHint && <div className="flex min-w-0 items-center text-meta text-fg-2">{collapsedHint}</div>}
           <button
@@ -203,7 +204,7 @@ function Rail({
         <SidebarBrand
           compact={compact}
           portalName={portal.name}
-          to={portal.home}
+          to={ROUTES.home}
           onClose={onClose}
           closeButtonRef={closeButtonRef}
         />

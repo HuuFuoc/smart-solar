@@ -74,6 +74,25 @@ function milestoneLabel(c: ContractView): string | null {
 
 const sentAt = (c: ContractView) => c.publishedAt ?? c.issuedAt ?? c.signedAt ?? c.paidAt
 
+/**
+ * Lần cập nhật trạng thái gần nhất (ms): backend không trả `updatedAt`, nên lấy mốc mới nhất trong các mốc đã có: gửi, ký, gửi bản ký,
+ * duyệt bản ký, sự kiện của hợp đồng, mở và trả từng khoản, xác nhận tiền. Không tính hạn trả (mốc tương lai)
+ */
+function lastUpdatedAt(c: ContractView): number {
+  const moments = [
+    c.issuedAt,
+    c.publishedAt,
+    c.signedAt,
+    c.paidAt,
+    c.paymentConfirmedAt,
+    c.signedDocument?.confirmedAt,
+    ...(c.submissions ?? []).flatMap((s) => [s.submittedAt, s.reviewedAt]),
+    ...(c.events ?? []).map((e) => e.createdAt),
+    ...(c.paymentPlan?.installments ?? []).flatMap((i) => [i.openedAt, i.paidAt]),
+  ]
+  return Math.max(0, ...moments.map((m) => (m ? Date.parse(m) || 0 : 0)))
+}
+
 type Row = { contract: ContractView; propertyName: string; group: ContractGroupKey }
 
 function ContractRow({ row }: { row: Row }) {
@@ -176,10 +195,9 @@ export function CustomerContractTables({
           propertyName: propertyNames.get(c.surveyRequestId) || `Hợp đồng ${c.contractNumber}`,
           group: classifyContract(c),
         }))
+        // Vừa cập nhật trạng thái lên trước; cùng lúc thì việc cần xử lý lên trước
         .sort(
-          (a, b) =>
-            GROUP_RANK[a.group] - GROUP_RANK[b.group] ||
-            (sentAt(b.contract) ?? '').localeCompare(sentAt(a.contract) ?? ''),
+          (a, b) => lastUpdatedAt(b.contract) - lastUpdatedAt(a.contract) || GROUP_RANK[a.group] - GROUP_RANK[b.group],
         ),
     [contracts, propertyNames],
   )

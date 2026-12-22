@@ -30,11 +30,17 @@ export const DECLINE_REASON_MAX = 1000
 type VisitLike = Pick<TechnicianVisitView, 'purpose' | 'status' | 'assignmentStatus' | 'waitingOnSite'>
 
 /**
- * Buổi vẫn là của kỹ thuật viên này để xem thiết bị hư: đang nhận, hoặc đã gửi báo cáo (backend chuyển phân công sang COMPLETED). Sau báo
- * cáo vẫn cần thấy lần mua thiết bị thay thế để làm tiếp báo giá của nó
+ * Buổi vẫn là của kỹ thuật viên này để xem thiết bị hư: đang nhận, hoặc đã gửi báo cáo. Gửi báo cáo xong backend chuyển phân công sang
+ * COMPLETED, mà view buổi hẹn chỉ đọc phân công PENDING / ACCEPTED (FindCurrentAssignmentAsync), nên `assignmentStatus` về null: buổi
+ * REPORTED không còn phân công đang mở vẫn là của mình (đường đọc /technicians/me chỉ trả buổi của mình, backend xét quyền theo
+ * TechnicianUserId của buổi). Sau báo cáo vẫn cần thấy lần mua thiết bị thay thế để làm tiếp báo giá của nó
  */
-export const isOwnVisit = (v: Pick<TechnicianVisitView, 'assignmentStatus'>) =>
-  v.assignmentStatus === 'ACCEPTED' || v.assignmentStatus === 'COMPLETED'
+export const isOwnVisit = (
+  v: Pick<TechnicianVisitView, 'assignmentStatus'> & Partial<Pick<TechnicianVisitView, 'status'>>,
+) =>
+  v.assignmentStatus === 'ACCEPTED' ||
+  v.assignmentStatus === 'COMPLETED' ||
+  (v.status === 'REPORTED' && v.assignmentStatus == null)
 
 /** Buổi kiểm tra của mình đã gửi kết quả và đóng (không ở lại công trình): backend dc7dc5a vẫn cho ghi hư, mời mua, ghi khách không mua */
 export const isReportedInspection = (v: Pick<TechnicianVisitView, 'purpose' | 'status' | 'assignmentStatus'>) =>
