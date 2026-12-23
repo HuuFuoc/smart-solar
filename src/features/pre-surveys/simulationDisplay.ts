@@ -88,73 +88,6 @@ export function warningText(warning: SimulationWarning, regional = false) {
   return SIMULATION_WARNINGS[warning.code] ?? warningWithNumbers(warning) ?? warning.message
 }
 
-// So khớp theo đầu câu của SimulationLimitations.For
-const LIMITATIONS: [prefix: string, text: string][] = [
-  ['Preliminary estimate.', 'Đây là ước tính sơ bộ. Cần kỹ sư khảo sát trước khi quyết định lắp đặt.'],
-  [
-    'Energy values are PVGIS',
-    'Sản lượng là ước tính năm điển hình của PVGIS từ số liệu lịch sử, không phải dự báo hay cam kết.',
-  ],
-  ['Climate values are NASA POWER', 'Số liệu khí hậu là trung bình lịch sử của NASA POWER, chỉ để tham khảo.'],
-  [
-    'Energy values are a typical-year regional',
-    'Sản lượng là ước tính năm điển hình theo trung bình có trọng số diện tích của PVGIS trên toàn TP.HCM (sau sáp nhập), nhân theo công suất lắp. Đây là số Smart Solar tự tổng hợp, không phải dự báo, không phải số đo tại mái và không phải cam kết.',
-  ],
-  [
-    'Climate values are the area-weighted',
-    'Số liệu khí hậu là trung bình có trọng số diện tích của NASA POWER trên cùng khu vực, chỉ để tham khảo.',
-  ],
-  [
-    'Obstacle and rack-row shading is a linear',
-    'Bóng che của vật cản và các hàng khung là ước tính tuyến tính theo nắng trực tiếp; chưa tính lệch điện, diode, cách đi dây và che khuất bầu trời.',
-  ],
-  [
-    'Objects outside the drawn surface',
-    'Chưa tính vật ngoài mặt lắp đã vẽ (nhà bên cạnh, cây); PVGIS chỉ tính địa hình che chân trời.',
-  ],
-  ['The layout is a best-found', 'Bố trí là phương án tốt nhất tìm được ở bước sơ bộ, chưa chắc là tối ưu.'],
-  [
-    'Rack row shading',
-    'Bóng đổ giữa các hàng khung chỉ ước tính cho ngày hạ chí và đông chí (9 giờ đến 15 giờ), không bảo đảm không bị che quanh năm.',
-  ],
-  ['Shading from obstacles', 'Chưa tính bóng đổ của vật cản và của đầu hàng.'],
-  ['Structural, mounting-system', 'Chưa kiểm tra kết cấu, hệ khung giá đỡ, quy chuẩn xây dựng và phòng cháy.'],
-  ['Installation spacing values are in millimetres', 'Khoảng cách lắp đặt tính bằng mm; mỗi giá trị ghi rõ nguồn.'],
-]
-
-export function limitationText(text: string) {
-  const known = LIMITATIONS.find(([prefix]) => text.startsWith(prefix))
-  return known ? known[1] : text
-}
-
-/** Giả định của ước tính sản lượng. Câu có số nên so khớp bằng regex, câu lạ thì giữ nguyên */
-export function assumptionText(text: string) {
-  const lossMatch = /^System losses ([\d.]+)% \((site-specified|PVGIS documented default)\)\.$/.exec(text)
-  if (lossMatch) {
-    const source = lossMatch[2] === 'site-specified' ? 'nhập khi chạy mô phỏng' : 'mặc định của PVGIS'
-    return `Tổn hao hệ thống ${vietnameseNumber(lossMatch[1])}% (${source}).`
-  }
-
-  const technologyMatch = /^Module technology '([^']+)'/.exec(text)
-  if (technologyMatch) {
-    return `Công nghệ tấm pin "${technologyMatch[1]}" (mặc định của PVGIS vì danh mục chưa có trường công nghệ).`
-  }
-
-  const horizonMatch = /^Terrain horizon (included|excluded)/.exec(text)
-  if (horizonMatch) {
-    const included = horizonMatch[1] === 'included' ? 'Có' : 'Không'
-    return `${included} tính địa hình che chân trời (PVGIS); chưa tính bóng của vật cản trên mái.`
-  }
-
-  if (text.startsWith('Flush mounting with an air gap')) {
-    return 'Áp mái có khe thông gió nằm giữa hai kịch bản của PVGIS: "áp sát mái" (không thông gió) và "thông gió tự do". Kịch bản áp sát mái được lấy làm ước tính thận trọng; đây là giả định sơ bộ, không phải mức thấp nhất được bảo đảm.'
-  }
-  if (text.startsWith('Rack mounting uses PVGIS')) {
-    return 'Khung nghiêng dùng kịch bản "thông gió tự do" của PVGIS (không khí lưu thông sau tấm).'
-  }
-  return text
-}
-
 export const ENERGY_DISCLAIMER =
   'Ước tính năm điển hình của PVGIS từ số liệu lịch sử, không phải dự báo cho một năm cụ thể và không phải cam kết sản lượng.'
 export const REGIONAL_ENERGY_DISCLAIMER =
@@ -217,12 +150,12 @@ export function shadingSummary(shading: ShadingInfo | null | undefined) {
   return `Đã trừ bóng che của vật cản và các hàng tấm: giảm ${formatTwo(shading.annualLossPercent)}% (${formatKwh(shading.annualEnergyLossKwh)} kWh/năm)${panels}. Khi không bị che: ${formatKwh(shading.annualEnergyBeforeShadingKwh)} kWh/năm.`
 }
 
-/** Vì sao lần chạy này chưa trừ bóng che; null khi đã trừ hoặc lý do đã có thông báo khác (thiếu toạ độ, không có tấm) */
+/**
+ * Vì sao lần chạy này chưa trừ bóng che, chỉ khi người dùng sửa được (nhập chiều cao vật cản) hoặc cần biết giới hạn; null khi đã
+ * trừ, khi lý do đã có thông báo khác (thiếu toạ độ, không có tấm) và khi backend không lấy được bức xạ theo giờ (FAILED: không báo)
+ */
 export function shadingMissingText(shading: ShadingInfo | null | undefined) {
-  if (!shading) return null
-  if (shading.status === 'FAILED')
-    return 'Chưa lấy được số liệu bức xạ theo giờ để tính bóng che, sản lượng là khi tấm không bị che. Chạy lại sau ít phút.'
-  if (shading.status !== 'UNAVAILABLE') return null
+  if (!shading || shading.status !== 'UNAVAILABLE') return null
   if (shading.reason === 'OBSTACLE_HEIGHT_MISSING')
     return 'Chưa trừ bóng che vì có vật cản chưa nhập chiều cao. Nhập chiều cao vật cản rồi chạy lại để có sản lượng sát thực tế.'
   if (shading.reason === 'COMPUTATION_LIMIT')

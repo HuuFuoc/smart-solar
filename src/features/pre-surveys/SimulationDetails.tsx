@@ -7,7 +7,6 @@ import {
   CLIMATE_DISCLAIMER,
   MONTH_NAMES,
   REGIONAL_CLIMATE_DISCLAIMER,
-  assumptionText,
   climateDegraded,
   climateMissingText,
   formatFixed1,
@@ -16,7 +15,6 @@ import {
   formatOne,
   installationSourceLabel,
   isRegionalClimate,
-  limitationText,
   regionalCoverageText,
 } from '@/features/pre-surveys/simulationDisplay'
 import { hasRainfall, rainfallBars } from '@/features/pre-surveys/simulationOutcome'
@@ -212,6 +210,11 @@ function ClimateNumbers({
   )
 }
 
+/**
+ * Giả định và giới hạn, rút gọn còn vài ý và chỉ bằng tiếng Việt. Dựng từ các trường có cấu trúc thay vì hiện từng câu tiếng Anh
+ * của `energy.assumptions` / `detail.limitations` (backend đổi hoặc thêm câu thì không lọt tiếng Anh); chỉ đọc câu giả định để biết
+ * tổn hao do người chạy nhập hay mặc định của PVGIS. Mã thuật toán, bộ số liệu và ranh giới khu vực không hiện
+ */
 function AssumptionDetails({ detail }: { detail: SimulationDetail }) {
   const { energy } = detail
   // Kịch bản sản lượng chính (có số liệu) dùng để ghi tổn hao và năm số liệu
@@ -219,34 +222,32 @@ function AssumptionDetails({ detail }: { detail: SimulationDetail }) {
     (scenario) => scenario.annualEnergyKwh != null && scenario.mountingPlace === energy.primaryMountingPlace,
   )
   const provider = primary?.provider
-  const systemLoss = provider ? `${formatOne(provider.systemLossPercent)}%` : 'mặc định'
   const regional = energy.regional ?? null
-  let source = regional ? 'số liệu bức xạ PVGIS trung bình khu vực' : 'số liệu bức xạ PVGIS'
   const yearMin = regional ? regional.providerYearMin : provider?.yearMin
   const yearMax = regional ? regional.providerYearMax : provider?.yearMax
-  if (yearMin && yearMax) source += ` các năm ${yearMin} đến ${yearMax}`
+  const siteLoss = energy.assumptions.some((line) => line.includes('site-specified'))
+
+  const items = [
+    regional
+      ? 'Sản lượng là trung bình năm điển hình của PVGIS trên cả khu vực TP.HCM (sau sáp nhập) do Smart Solar tổng hợp, nhân theo công suất lắp; không phải dự báo, số đo tại mái hay cam kết.'
+      : 'Sản lượng là ước tính năm điển hình của PVGIS từ số liệu lịch sử; không phải dự báo hay cam kết.',
+    provider &&
+      `Tổn hao hệ thống ${formatOne(provider.systemLossPercent)}% (${siteLoss ? 'nhập khi chạy mô phỏng' : 'mặc định của PVGIS'})${yearMin && yearMax ? `, số liệu bức xạ các năm ${yearMin} đến ${yearMax}` : ''}.`,
+    primary && detail.mounting.type === 'FLUSH'
+      ? 'Áp mái tính theo kịch bản thận trọng: tấm sát mái, không thông gió.'
+      : null,
+    'Bóng che chỉ là ước tính; chưa tính nhà bên cạnh và cây bên ngoài mặt lắp đã vẽ.',
+    'Bố trí tấm là phương án sơ bộ, chưa chắc là tối ưu.',
+    'Chưa kiểm tra kết cấu, giá đỡ, quy chuẩn xây dựng và phòng cháy. Cần kỹ sư khảo sát trước khi quyết định lắp đặt.',
+  ].filter((item): item is string => Boolean(item))
 
   return (
     <More title="Giả định và giới hạn của mô phỏng">
       <ul className="list-disc space-y-1 pl-5 text-body text-fg-2">
-        {energy.assumptions.map((assumption) => (
-          <li key={assumption}>{assumptionText(assumption)}</li>
-        ))}
-        {detail.limitations.map((limitation) => (
-          <li key={limitation}>{limitationText(limitation)}</li>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
         ))}
       </ul>
-      <p className="text-meta text-fg-3">
-        Thuật toán {detail.algorithmVersion}. Tổn hao hệ thống {systemLoss}; {source}.
-      </p>
-      {regional && (
-        <p className="text-meta text-fg-3">
-          Khu vực {regional.regionName}: {regionalCoverageText(regional)}, ô lưới {formatOne(regional.cellKm)} km, ranh
-          giới của {regional.boundary.publisher} ({regional.boundary.featurePcode}), bộ số liệu{' '}
-          {regional.sourceDatasetVersion}. Đây là số Smart Solar tự tổng hợp, không phải số chính thức của PVGIS hay
-          NASA POWER.
-        </p>
-      )}
     </More>
   )
 }
