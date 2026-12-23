@@ -22,6 +22,8 @@ import {
   parseMinutes,
   readiness,
   repairTimeWarning,
+  stayOnSiteAfter,
+  stayOnSiteBlocked,
   supplementaryBody,
   supplementaryErrors,
 } from '../src/features/after-sales/technicianVisitRules.ts'
@@ -90,6 +92,37 @@ describe('báo cáo kiểm tra và stayOnSite', () => {
   })
   test('không chọn ở lại thì gửi stayOnSite: false', () => {
     assert.equal(inspectionBody({ report: 'x', noFault: false, stayOnSite: false, items: [fault] }).stayOnSite, false)
+  })
+  test('chỉ mang đi sửa hoặc thay thiết bị thì không ở lại được; còn một hạng mục sửa tại công trình thì được', () => {
+    const m = (repairMethod) => ({ repairMethod })
+    assert.equal(stayOnSiteBlocked([m('OFF_SITE')]), true)
+    assert.equal(stayOnSiteBlocked([m('REPLACEMENT')]), true)
+    assert.equal(stayOnSiteBlocked([m('OFF_SITE'), m('')]), true)
+    assert.equal(stayOnSiteBlocked([m('REPLACEMENT'), m('ON_SITE')]), false)
+    assert.equal(stayOnSiteBlocked([m('ON_SITE')]), false)
+    assert.equal(stayOnSiteBlocked([m('')]), false)
+    // Ô có đánh dấu sót lại vẫn không gửi stayOnSite: true
+    const body = inspectionBody({
+      report: 'x',
+      noFault: false,
+      stayOnSite: true,
+      items: [{ ...fault, repairMethod: 'OFF_SITE' }],
+    })
+    assert.equal(body.stayOnSite, false)
+  })
+  test('chọn sửa tại công trình thì tự đánh dấu ở lại; đổi sang mang đi / thay thiết bị thì bỏ; còn lại giữ như người dùng chọn', () => {
+    const m = (repairMethod) => ({ repairMethod })
+    assert.equal(stayOnSiteAfter([m('')], [m('ON_SITE')], false), true)
+    assert.equal(stayOnSiteAfter([m('ON_SITE')], [m('OFF_SITE')], true), false)
+    assert.equal(stayOnSiteAfter([m('ON_SITE')], [m('REPLACEMENT')], true), false)
+    // Đã bỏ đánh dấu thì gõ ở ô khác (cách sửa không đổi) không tự đánh dấu lại
+    assert.equal(stayOnSiteAfter([m('ON_SITE')], [m('ON_SITE')], false), false)
+    // Từ mang đi về chưa đề xuất: không tự đánh dấu
+    assert.equal(stayOnSiteAfter([m('OFF_SITE')], [m('')], false), false)
+    // Hạng mục thứ hai chọn sửa tại công trình thì đánh dấu dù hạng mục đầu mang đi
+    assert.equal(stayOnSiteAfter([m('OFF_SITE'), m('')], [m('OFF_SITE'), m('ON_SITE')], false), true)
+    // Bỏ hạng mục sửa tại công trình duy nhất, còn lại mang đi: bỏ đánh dấu
+    assert.equal(stayOnSiteAfter([m('OFF_SITE'), m('ON_SITE')], [m('OFF_SITE')], true), false)
   })
   test('thiếu mô tả, thiếu chẩn đoán, không có hạng mục mà cũng không đánh dấu không lỗi đều bị chặn', () => {
     assert.match(inspectionError({ report: ' ', noFault: true, stayOnSite: false, items: [] }), /Ghi bạn đã kiểm tra/)

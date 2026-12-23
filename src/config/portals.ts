@@ -90,6 +90,7 @@ export const PORTALS: Record<PortalKey, Portal> = {
       },
     ],
   },
+  // Thu tiền không hiện trên menu quản lý; đường dẫn vẫn mở được từ thẻ tiền mặt chờ xác nhận ở trang Tổng quan
   manage: {
     key: 'manage',
     name: 'Quản lý',
@@ -107,7 +108,6 @@ export const PORTALS: Record<PortalKey, Portal> = {
             alsoActiveOn: [ROUTES.manage.contract],
           },
           { label: 'Ký xác nhận hợp đồng', to: ROUTES.manage.contractReviews, icon: 'fact_check' },
-          { label: 'Thu tiền', to: ROUTES.manage.payments, icon: 'payments' },
           { label: 'Lịch thi công', to: ROUTES.manage.installationSchedules, icon: 'event_note' },
           { label: 'Thi công', to: ROUTES.manage.installations, icon: 'construction' },
           { label: 'Bảo hành, sửa chữa', to: ROUTES.manage.afterSales, icon: 'build' },

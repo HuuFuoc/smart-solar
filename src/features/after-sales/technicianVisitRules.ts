@@ -213,6 +213,31 @@ export function inspectionError(d: InspectionDraft): string | null {
   return null
 }
 
+/**
+ * Không ở lại công trình để bắt đầu làm luôn khi các hạng mục đã chọn cách sửa đều là mang đi sửa hoặc thay thiết bị: việc đó không làm
+ * xong ngay trong buổi. Còn một hạng mục sửa tại công trình thì vẫn ở lại được để làm hạng mục đó; hạng mục chưa đề xuất không tính
+ */
+export function stayOnSiteBlocked(items: readonly Pick<ItemDraft, 'repairMethod'>[]) {
+  const methods = items.map((i) => i.repairMethod)
+  return !methods.includes('ON_SITE') && methods.some((m) => DEVICE_METHODS.includes(m))
+}
+
+const onSiteCount = (items: readonly Pick<ItemDraft, 'repairMethod'>[]) =>
+  items.filter((i) => i.repairMethod === 'ON_SITE').length
+
+/**
+ * Ô "Ở lại công trình" sau khi đổi các hạng mục: không ở lại được thì bỏ đánh dấu; vừa chọn sửa tại công trình ở một hạng mục thì tự
+ * đánh dấu (kỹ thuật viên vẫn bỏ được); còn lại giữ như kỹ thuật viên đã chọn
+ */
+export function stayOnSiteAfter(
+  before: readonly Pick<ItemDraft, 'repairMethod'>[],
+  after: readonly Pick<ItemDraft, 'repairMethod'>[],
+  stay: boolean,
+) {
+  if (stayOnSiteBlocked(after)) return false
+  return onSiteCount(after) > onSiteCount(before) ? true : stay
+}
+
 const itemBody = (i: ItemDraft): DiagnosedItemRequest => ({
   assetId: i.assetId || null,
   description: i.description.trim(),
@@ -221,7 +246,10 @@ const itemBody = (i: ItemDraft): DiagnosedItemRequest => ({
   ...faultBody(i),
 })
 
-/** Backend từ chối không lỗi kèm stayOnSite ("Nothing to repair"), nên chỉ gửi true khi có hạng mục */
+/**
+ * Backend từ chối không lỗi kèm stayOnSite ("Nothing to repair"), nên chỉ gửi true khi có hạng mục; hạng mục chỉ mang đi sửa hoặc thay
+ * thiết bị thì cũng không gửi true (stayOnSiteBlocked)
+ */
 export function inspectionBody(d: InspectionDraft): InspectionReportRequest {
   return {
     report: d.report.trim(),
@@ -233,7 +261,7 @@ export function inspectionBody(d: InspectionDraft): InspectionReportRequest {
           const ids = itemAssetIds(i)
           return ids.length > 0 ? ids.map((assetId) => itemBody({ ...i, assetId })) : [itemBody(i)]
         }),
-    stayOnSite: !d.noFault && d.stayOnSite,
+    stayOnSite: !d.noFault && d.stayOnSite && !stayOnSiteBlocked(d.items),
   }
 }
 

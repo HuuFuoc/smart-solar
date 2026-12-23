@@ -1,3 +1,4 @@
+import { DISASTER_TYPES } from '@/common/afterSales'
 import {
   BUNDLED_KIND_LABELS,
   BUNDLED_PACKAGE_STATUSES,
@@ -14,6 +15,7 @@ import {
   isMaintenance,
   visitMonthsLabel,
 } from '@/features/after-sales/afterSalesDisplay'
+import { claimReasonVi } from '@/features/after-sales/claimReasonRules'
 import type { PurchaseBlock } from '@/features/after-sales/panelCoverageRules'
 import { priceSuffix } from '@/features/after-sales/packagePricing'
 import { isApiError, messageForCode } from '@/services/api/errors'
@@ -130,19 +132,11 @@ export function blockerText(blocker: string | null | undefined, kind: string): s
 }
 
 /**
- * Lý do backend ghi (tiếng Anh) khi yêu cầu hỗ trợ thiên tai NOT_ELIGIBLE vì gói theo tấm pin (ServiceCustomerHandlers.NewClaimAsync).
- * Không nhận ra thì null để nơi gọi dùng câu sẵn có
+ * Lý do xét hỗ trợ thiên tai backend ghi (tiếng Anh), cả khi đủ và không đủ điều kiện; xem claimReasonRules. Không nhận ra thì null để
+ * nơi gọi dùng câu sẵn có
  */
-export function claimReasonText(reason: string | null | undefined): string | null {
-  if (!reason) return null
-  if (/identify the damaged panel/i.test(reason))
-    return 'Công trình được bảo vệ theo từng tấm pin nhưng yêu cầu chưa chỉ ra tấm pin bị hư hại, nên không xét được hỗ trợ.'
-  if (/damaged panel is not covered/i.test(reason))
-    return 'Tấm pin bị hư hại không nằm trong gói bảo vệ thiên tai nào vào thời điểm xảy ra sự cố.'
-  if (/No disaster-protection term covered the incident date/i.test(reason))
-    return 'Không có gói bảo vệ thiên tai nào còn hiệu lực vào thời điểm xảy ra sự cố.'
-  return null
-}
+export const claimReasonText = (reason: string | null | undefined): string | null =>
+  claimReasonVi(reason, (code) => DISASTER_TYPES[code] ?? code)
 
 // Câu riêng của luồng mua theo tấm pin, rõ hơn câu chung trong bảng lỗi
 const PANEL_ERROR_OVERRIDES: Record<string, string> = {

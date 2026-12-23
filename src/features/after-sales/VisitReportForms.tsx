@@ -29,6 +29,8 @@ import {
   reportedItemIds,
   replacementsBody,
   replacementsLeft,
+  stayOnSiteAfter,
+  stayOnSiteBlocked,
   type ItemDraft,
   type WorkReplacementDraft,
 } from '@/features/after-sales/technicianVisitRules'
@@ -64,16 +66,23 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
   const [checked, setChecked] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Đổi hạng mục thì tính lại ô ở lại công trình: chọn sửa tại công trình thì tự đánh dấu, chỉ mang đi sửa / thay thiết bị thì bỏ
+  const changeItems = (next: ItemDraft[]) => {
+    setItems(next)
+    setStayOnSite((stay) => stayOnSiteAfter(items, next, stay))
+  }
   const setItem = (index: number, change: Partial<ItemDraft>) =>
-    setItems((all) => all.map((item, i) => (i === index ? { ...item, ...change } : item)))
+    changeItems(items.map((item, i) => (i === index ? { ...item, ...change } : item)))
+  const stayBlocked = stayOnSiteBlocked(items)
 
   const draft = { report, noFault, stayOnSite, items }
   const body = inspectionBody(draft)
   // Thiết bị đã chọn ở hạng mục nào: một thiết bị chỉ ghi ở một hạng mục
   const takenBy = new Map(items.flatMap((item, index) => itemAssetIds(item).map((id) => [id, index] as const)))
+  // Bỏ thiết bị có thể bỏ luôn cách sửa cần thiết bị (withAssets), nên cũng đi qua changeItems
   const toggleAsset = (index: number, assetId: string, on: boolean) =>
-    setItems((all) =>
-      all.map((item, i) => {
+    changeItems(
+      items.map((item, i) => {
         if (i !== index) return item
         const ids = itemAssetIds(item).filter((id) => id !== assetId)
         const chosen = on ? [...ids, assetId] : ids
@@ -117,7 +126,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
                     size="sm"
                     variant="danger"
                     icon="delete"
-                    onClick={() => setItems((all) => all.filter((_, i) => i !== index))}
+                    onClick={() => changeItems(items.filter((_, i) => i !== index))}
                   >
                     Bỏ
                   </Button>
@@ -206,8 +215,13 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           </Button>
           <Checkbox
             label="Ở lại công trình để bắt đầu làm luôn"
-            description={`Giữ buổi hẹn tới ${formatTime(visit.endsAt)}. Hạng mục được bảo hành, hoặc khách trả kịp phần phải trả, thì bấm Bắt đầu làm ngay trong buổi này.`}
-            checked={stayOnSite}
+            description={
+              stayBlocked
+                ? 'Không chọn được: hạng mục mang đi sửa hoặc thay thiết bị không làm xong ngay trong buổi này. Có hạng mục sửa tại công trình thì chọn được.'
+                : `Giữ buổi hẹn tới ${formatTime(visit.endsAt)}. Hạng mục được bảo hành, hoặc khách trả kịp phần phải trả, thì bấm Bắt đầu làm ngay trong buổi này.`
+            }
+            checked={stayOnSite && !stayBlocked}
+            disabled={stayBlocked}
             onChange={(e) => setStayOnSite(e.target.checked)}
           />
         </div>
