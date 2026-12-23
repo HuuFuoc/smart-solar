@@ -23,6 +23,7 @@ import {
   surveyRequiredDetails,
   purchaseNext,
   openedPurchaseNext,
+  repairNeedsNoDamage,
   damageWriteErrorText,
   visitEvidence,
   workResultText,
@@ -172,6 +173,34 @@ describe('Thiết bị hư từ yêu cầu khác', () => {
       elsewhere.map((d) => d.assetId),
       ['c'],
     )
+  })
+})
+
+describe('Hạng mục chỉ cần sửa không hiện ở khối Thiết bị hư hỏng', () => {
+  const device = {
+    status: 'ACTIVE',
+    repairMethod: 'ON_SITE',
+    nonOperationalSince: null,
+    replacementPurchase: null,
+  }
+
+  test('sửa tại công trình hoặc mang đi, chưa ghi hư, không mua: ẩn (backend vẫn trả RECORD_DAMAGE)', () => {
+    assert.equal(repairNeedsNoDamage(device), true)
+    assert.equal(repairNeedsNoDamage({ ...device, repairMethod: 'OFF_SITE' }), true)
+  })
+
+  test('thay thiết bị, chưa chọn cách sửa, đã ghi hư, có lần mua hoặc không còn đang dùng: vẫn hiện', () => {
+    assert.equal(repairNeedsNoDamage({ ...device, repairMethod: 'REPLACEMENT' }), false)
+    assert.equal(repairNeedsNoDamage({ ...device, repairMethod: null }), false)
+    assert.equal(repairNeedsNoDamage({ ...device, nonOperationalSince: '2026-12-20T02:00:00Z' }), false)
+    assert.equal(repairNeedsNoDamage({ ...device, replacementPurchase: { isOpen: true } }), false)
+    assert.equal(repairNeedsNoDamage({ ...device, status: 'PENDING_ACCEPTANCE' }), false)
+  })
+
+  test('khối lọc thiết bị chỉ cần sửa, chỉ còn chúng thì ẩn cả khối', () => {
+    const panel = read('src/features/after-sales/DamagedDevicesPanel.tsx')
+    assert.match(panel, /listed\.filter\(\(d\) => !repairNeedsNoDamage\(d\)\)/)
+    assert.match(panel, /if \(repairsOnly && current\.length === 0 && elsewhere\.length === 0\) return null/)
   })
 })
 

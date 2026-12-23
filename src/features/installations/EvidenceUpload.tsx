@@ -18,7 +18,7 @@ const CAPTION_MAX = 300
 
 // Ảnh chọn trên máy, xem trước bằng URL tạm của trình duyệt. Ref giữ nguyên theo tệp nên thanh tiến độ chạy không
 // tạo lại URL; bỏ ảnh thì cleanup của ref thu hồi URL
-function LocalPreview({ file }: { file: File }) {
+export function LocalPreview({ file }: { file: File }) {
   const attach = useCallback(
     (img: HTMLImageElement | null) => {
       if (!img) return

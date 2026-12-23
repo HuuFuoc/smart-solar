@@ -52,14 +52,13 @@ function ErrorNotice({ message }: { message: string | null }) {
   )
 }
 
-// Buổi kiểm tra: không phát hiện lỗi, hoặc liệt kê từng hạng mục hỏng để hệ thống xét bảo hành. Có hạng mục thì kỹ thuật viên chọn
+// Buổi kiểm tra: liệt kê từng hạng mục hỏng để hệ thống xét bảo hành. Có hạng mục thì kỹ thuật viên chọn
 // ở lại công trình (stayOnSite): buổi và khung giờ còn giữ; hạng mục được bảo hành (hoặc khách trả kịp phần phải trả) thì bấm
 // "Bắt đầu làm" ngay trong buổi này, không phải hẹn buổi khác
 export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) {
   const send = useInspectionReportMutation()
   const faults = useActiveFaultsQuery()
   const [report, setReport] = useState('')
-  const [noFault, setNoFault] = useState(false)
   const [stayOnSite, setStayOnSite] = useState(false)
   const [items, setItems] = useState<ItemDraft[]>(() => [{ ...emptyItemDraft(), assetIds: [] }])
   const [confirming, setConfirming] = useState(false)
@@ -75,7 +74,8 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
     changeItems(items.map((item, i) => (i === index ? { ...item, ...change } : item)))
   const stayBlocked = stayOnSiteBlocked(items)
 
-  const draft = { report, noFault, stayOnSite, items }
+  // Web không còn ô Không phát hiện lỗi: buổi kiểm tra luôn ghi ít nhất một hạng mục hỏng
+  const draft = { report, noFault: false, stayOnSite, items }
   const body = inspectionBody(draft)
   // Thiết bị đã chọn ở hạng mục nào: một thiết bị chỉ ghi ở một hạng mục
   const takenBy = new Map(items.flatMap((item, index) => itemAssetIds(item).map((id) => [id, index] as const)))
@@ -108,124 +108,116 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           onChange={(e) => setReport(e.target.value)}
         />
       </Field>
-      <Checkbox
-        label="Không phát hiện lỗi"
-        description="Hệ thống chạy bình thường, không cần sửa gì."
-        checked={noFault}
-        onChange={(e) => setNoFault(e.target.checked)}
-      />
-      {!noFault && (
-        <div className="space-y-4">
-          <p className="text-body font-medium text-fg">Hạng mục hỏng</p>
-          {items.map((item, index) => (
-            <div key={index} className="space-y-3 rounded-container border border-line p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-body text-fg-2">Hạng mục {index + 1}</p>
-                {items.length > 1 && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    icon="delete"
-                    onClick={() => changeItems(items.filter((_, i) => i !== index))}
-                  >
-                    Bỏ
-                  </Button>
-                )}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Tên hạng mục" htmlFor={`item-description-${index}`} required>
-                  <Input
-                    id={`item-description-${index}`}
-                    maxLength={ITEM_DESCRIPTION_MAX}
-                    placeholder="Vd: Thay quạt tản nhiệt inverter"
-                    value={item.description}
-                    onChange={(e) => setItem(index, { description: e.target.value })}
-                  />
-                </Field>
-                <Field label="Chẩn đoán" htmlFor={`item-diagnosis-${index}`} required>
-                  <Input
-                    id={`item-diagnosis-${index}`}
-                    maxLength={ITEM_DIAGNOSIS_MAX}
-                    value={item.diagnosis}
-                    onChange={(e) => setItem(index, { diagnosis: e.target.value })}
-                  />
-                </Field>
-                <Field label="Vật tư cần" htmlFor={`item-parts-${index}`} className="sm:col-span-2">
-                  <Input
-                    id={`item-parts-${index}`}
-                    maxLength={ITEM_PARTS_MAX}
-                    value={item.requiredParts}
-                    onChange={(e) => setItem(index, { requiredParts: e.target.value })}
-                  />
-                </Field>
-                {visit.assets.length > 0 && (
-                  <fieldset className="sm:col-span-2">
-                    <legend className="text-body font-medium text-fg">Thiết bị bị lỗi</legend>
-                    <p className="tnum mt-1 text-meta text-fg-2">
-                      {itemAssetIds(item).length === 0
-                        ? 'Chưa chọn thiết bị nào, hạng mục không gắn thiết bị.'
-                        : `Đã chọn ${itemAssetIds(item).length} thiết bị, mỗi thiết bị thành một dòng để hệ thống xét bảo hành.`}
-                    </p>
-                    <ul className="mt-2 max-h-64 divide-y divide-line overflow-y-auto rounded-control border border-line px-3">
-                      {visit.assets.map((asset) => {
-                        const owner = takenBy.get(asset.assetId)
-                        const elsewhere = owner !== undefined && owner !== index
-                        return (
-                          <li key={asset.assetId} className="py-2">
-                            <Checkbox
-                              label={assetName(asset)}
-                              description={
-                                elsewhere
-                                  ? `Đã chọn ở hạng mục ${owner + 1}`
-                                  : asset.positionCode
-                                    ? `Vị trí ${asset.positionCode}`
-                                    : undefined
-                              }
-                              checked={owner === index}
-                              disabled={elsewhere}
-                              onChange={(e) => toggleAsset(index, asset.assetId, e.target.checked)}
-                            />
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </fieldset>
-                )}
-              </div>
-              <FaultFields
-                idPrefix={`item-${index}`}
-                visitId={visit.visitId}
-                draft={item}
-                assetIds={itemAssetIds(item)}
-                assets={visit.assets}
-                errors={checked ? faultErrors(item) : {}}
-                disabled={send.isPending}
-                hasParts={Boolean(item.requiredParts.trim())}
-                onChange={(change) => setItem(index, change)}
-              />
+      <div className="space-y-4">
+        <p className="text-body font-medium text-fg">Hạng mục hỏng</p>
+        {items.map((item, index) => (
+          <div key={index} className="space-y-3 rounded-container border border-line p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-body text-fg-2">Hạng mục {index + 1}</p>
+              {items.length > 1 && (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  icon="delete"
+                  onClick={() => changeItems(items.filter((_, i) => i !== index))}
+                >
+                  Bỏ
+                </Button>
+              )}
             </div>
-          ))}
-          <Button
-            variant="soft"
-            size="sm"
-            icon="add"
-            onClick={() => setItems((all) => [...all, { ...emptyItemDraft(), assetIds: [] }])}
-          >
-            Thêm hạng mục
-          </Button>
-          <Checkbox
-            label="Ở lại công trình để bắt đầu làm luôn"
-            description={
-              stayBlocked
-                ? 'Không chọn được: hạng mục mang đi sửa hoặc thay thiết bị không làm xong ngay trong buổi này. Có hạng mục sửa tại công trình thì chọn được.'
-                : `Giữ buổi hẹn tới ${formatTime(visit.endsAt)}. Hạng mục được bảo hành, hoặc khách trả kịp phần phải trả, thì bấm Bắt đầu làm ngay trong buổi này.`
-            }
-            checked={stayOnSite && !stayBlocked}
-            disabled={stayBlocked}
-            onChange={(e) => setStayOnSite(e.target.checked)}
-          />
-        </div>
-      )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Tên hạng mục" htmlFor={`item-description-${index}`} required>
+                <Input
+                  id={`item-description-${index}`}
+                  maxLength={ITEM_DESCRIPTION_MAX}
+                  placeholder="Vd: Thay quạt tản nhiệt inverter"
+                  value={item.description}
+                  onChange={(e) => setItem(index, { description: e.target.value })}
+                />
+              </Field>
+              <Field label="Chẩn đoán" htmlFor={`item-diagnosis-${index}`} required>
+                <Input
+                  id={`item-diagnosis-${index}`}
+                  maxLength={ITEM_DIAGNOSIS_MAX}
+                  value={item.diagnosis}
+                  onChange={(e) => setItem(index, { diagnosis: e.target.value })}
+                />
+              </Field>
+              <Field label="Vật tư cần" htmlFor={`item-parts-${index}`} className="sm:col-span-2">
+                <Input
+                  id={`item-parts-${index}`}
+                  maxLength={ITEM_PARTS_MAX}
+                  value={item.requiredParts}
+                  onChange={(e) => setItem(index, { requiredParts: e.target.value })}
+                />
+              </Field>
+              {visit.assets.length > 0 && (
+                <fieldset className="sm:col-span-2">
+                  <legend className="text-body font-medium text-fg">Thiết bị bị lỗi</legend>
+                  <p className="tnum mt-1 text-meta text-fg-2">
+                    {itemAssetIds(item).length === 0
+                      ? 'Chưa chọn thiết bị nào, hạng mục không gắn thiết bị.'
+                      : `Đã chọn ${itemAssetIds(item).length} thiết bị, mỗi thiết bị thành một dòng để hệ thống xét bảo hành.`}
+                  </p>
+                  <ul className="mt-2 max-h-64 divide-y divide-line overflow-y-auto rounded-control border border-line px-3">
+                    {visit.assets.map((asset) => {
+                      const owner = takenBy.get(asset.assetId)
+                      const elsewhere = owner !== undefined && owner !== index
+                      return (
+                        <li key={asset.assetId} className="py-2">
+                          <Checkbox
+                            label={assetName(asset)}
+                            description={
+                              elsewhere
+                                ? `Đã chọn ở hạng mục ${owner + 1}`
+                                : asset.positionCode
+                                  ? `Vị trí ${asset.positionCode}`
+                                  : undefined
+                            }
+                            checked={owner === index}
+                            disabled={elsewhere}
+                            onChange={(e) => toggleAsset(index, asset.assetId, e.target.checked)}
+                          />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </fieldset>
+              )}
+            </div>
+            <FaultFields
+              idPrefix={`item-${index}`}
+              visitId={visit.visitId}
+              draft={item}
+              assetIds={itemAssetIds(item)}
+              assets={visit.assets}
+              errors={checked ? faultErrors(item) : {}}
+              disabled={send.isPending}
+              hasParts={Boolean(item.requiredParts.trim())}
+              onChange={(change) => setItem(index, change)}
+            />
+          </div>
+        ))}
+        <Button
+          variant="soft"
+          size="sm"
+          icon="add"
+          onClick={() => setItems((all) => [...all, { ...emptyItemDraft(), assetIds: [] }])}
+        >
+          Thêm hạng mục
+        </Button>
+        <Checkbox
+          label="Ở lại công trình để bắt đầu làm luôn"
+          description={
+            stayBlocked
+              ? 'Không chọn được: hạng mục mang đi sửa hoặc thay thiết bị không làm xong ngay trong buổi này. Có hạng mục sửa tại công trình thì chọn được.'
+              : `Giữ buổi hẹn tới ${formatTime(visit.endsAt)}. Hạng mục được bảo hành, hoặc khách trả kịp phần phải trả, thì bấm Bắt đầu làm ngay trong buổi này.`
+          }
+          checked={stayOnSite && !stayBlocked}
+          disabled={stayBlocked}
+          onChange={(e) => setStayOnSite(e.target.checked)}
+        />
+      </div>
       <ErrorNotice message={error} />
       <FormActions>
         <Button icon="send" variant="primary" disabled={send.isPending} onClick={ask}>
@@ -246,7 +238,7 @@ export function InspectionReportForm({ visit }: { visit: TechnicianVisitView }) 
           run={() => send.mutateAsync({ visitId: visit.visitId, body })}
           onClose={() => setConfirming(false)}
         >
-          <p>{noFault ? 'Không phát hiện lỗi.' : `${body.items?.length ?? 0} hạng mục hỏng.`}</p>
+          <p>{body.items?.length ?? 0} hạng mục hỏng.</p>
         </ContractConfirmDialog>
       )}
     </div>

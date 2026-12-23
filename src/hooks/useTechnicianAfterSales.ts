@@ -3,6 +3,7 @@ import { uploadFile } from '@/services/fileService'
 import * as visitService from '@/services/technicianAfterSalesService'
 import type { TechnicianQuotationRequest } from '@/types/req/technicianAfterSalesQuotationsReq'
 import type { TechnicianCashConfirmRequest } from '@/types/req/technicianAfterSalesOnSiteReq'
+import type { EvidenceRequest } from '@/types/req/technicianInstallationsReq'
 
 import type { ApiError } from '@/services/api/errors'
 import type {
@@ -106,12 +107,9 @@ export function useStartVisitMutation() {
   return useVisitMutation<void>((visitId) => visitService.start(visitId))
 }
 
-/** Tải một ảnh lên S3, đăng ký rồi gắn vào buổi hẹn */
-export function useAddPhotoMutation() {
-  return useVisitMutation<File>(async (visitId, file) => {
-    const registered = await uploadFile(file, 'SERVICE_EVIDENCE')
-    return visitService.addEvidence(visitId, { fileId: registered.fileId })
-  })
+/** Gắn một ảnh đã tải lên và xác minh vào buổi hẹn, kèm tiêu đề nếu có (backend cắt quá 300 ký tự, không sửa được sau) */
+export function useAttachPhotoMutation() {
+  return useVisitMutation<EvidenceRequest>(visitService.addEvidence)
 }
 
 export function useInspectionReportMutation() {

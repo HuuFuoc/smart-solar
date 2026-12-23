@@ -203,7 +203,7 @@ export function inspectionError(d: InspectionDraft): string | null {
   if (!d.report.trim()) return 'Ghi bạn đã kiểm tra gì và thấy gì.'
   if (d.report.trim().length > REPORT_MAX) return `Kết quả kiểm tra tối đa ${REPORT_MAX} ký tự.`
   if (d.noFault) return null
-  if (d.items.length === 0) return 'Thêm ít nhất một hạng mục hỏng, hoặc đánh dấu Không phát hiện lỗi.'
+  if (d.items.length === 0) return 'Thêm ít nhất một hạng mục hỏng.'
   for (const item of d.items) {
     const problem = itemDraftError(item)
     if (problem) return problem

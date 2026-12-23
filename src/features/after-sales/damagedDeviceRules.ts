@@ -177,6 +177,19 @@ export const canRecordDamage = (d: DamagedDeviceView) =>
   d.nextAction !== 'CONTINUE_PURCHASE' &&
   d.nextAction !== 'REPLACED'
 
+/**
+ * Hạng mục sửa (tại công trình hoặc mang đi), thiết bị đang dùng chưa ghi hư và không có lần mua: khối Thiết bị hư hỏng không có việc gì
+ * cho thiết bị này nên không hiện. Backend xét "chưa ghi hư" trước "cách sửa" nên vẫn trả RECORD_DAMAGE, nhưng ghi hư chỉ để mời mua thiết
+ * bị thay thế; luồng sửa (báo giá, sửa, báo cáo) không cần. Chẩn đoán lại thành Thay thiết bị, hoặc đã ghi hư, thì hiện lại
+ */
+export const repairNeedsNoDamage = (
+  d: Pick<DamagedDeviceView, 'status' | 'repairMethod' | 'nonOperationalSince' | 'replacementPurchase'>,
+) =>
+  d.status === 'ACTIVE' &&
+  (d.repairMethod === 'ON_SITE' || d.repairMethod === 'OFF_SITE') &&
+  !d.nonOperationalSince &&
+  !d.replacementPurchase
+
 /** Ảnh dùng làm bằng chứng: chỉ ảnh của chính buổi này (backend từ chối ảnh của buổi khác) */
 export const visitEvidence = (v: Pick<TechnicianVisitView, 'visitId' | 'evidence'>): ServiceEvidenceView[] =>
   v.evidence.filter((e) => !e.visitId || e.visitId === v.visitId)

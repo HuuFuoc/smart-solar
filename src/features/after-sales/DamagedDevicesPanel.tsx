@@ -36,6 +36,7 @@ import {
   openedPurchaseNext,
   purchaseBody,
   purchaseNext,
+  repairNeedsNoDamage,
   surveyRequiredDetails,
   visitEvidence,
   type ChangesDraft,
@@ -97,8 +98,12 @@ export function DamagedDevicesPanel({
   const query = useDamagedDevicesQuery(visit.visitId, accepted)
   const open = canWorkOnDamage(visit)
   const devices = [...(query.data ?? [])].sort(byUrgency)
-  const { current, elsewhere } = splitDamagedDevices(devices)
+  const { current: listed, elsewhere } = splitDamagedDevices(devices)
+  // Thiết bị chỉ cần sửa (chưa ghi hư, không mua) không có việc ở đây; chỉ còn những thiết bị đó thì ẩn cả khối
+  const current = listed.filter((d) => !repairNeedsNoDamage(d))
+  const repairsOnly = listed.length > current.length
   if (!accepted || (devices.length === 0 && !open && !query.isError)) return null
+  if (repairsOnly && current.length === 0 && elsewhere.length === 0) return null
   return (
     <div className={wrapperClassName}>
       <Panel id="visit-damaged-devices" className="scroll-mt-6">
@@ -118,10 +123,13 @@ export function DamagedDevicesPanel({
           ) : (
             <>
               {current.length === 0 ? (
-                <p className="text-body text-fg-2">
-                  Chưa có thiết bị nào được chẩn đoán trong yêu cầu này. Thiết bị hư cần một hạng mục có mã lỗi trước:
-                  ghi trong kết quả kiểm tra, hoặc thêm hạng mục phát hiện thêm.
-                </p>
+                // Chỉ có thiết bị đang sửa (đã ẩn) thì không nói "chưa có thiết bị nào được chẩn đoán"
+                !repairsOnly && (
+                  <p className="text-body text-fg-2">
+                    Chưa có thiết bị nào được chẩn đoán trong yêu cầu này. Thiết bị hư cần một hạng mục có mã lỗi trước:
+                    ghi trong kết quả kiểm tra, hoặc thêm hạng mục phát hiện thêm.
+                  </p>
+                )
               ) : (
                 <ul className="divide-y divide-line">
                   {current.map((d) => (
